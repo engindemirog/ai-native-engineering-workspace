@@ -101,6 +101,9 @@ test('AC-5: the merge step only for chore/anew-<tag>; never a merge; the section
   const agent = section(view(facts({ fetched: true, branch: 'v1.31', current: 'chore/anew-v1.32' }), { script: readScript(0, 'merge    docs/<x>.md (changed by the project and by v1.32)\nUpgrade v1.31 → v1.32 in /p: 0 replaced, 0 added, 0 removed, 0 kept, 1 to merge.\n'), changelog: ['v1.32 — <b>'] }));
   const skippedBox = section(view(facts({ fetched: true, branch: 'v1.31', current: 'chore/anew-v1.32' }), { script: readScript(0, 'skipped  .cursor/ (no ANEW cursor adapter found there: if it is installed, upgrade it by hand)\nUpgrade v1.31 → v1.32 in /p: 0 replaced, 0 added, 0 removed, 0 kept, 0 to merge.\n') }));
   assert.ok(skippedBox.includes('Not upgraded — .cursor/ (no ANEW cursor adapter found there'), 'the skipped adapter on the screen (VERIFY Low-1)');
+  const cxBox = section(view(facts({ fetched: true, branch: 'v1.31', current: 'chore/anew-v1.32' }), { agent: { agent: 'codex', claude: false, codex: true, have: ['codex'] } }));
+  assert.ok(cxBox.includes('$upgrade v1.32') && cxBox.includes('<button id="up-continue" class="primary" data-keep="1">Continue in Codex</button>'), 'spec 0016 AC-2');
+  assert.ok(section(view(facts({ fetched: true, branch: 'v1.31', current: 'chore/anew-v1.32' }), { agent: { agent: 'codex', claude: true, have: ['codex'] } })).includes('Codex was not found on PATH'));
   assert.ok(agent.includes('/upgrade v1.32') && agent.includes('id="up-continue"') && agent.includes('docs/&lt;x&gt;.md') && agent.includes('v1.32 — &lt;b&gt;'));
   assert.ok(section(view(up)).includes('id="up-checks"') && section(view(up)).includes('id="up-pr"'));
   assert.ok(section(view({ ...up, current: 'main' })).includes('git switch chore/anew-v1.32 first'));

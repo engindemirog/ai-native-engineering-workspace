@@ -68,8 +68,8 @@ export function whyNot(id: Tool, exists: Exists): string {
 // changed, so typing is never taken by a redraw for an unrelated file (review round 1, M-1).
 // The likely number is left out: the screen gives it as likely, and a new spec must not take the
 // typing (review round 2).
-export function key(s: { have: Tool[]; installable: Tool[]; bootstrapped: boolean; mode: string; why: Partial<Record<Tool, string>>; shell: boolean; claude: boolean }): string {
-  return JSON.stringify([s.have, s.installable, s.bootstrapped, s.mode, s.why, s.shell, s.claude]);
+export function key(s: { have: Tool[]; installable: Tool[]; bootstrapped: boolean; mode: string; why: Partial<Record<Tool, string>>; shell: boolean; claude: boolean; codex?: boolean }): string {
+  return JSON.stringify([s.have, s.installable, s.bootstrapped, s.mode, s.why, s.shell, s.claude, s.codex === true]);
 }
 
 // scripts/init's arguments: the tool alone, never --force.
@@ -78,10 +78,12 @@ export function initArgs(id: Tool): string[] {
 }
 
 // The agent the command is built for: the human's pick when it is still a known tool, else
-// Claude Code when `claude` is found, else the first installed adapter, else Claude Code (G-3).
-export function pick(stored: string | undefined, claude: boolean, have: Tool[]): Tool {
+// Claude Code when `claude` is found, else Codex when `codex` is found and installed (spec 0016,
+// G-2), else the first installed adapter, else Claude Code (G-3).
+export function pick(stored: string | undefined, claude: boolean, have: Tool[], codex = false): Tool {
   if (stored && isTool(stored)) return stored;
   if (claude) return 'claude-code';
+  if (codex && have.includes('codex')) return 'codex';
   return have[0] ?? 'claude-code';
 }
 

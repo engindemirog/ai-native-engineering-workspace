@@ -513,8 +513,8 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
     remote (`git push -u`, `gh pr create --fill`), or the two commands to copy. Never a merge;
   - **the agent's next step** (a row at PLAN, BUILD, FIX ROUND, REVIEW or VERIFY, and after each
     decision): the command that continues it (`/plan`, `/build`, `/review`, `/verify NNNN`, in
-    the agent's form) with Copy, and **Continue in Claude Code** under Start's rule — a fresh
-    session; the chat that asked for the decision is not told of it.
+    the agent's form) with Copy, and **Continue in Claude Code** or **in Codex** under Start's
+    rule — a fresh session; the chat that asked for the decision is not told of it.
 - **When to use it:** when you follow the work in VS Code rather than the terminal.
 - **Reads / writes:** reads what `scripts/status` and the spec and plan files say; every decision
   is one `scripts/gate` call, every install one `scripts/init` call; the only file it writes itself

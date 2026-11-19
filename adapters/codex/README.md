@@ -25,6 +25,10 @@ procedurally:
 - **Immutable `specs/done/`:** nothing rejects the edit in the tool; `scripts/doctor --strict` in
   CI and the PR template are the backstop.
 
+**From VS Code:** with Codex picked on the ANEW extension's Start screen and `codex` on PATH,
+**Start in Codex** and **Continue in Codex** open a fresh Codex session in a terminal with the
+command (`$new-feature …`, `$review 0003`) — a new session each time, as `$review` needs.
+
 Older Codex versions offered user-level custom prompts (`~/.codex/prompts/`); they are deprecated
 in favor of skills and this adapter does not use them.
 

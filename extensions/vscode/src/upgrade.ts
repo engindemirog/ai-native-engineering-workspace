@@ -4,7 +4,7 @@
 // the facts.
 import { esc } from './screens.ts';
 import { forAgent, adapter } from './setup.ts';
-import { canContinue, type Agent } from './next.ts';
+import { canContinue, copyWhy, type Agent } from './next.ts';
 import { has, branches, treeState, mergeStep as choreMerge, UNREAD, type Git } from './repo.ts';
 import { readDoctor, green as doctorGreen, type Doctor } from './bootstrap.ts';
 
@@ -189,8 +189,8 @@ export function section(v: View): string {
   const scriptBox = s === null ? '' : `<div class="result ${s.code === 0 ? 'ok' : 'refused'}" role="${s.code === 0 ? 'status' : 'alert'}"><strong>${esc(s.code === 0 ? s.summary || 'scripts/upgrade ran' : `scripts/upgrade exited ${s.code}`)}</strong>${s.code === 0 ? (s.merge.length ? `<p class="small">For /upgrade — changed by the project and by ${esc(to)}:</p><pre class="out">${esc(s.merge.join('\n'))}</pre>` : '') + (s.skipped.length ? `<p class="missing small" role="note">Not upgraded — ${esc(s.skipped.join('; '))}</p>` : '') : `<pre class="out">${esc(s.out.trim())}</pre>`}</div>`;
   const log = v.changelog.length ? `<details><summary class="small">CHANGELOG, ${esc(base)} → ${esc(to)} (${v.changelog.length})</summary><ul class="facts">${v.changelog.map((h) => `<li>${esc(h)}</li>`).join('')}</ul></details>` : '';
   const cmd = command(to, v.agent.agent);
-  const agentBox = p === 'in the agent' ? `<div class="row"><span>Run in your agent:</span><code class="cmd">${esc(cmd)}</code><button id="up-copy" class="secondary" data-keep="1">Copy</button>${canContinue(v.agent) ? '<button id="up-continue" class="primary" data-keep="1">Continue in Claude Code</button>' : ''}</div>
-  <p class="muted small">${esc(canContinue(v.agent) ? 'Continue opens a fresh session with the command.' : v.agent.agent !== 'claude-code' ? `Copy it into ${adapter(v.agent.agent).label}'s chat.` : 'Copy the command into your agent.')}</p>` : '';
+  const agentBox = p === 'in the agent' ? `<div class="row"><span>Run in your agent:</span><code class="cmd">${esc(cmd)}</code><button id="up-copy" class="secondary" data-keep="1">Copy</button>${canContinue(v.agent) ? `<button id="up-continue" class="primary" data-keep="1">Continue in ${esc(adapter(v.agent.agent).label)}</button>` : ''}</div>
+  <p class="muted small">${esc(canContinue(v.agent) ? 'Continue opens a fresh session with the command.' : copyWhy(v.agent))}</p>` : '';
   // a start that went nowhere, or one to begin again: the releases and the tag forgotten; the branch kept (M-2)
   const reset = f.to && !v.busy && (p === 'available' || p === 'in the agent') ? `<p class="muted small">Not going on, or starting again? <button id="up-reset" class="link" data-keep="1">Start over</button> — the fetched releases and the remembered tag are removed; ${esc(branchFor(f.to))} and the script's changes in the working tree are kept: discard or stash them before you fetch again.</p>` : '';
   const c = v.checks;

@@ -38,6 +38,25 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v1.33 — Codex on the screen
+
+A current release (not in `1.24.x`). No rule changes, no script changes.
+
+- **Extension 0.7.0** (the `.vsix` is attached to the release): with Codex picked, its adapter
+  installed and `codex` on PATH, the screens offer **Start in Codex** (new work, bootstrap) and
+  **Continue in Codex** (a row's next step, the answer box after a decision, `/upgrade`): a fresh
+  Codex session in a terminal with the command in Codex's form (`$build 0003`). On Windows the
+  npm shim `codex.cmd` is run through what it runs (`node … codex.js`), never through `cmd.exe`.
+  With `claude` not found and Codex installed, Codex is the default pick. Copilot and Cursor:
+  Copy, as before.
+
+### Upgrading
+
+- `adapters/codex/README.md`: intent: the extension starts Codex sessions from the screen.
+- `docs/commands.md` (§F): intent: Continue in Claude Code or Codex.
+- `extensions/vscode/` (optional): replace the folder, or install the `.vsix` from the release.
+- Full diff: `/compare/v1.32...v1.33`.
+
 ## v1.32 — Upgrade on the screen
 
 A current release (not in `1.24.x`). No rule changes: an upgrade is a chore on its own branch,
