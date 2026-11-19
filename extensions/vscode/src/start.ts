@@ -51,9 +51,6 @@ export function nextNumber(names: string[]): string {
   return String((n.length ? Math.max(...n) : 0) + 1).padStart(4, '0');
 }
 
-// The claude executable on PATH, as a program a terminal can start with arguments (no shell
-// string, so a description needs no quoting). Windows: claude.exe, or the exe an npm shim
-// (claude.cmd) points at. null when there is none: the screen then offers Copy only.
 // How an agent's CLI is run: the program and the arguments before the command (spec 0016, G-1).
 export interface Launch { exe: string; args: string[] }
 
@@ -156,7 +153,7 @@ export function html(v: StartView): string {
   const ready = v.have.includes(v.agent);
   const start = canStart ? `<button id="start" class="primary"${canStart && (!ready || v.installing !== null) ? ' data-hold="1"' : ''}${cmd && ready && !v.installing ? '' : ' disabled'}>Start in ${esc(label)}</button>` : '';
   const foot = canStart ? 'Copilot, Cursor: pick it above, then copy the command into its chat.'
-    : hasCli(v.agent) ? `${label} was not found on PATH: copy the command into your agent's chat.`
+    : hasCli(v.agent) ? `${label} was not found on PATH (or its shim was not understood): copy the command into your agent's chat.`
     : `Copy the command into ${label}'s chat.`;
   // the bootstrap section: in place of 0011's card, and above the kinds until chore/bootstrap is merged
   const bootHtml = v.boot ? boot.section(v.boot) : '';

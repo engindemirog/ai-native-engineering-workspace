@@ -50,7 +50,7 @@ test('AC-3: Continue only under Start\'s rule; the reason when not; the session 
   assert.ok(!nextBox('/build 0003', { ...claude, claude: false }).includes('id="continue"'));
   assert.ok(nextBox('/build 0003', { ...claude, claude: false }).includes('Claude Code was not found on PATH'));
   assert.ok(nextBox('/build 0003', { ...claude, have: [] }).includes('Continue waits for the Claude Code adapter'));
-  assert.ok(nextBox('/build 0003', { ...claude, agent: 'cursor' }).includes('Copy it into Cursor&#39;s chat.'));
+  assert.ok(nextBox('/build 0003', { ...claude, agent: 'cursor' }).includes('Copy the command into Cursor&#39;s chat.'));
   assert.ok(!nextBox('/build 0003').includes('id="continue"'));
   for (const c of ['/review 0003', '/verify 0003']) {
     assert.equal(fresh(c), true);
@@ -69,7 +69,7 @@ test('spec 0016 AC-2: Continue in Codex when codex is found and its adapter inst
   const go = nextBox('/review 0003', codex);
   assert.ok(go.includes('<code class="cmd">$review 0003</code><button id="copy" class="secondary" data-keep="1">Copy</button><button id="continue" class="primary" data-keep="1">Continue in Codex</button>'));
   assert.ok(go.includes('A fresh session'));
-  assert.ok(nextBox('/build 0003', { ...codex, codex: false }).includes('Codex was not found on PATH: copy the command.'));
+  assert.ok(nextBox('/build 0003', { ...codex, codex: false }).includes('Codex was not found on PATH (or its shim was not understood): copy the command.'));
   assert.ok(nextBox('/build 0003', { ...codex, have: [] }).includes('Continue waits for the Codex adapter (the Start screen installs it).'));
   assert.equal(copyWhy(codex), '');
   for (const agent of ['github-copilot', 'cursor'] as const) assert.ok(!nextBox('/build 0003', { ...codex, agent, have: [agent] }).includes('id="continue"'), agent);

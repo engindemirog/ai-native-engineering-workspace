@@ -23,7 +23,7 @@ import * as boot from './bootstrap.ts';
 import * as up from './upgrade.ts';
 import { has as hasRef } from './repo.ts';
 import { esc } from './screens.ts';
-import { nextFor, canContinue, copyWhy, type Agent } from './next.ts';
+import { nextFor, canContinue, copyWhy, hasCli, type Agent } from './next.ts';
 
 export function activate(ctx: vscode.ExtensionContext): void {
   const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -277,7 +277,7 @@ async function newProject(): Promise<void> {
 }
 
 // An agent's CLI, read on every use (spec 0016): `claude` for Claude Code, `codex` for Codex.
-const cli = (t: setup.Tool): start.Launch | null => t !== 'claude-code' && t !== 'codex' ? null
+const cli = (t: setup.Tool): start.Launch | null => !hasCli(t) ? null
   : start.findCli(t === 'codex' ? 'codex' : 'claude', { platform: process.platform, pathEnv: process.env.PATH ?? '', exists: (p) => fs.existsSync(p), read: (p) => fs.readFileSync(p, 'utf8') });
 
 // The agent a next step is for, read as the Start screen reads it (spec 0011), never cached.
@@ -310,7 +310,7 @@ async function nextStep(type: string, root: string, memo: vscode.Memento, cmd: s
   const l = cli(a.agent);
   if (canContinue(a) && l !== null) return openAgent(root, l, c, `ANEW · ${c}`);
   // drawn under the rule, no longer under it at the click: say why (review round 1, L-1)
-  void vscode.window.showInformationMessage(copyWhy(a) || `${setup.adapter(a.agent).label} was not found on PATH: copy the command.`);
+  void vscode.window.showInformationMessage(copyWhy(a) || `${setup.adapter(a.agent).label} was not found on PATH (or its shim was not understood): copy the command.`);
 }
 
 // One panel, reused for whichever row was opened last.
@@ -804,7 +804,8 @@ class Start {
     }
     if (type !== 'start') return;
     const l = cli(s.agent);
-    if (l === null) return this.render();
+    // the adapter checked at the click too, as Continue does (0016 review round 1, L-1)
+    if (l === null || !s.have.includes(s.agent)) return this.render();
     openAgent(this.root, l, cmd, 'ANEW · new work');
     this.started = cmd;
     if (!s.bootstrapped) { await this.memo.update('anew.bootstrap.started', true); await this.gather(); }

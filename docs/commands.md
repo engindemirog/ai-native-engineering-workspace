@@ -484,7 +484,7 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
     `scripts/status --json`;
   - **start new work:** the kind (`/new-feature`, `/change`, `/fix-bug`, `/refactor`; `/analyze`
     for a feature in strict) and a description build the command, shown first; it opens a fresh
-    Claude Code session with it in a terminal, or you copy it to any agent, in the agent's form
+    Claude Code or Codex session with it in a terminal, or you copy it to any agent, in the agent's form
     (`$new-feature` for Codex). It writes no file;
   - **setup** (on the start screen, and a sidebar card while something is missing): each adapter
     installed or not, as `scripts/doctor` reads it; **Install** for a missing one, after a

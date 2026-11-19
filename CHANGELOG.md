@@ -47,8 +47,9 @@ A current release (not in `1.24.x`). No rule changes, no script changes.
   **Continue in Codex** (a row's next step, the answer box after a decision, `/upgrade`): a fresh
   Codex session in a terminal with the command in Codex's form (`$build 0003`). On Windows the
   npm shim `codex.cmd` is run through what it runs (`node … codex.js`), never through `cmd.exe`.
-  With `claude` not found and Codex installed, Codex is the default pick. Copilot and Cursor:
-  Copy, as before.
+  With `claude` not found, `codex` found and its adapter installed, Codex is the default pick.
+  Copilot and Cursor: Copy, as before. A `claude.cmd` shim that runs a script (`node … cli.js`) is
+  now found the same way, and offers Start in Claude Code.
 
 ### Upgrading
 

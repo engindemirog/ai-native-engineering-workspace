@@ -104,6 +104,10 @@ test('AC-5: the merge step only for chore/anew-<tag>; never a merge; the section
   const cxBox = section(view(facts({ fetched: true, branch: 'v1.31', current: 'chore/anew-v1.32' }), { agent: { agent: 'codex', claude: false, codex: true, have: ['codex'] } }));
   assert.ok(cxBox.includes('$upgrade v1.32') && cxBox.includes('<button id="up-continue" class="primary" data-keep="1">Continue in Codex</button>'), 'spec 0016 AC-2');
   assert.ok(section(view(facts({ fetched: true, branch: 'v1.31', current: 'chore/anew-v1.32' }), { agent: { agent: 'codex', claude: true, have: ['codex'] } })).includes('Codex was not found on PATH'));
+  const upAt = (agent: View['agent']) => section(view(facts({ fetched: true, branch: 'v1.31', current: 'chore/anew-v1.32' }), { agent }));
+  assert.ok(upAt({ agent: 'codex', claude: false, codex: true, have: [] }).includes('Continue waits for the Codex adapter'), 'not installed (0016 review round 1, L-5)');
+  const cu = upAt({ agent: 'cursor', claude: true, codex: true, have: ['cursor'] });
+  assert.ok(!cu.includes('id="up-continue"') && cu.includes('Copy the command into Cursor&#39;s chat.') && cu.includes('/upgrade v1.32'), 'Cursor: Copy');
   assert.ok(agent.includes('/upgrade v1.32') && agent.includes('id="up-continue"') && agent.includes('docs/&lt;x&gt;.md') && agent.includes('v1.32 — &lt;b&gt;'));
   assert.ok(section(view(up)).includes('id="up-checks"') && section(view(up)).includes('id="up-pr"'));
   assert.ok(section(view({ ...up, current: 'main' })).includes('git switch chore/anew-v1.32 first'));

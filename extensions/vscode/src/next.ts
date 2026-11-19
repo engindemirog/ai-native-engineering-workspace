@@ -41,8 +41,8 @@ export function canContinue(a: Agent): boolean {
 export function copyWhy(a: Agent): string {
   if (canContinue(a)) return '';
   const l = adapter(a.agent).label;
-  if (!hasCli(a.agent)) return `Copy it into ${l}'s chat.`;
-  return !cliFound(a) ? `${l} was not found on PATH: copy the command.` : `Continue waits for the ${l} adapter (the Start screen installs it).`;
+  if (!hasCli(a.agent)) return `Copy the command into ${l}'s chat.`;
+  return !cliFound(a) ? `${l} was not found on PATH (or its shim was not understood): copy the command.` : `Continue waits for the ${l} adapter (the Start screen installs it).`;
 }
 
 // REVIEW and VERIFY run in a session of their own: the producer never verifies its own work.

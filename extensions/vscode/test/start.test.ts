@@ -42,6 +42,10 @@ test('claude is found as a program: on PATH, or the exe behind the npm shim; els
   assert.equal(findClaude({ platform: 'win32', pathEnv: win, exists: (p) => p.endsWith('claude.cmd'), read: () => '@echo off\r\nnode cli.js %*' }), null);
   assert.equal(findClaude({ platform: 'linux', pathEnv: '/usr/bin:/home/a/.local/bin', exists: (p) => p === '/home/a/.local/bin/claude', read: () => '' }), '/home/a/.local/bin/claude');
   assert.equal(findClaude({ platform: 'darwin', pathEnv: '/usr/bin', exists: () => false, read: () => '' }), null);
+  // a claude shim that runs a script: node and the script (0016 review round 1, L-4)
+  const cjs = String.raw`C:\npm\node_modules\@anthropic-ai\claude-code\cli.js`;
+  const old = new Set([String.raw`C:\npm\claude.cmd`, cjs, String.raw`C:\npm\node.exe`]);
+  assert.deepEqual(findCli('claude', { platform: 'win32', pathEnv: win, exists: (p) => old.has(p), read: () => String.raw`"%_prog%"  "%dp0%\node_modules\@anthropic-ai\claude-code\cli.js" %*` }), { exe: String.raw`C:\npm\node.exe`, args: [cjs] });
   assert.deepEqual(findCli('claude', { platform: 'win32', pathEnv: String.raw`C:\y`, exists: (p) => p === String.raw`C:\y\claude.exe`, read: () => '' }), { exe: String.raw`C:\y\claude.exe`, args: [] }, 'an exe: no arguments before the command');
 });
 
@@ -108,7 +112,7 @@ test('AC-3: the command follows the picked agent — $ for Codex, / for the othe
   assert.ok(h.includes('data-cmd="$new-feature"'));
   assert.ok(h.includes('<code>$fix-bug</code>'));
   assert.ok(!h.includes('id="start"'));
-  assert.ok(h.includes('Codex was not found on PATH: copy the command into your agent&#39;s chat.'), 'spec 0016: Codex has a CLI; not found here');
+  assert.ok(h.includes('Codex was not found on PATH (or its shim was not understood): copy the command into your agent&#39;s chat.'), 'spec 0016: Codex has a CLI; not found here');
   assert.ok(html({ ...view, agent: 'cursor', have: ['cursor'] }).includes('Copy the command into Cursor&#39;s chat.'));
 });
 
@@ -171,7 +175,7 @@ test('spec 0016 AC-2: Start in Codex when codex is found and its adapter install
   const cx = { ...view, agent: 'codex' as Tool, have: ['codex'] as Tool[], claude: false, codex: true, description: 'x' };
   const h = html(cx);
   assert.ok(h.includes('<button id="start" class="primary">Start in Codex</button>'));
-  assert.ok(h.includes('&gt;$new-feature x</pre>') || h.includes('>$new-feature x</pre>'));
+  assert.ok(h.includes('>$new-feature x</pre>'));
   assert.ok(h.includes('Copilot, Cursor: pick it above'));
   const missing = html({ ...cx, codex: false });
   assert.ok(!missing.includes('id="start"'));
