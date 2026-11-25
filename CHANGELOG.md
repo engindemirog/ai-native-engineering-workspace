@@ -49,7 +49,7 @@ A current release (not in `1.24.x`). No rule changes, no script changes.
   npm shim `codex.cmd` is run through what it runs (`node … codex.js`), never through `cmd.exe`.
   With `claude` not found, `codex` found and its adapter installed, Codex is the default pick.
   Copilot and Cursor: Copy, as before. A `claude.cmd` shim that runs a script (`node … cli.js`) is
-  now found the same way, and offers Start in Claude Code.
+  now found the same way, and offers Start and Continue in Claude Code.
 
 ### Upgrading
 
