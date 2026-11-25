@@ -3,7 +3,7 @@
 // remote content; a nonce'd script posts the pressed button (and a screen's form values) back.
 import type { Row } from './status.ts';
 import { steps } from './panel-logic.ts';
-import { canContinue, fresh, type Agent } from './next.ts';
+import { canContinue, copyWhy, fresh, type Agent } from './next.ts';
 import { adapter, forAgent } from './setup.ts';
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
@@ -95,15 +95,15 @@ export function warnings(row: Row): string {
   return row.warnings.length ? `<div class="card warn" role="note"><span class="label">Warnings</span><ul>${row.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '';
 }
 
-// The agent's next step (spec 0012): the command in the agent's form, Copy, and Continue in Claude
-// Code under Start's rule; what kind of session it wants. No agent read: Copy only.
+// The agent's next step (spec 0012): the command in the agent's form, Copy, and Continue in the
+// agent (Claude Code; Codex, spec 0016) under Start's rule; what kind of session it wants. No
+// agent read: Copy only.
 export function nextBox(cmd: string, a: Agent = NO_AGENT): string {
   const c = forAgent(cmd, a.agent);
-  const go = canContinue(a) ? '<button id="continue" class="primary" data-keep="1">Continue in Claude Code</button>' : '';
+  const go = canContinue(a) ? `<button id="continue" class="primary" data-keep="1">Continue in ${esc(adapter(a.agent).label)}</button>` : '';
   const session = fresh(cmd) ? 'A fresh session: the producer never verifies its own work. Continue always opens a new one.'
     : 'Or tell the session that is waiting to go on. Continue opens a new one; the segment reads its files.';
-  const why = canContinue(a) ? '' : a.agent !== 'claude-code' ? ` Copy it into ${adapter(a.agent).label}'s chat.`
-    : !a.claude ? ' Claude Code was not found on PATH: copy the command.' : !a.have.includes('claude-code') ? ' Continue waits for the Claude Code adapter (the Start screen installs it).' : '';
+  const why = canContinue(a) ? '' : ` ${copyWhy(a)}`;
   return `<div class="row"><span>Next step — run in your agent:</span><code class="cmd">${esc(c)}</code><button id="copy" class="secondary" data-keep="1">Copy</button>${go}</div>
   <p class="muted small">${esc(session + why)}</p>`;
 }

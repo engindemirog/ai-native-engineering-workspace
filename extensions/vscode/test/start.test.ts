@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as path from 'node:path';
-import { mode, command, bootstrap, nextNumber, findClaude, html, KINDS, type StartView } from '../src/start.ts';
+import { mode, command, bootstrap, nextNumber, findCli, session, html, KINDS, type StartView } from '../src/start.ts';
 import { ADAPTERS, whyNot, type Tool } from '../src/setup.ts';
 
 test('each kind builds its command from the description, on one line', () => {
@@ -30,6 +30,8 @@ test('the likely number: the highest in active, done and plans, plus one', () =>
   assert.equal(nextNumber(['README.md']), '0001');
 });
 
+const findClaude = (o: Parameters<typeof findCli>[1]) => findCli('claude', o)?.exe ?? null;
+
 test('claude is found as a program: on PATH, or the exe behind the npm shim; else none', () => {
   const win = String.raw`C:\npm`;
   const shim = '@ECHO off\r\n' + String.raw`"%dp0%\node_modules\@anthropic-ai\claude-code\bin\claude.exe"   %*` + '\r\n';
@@ -40,6 +42,37 @@ test('claude is found as a program: on PATH, or the exe behind the npm shim; els
   assert.equal(findClaude({ platform: 'win32', pathEnv: win, exists: (p) => p.endsWith('claude.cmd'), read: () => '@echo off\r\nnode cli.js %*' }), null);
   assert.equal(findClaude({ platform: 'linux', pathEnv: '/usr/bin:/home/a/.local/bin', exists: (p) => p === '/home/a/.local/bin/claude', read: () => '' }), '/home/a/.local/bin/claude');
   assert.equal(findClaude({ platform: 'darwin', pathEnv: '/usr/bin', exists: () => false, read: () => '' }), null);
+  // a claude shim that runs a script: node and the script (0016 review round 1, L-4)
+  const cjs = String.raw`C:\npm\node_modules\@anthropic-ai\claude-code\cli.js`;
+  const old = new Set([String.raw`C:\npm\claude.cmd`, cjs, String.raw`C:\npm\node.exe`]);
+  assert.deepEqual(findCli('claude', { platform: 'win32', pathEnv: win, exists: (p) => old.has(p), read: () => String.raw`"%_prog%"  "%dp0%\node_modules\@anthropic-ai\claude-code\cli.js" %*` }), { exe: String.raw`C:\npm\node.exe`, args: [cjs] });
+  assert.deepEqual(findCli('claude', { platform: 'win32', pathEnv: String.raw`C:\y`, exists: (p) => p === String.raw`C:\y\claude.exe`, read: () => '' }), { exe: String.raw`C:\y\claude.exe`, args: [] }, 'an exe: no arguments before the command');
+});
+
+test('spec 0016 AC-1: codex is found as a program — on PATH, codex.exe, the npm shim run with node; never cmd.exe', () => {
+  // the shim npm writes for @openai/codex: node beside it if there, else node on PATH
+  const shim = ['@ECHO off', 'SETLOCAL', 'CALL :find_dp0', '', String.raw`IF EXIST "%dp0%\node.exe" (`, String.raw`  SET "_prog=%dp0%\node.exe"`, ') ELSE (', '  SET "_prog=node"', ')', '',
+    String.raw`"%_prog%"  "%dp0%\node_modules\@openai\codex\bin\codex.js" %*`, 'ENDLOCAL'].join('\r\n');
+  const js = String.raw`C:\npm\node_modules\@openai\codex\bin\codex.js`;
+  const pathEnv = String.raw`C:\npm;C:\Program Files\nodejs`;
+  const onPath = new Set([String.raw`C:\npm\codex.cmd`, js, String.raw`C:\Program Files\nodejs\node.exe`]);
+  assert.deepEqual(findCli('codex', { platform: 'win32', pathEnv, exists: (p) => onPath.has(p), read: () => shim }), { exe: String.raw`C:\Program Files\nodejs\node.exe`, args: [js] });
+  const beside = new Set([...onPath, String.raw`C:\npm\node.exe`]);
+  assert.deepEqual(findCli('codex', { platform: 'win32', pathEnv, exists: (p) => beside.has(p), read: () => shim }), { exe: String.raw`C:\npm\node.exe`, args: [js] }, 'the shim\'s own node first');
+  // no node anywhere, the script gone, a shim not understood: not found
+  assert.equal(findCli('codex', { platform: 'win32', pathEnv, exists: (p) => p !== String.raw`C:\Program Files\nodejs\node.exe` && onPath.has(p), read: () => shim }), null);
+  assert.equal(findCli('codex', { platform: 'win32', pathEnv, exists: (p) => p !== js && onPath.has(p), read: () => shim }), null);
+  assert.equal(findCli('codex', { platform: 'win32', pathEnv, exists: (p) => onPath.has(p), read: () => '@echo off\r\ncodex-native %*' }), null);
+  // a native install, and POSIX
+  assert.deepEqual(findCli('codex', { platform: 'win32', pathEnv: String.raw`C:\bin`, exists: (p) => p === String.raw`C:\bin\codex.exe`, read: () => '' }), { exe: String.raw`C:\bin\codex.exe`, args: [] });
+  assert.deepEqual(findCli('codex', { platform: 'linux', pathEnv: '/usr/bin:/opt/n/bin', exists: (p) => p === '/opt/n/bin/codex', read: () => '' }), { exe: '/opt/n/bin/codex', args: [] });
+  assert.equal(findCli('codex', { platform: 'linux', pathEnv: '/usr/bin', exists: (p) => p === '/usr/bin/claude', read: () => '' }), null, 'claude is not codex');
+});
+
+test('spec 0016 AC-3: the session runs the program with the command as one argument, its characters unchanged', () => {
+  const cmd = '$new-feature export a month & 100% "all" | more';
+  assert.deepEqual(session({ exe: String.raw`C:\n\node.exe`, args: [String.raw`C:\n\codex.js`] }, cmd), { shellPath: String.raw`C:\n\node.exe`, shellArgs: [String.raw`C:\n\codex.js`, cmd] });
+  assert.deepEqual(session({ exe: '/usr/bin/claude', args: [] }, '/build 0003'), { shellPath: '/usr/bin/claude', shellArgs: ['/build 0003'] });
 });
 
 const view = { kind: 'feature' as const, description: '', mode: 'lite' as const, number: '0011', claude: true, started: null, nonce: 'n0nce', cspSource: 'vscode-resource:',
@@ -79,7 +112,8 @@ test('AC-3: the command follows the picked agent — $ for Codex, / for the othe
   assert.ok(h.includes('data-cmd="$new-feature"'));
   assert.ok(h.includes('<code>$fix-bug</code>'));
   assert.ok(!h.includes('id="start"'));
-  assert.ok(h.includes('Copy the command into Codex&#39;s chat.'));
+  assert.ok(h.includes('Codex was not found on PATH (or its shim was not understood): copy the command into your agent&#39;s chat.'), 'spec 0016: Codex has a CLI; not found here');
+  assert.ok(html({ ...view, agent: 'cursor', have: ['cursor'] }).includes('Copy the command into Cursor&#39;s chat.'));
 });
 
 test('AC-1: the agent card — each adapter installed or not, the pick pressed, Install for a missing one', () => {
@@ -135,6 +169,19 @@ test('L-1: Start waits while the picked agent\'s adapter is not installed; Copy 
   // the live preview leaves a held Start alone
   assert.ok(html({ ...view, have: [] }).includes('filter((b) => b && !b.dataset.hold)'));
   assert.ok(html({ ...view, description: 'x' }).includes('<button id="start" class="primary">Start in Claude Code</button>'));
+});
+
+test('spec 0016 AC-2: Start in Codex when codex is found and its adapter installed; Copy and the reason when not', () => {
+  const cx = { ...view, agent: 'codex' as Tool, have: ['codex'] as Tool[], claude: false, codex: true, description: 'x' };
+  const h = html(cx);
+  assert.ok(h.includes('<button id="start" class="primary">Start in Codex</button>'));
+  assert.ok(h.includes('>$new-feature x</pre>'));
+  assert.ok(h.includes('Copilot, Cursor: pick it above'));
+  const missing = html({ ...cx, codex: false });
+  assert.ok(!missing.includes('id="start"'));
+  assert.ok(missing.includes('Codex was not found on PATH'));
+  assert.ok(html({ ...cx, have: [] }).includes('Start waits for the Codex adapter: install it above, or copy the command.'));
+  assert.ok(!html({ ...cx, agent: 'cursor' as Tool }).includes('id="start"'), 'no CLI: no Start');
 });
 
 test('L-4: while init runs, the agent picks, Start and Copy are disabled', () => {

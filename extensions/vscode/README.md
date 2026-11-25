@@ -31,9 +31,10 @@ The human's part of the ANEW process on a screen, inside VS Code — over the te
   grouped as *your turn* · *in progress* · *shipped*, each naming the decision it waits for. The
   view's badge and the status bar show how many decisions wait for you.
 - **Start new work:** pick the kind (new feature, change, bug fix, refactor), say what you want;
-  the command for the agent is shown first. **Start in Claude Code** opens a fresh session with it
-  in a new terminal (when `claude` is on PATH); **Copy command** for any other agent — the command
-  in the form the agent you pick runs it (`$new-feature` for Codex).
+  the command for the agent is shown first. **Start in Claude Code** or **Start in Codex** opens a
+  fresh session with it in a new terminal (when `claude` or `codex` is on PATH); **Copy command**
+  for any other agent — the command in the form the agent you pick runs it (`$new-feature` for
+  Codex).
 - **Setup** (on the start screen; a sidebar card while something is missing): which adapters are
   installed — Claude Code, GitHub Copilot, Cursor, Codex — read as `scripts/doctor` reads them;
   **Install** a missing one, after a confirmation naming the files: `./scripts/init <tool>`, never
@@ -52,8 +53,9 @@ The human's part of the ANEW process on a screen, inside VS Code — over the te
 
 - **The agent's next step:** a row that waits for the agent (PLAN, BUILD, a fix round, REVIEW,
   VERIFY) shows the command that continues it — `/build NNNN`, `/review NNNN`, … in the picked
-  agent's form — with **Copy**, and **Continue in Claude Code** when `claude` is found, Claude Code is
-  picked and its adapter is installed: a fresh session with the command. The chat that asked for a decision taken on the screen does not learn
+  agent's form — with **Copy**, and **Continue in Claude Code** (or **in Codex**) when the picked
+  agent's CLI (`claude`, `codex`) is found and its adapter is installed: a fresh session with the
+  command. The chat that asked for a decision taken on the screen does not learn
   of it: tell it to go on, or continue in a new session.
 
 gate's answer is shown as it is on every screen, with the next step when there is one.

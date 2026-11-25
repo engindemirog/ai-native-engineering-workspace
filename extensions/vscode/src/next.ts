@@ -1,8 +1,8 @@
 // The agent's next step (spec 0012): the command that takes a row one step further while it waits
-// for the agent, and whether Claude Code can be started with it. Read from the row's stage and who
+// for the agent, and whether the agent's CLI can be started with it (Claude Code; Codex, spec 0016). Read from the row's stage and who
 // — never from status's text, which is written for a human (G-1).
 import type { Row } from './status.ts';
-import type { Tool } from './setup.ts';
+import { adapter, type Tool } from './setup.ts';
 
 // scripts/status's stage and who for each row that waits for the agent, and its segment.
 export const SEGMENTS: { stage: string; who: string; segment: string }[] = [
@@ -23,13 +23,26 @@ export function nextFor(row: Row): string | null {
 export interface Agent {
   agent: Tool;
   claude: boolean; // `claude` was found
+  codex?: boolean; // `codex` was found (spec 0016)
   have: Tool[]; // the adapters installed
 }
 
-// Continue in Claude Code: 0011's rule for Start — `claude` found, Claude Code picked, its adapter
-// installed.
+// The agents a session can be opened for with the command: the ones with a CLI (spec 0016).
+export const hasCli = (t: Tool) => t === 'claude-code' || t === 'codex';
+export const cliFound = (a: Agent) => a.agent === 'claude-code' ? a.claude : a.agent === 'codex' ? a.codex === true : false;
+
+// Start and Continue: 0011's rule for Start, per agent — the picked agent's CLI found and its
+// adapter installed.
 export function canContinue(a: Agent): boolean {
-  return a.claude && a.agent === 'claude-code' && a.have.includes('claude-code');
+  return cliFound(a) && a.have.includes(a.agent);
+}
+
+// Why the screen offers Copy alone; '' when Continue is offered.
+export function copyWhy(a: Agent): string {
+  if (canContinue(a)) return '';
+  const l = adapter(a.agent).label;
+  if (!hasCli(a.agent)) return `Copy the command into ${l}'s chat.`;
+  return !cliFound(a) ? `${l} was not found on PATH (or its shim was not understood): copy the command.` : `Continue waits for the ${l} adapter (the Start screen installs it).`;
 }
 
 // REVIEW and VERIFY run in a session of their own: the producer never verifies its own work.

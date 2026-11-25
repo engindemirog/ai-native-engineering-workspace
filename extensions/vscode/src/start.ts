@@ -4,6 +4,7 @@
 import * as path from 'node:path';
 import { esc, page } from './screens.ts';
 import { ADAPTERS, adapter, forAgent, type Tool } from './setup.ts';
+import { cliFound, hasCli } from './next.ts';
 import * as boot from './bootstrap.ts';
 import * as up from './upgrade.ts';
 
@@ -50,31 +51,40 @@ export function nextNumber(names: string[]): string {
   return String((n.length ? Math.max(...n) : 0) + 1).padStart(4, '0');
 }
 
-// The claude executable on PATH, as a program a terminal can start with arguments (no shell
-// string, so a description needs no quoting). Windows: claude.exe, or the exe an npm shim
-// (claude.cmd) points at. null when there is none: the screen then offers Copy only.
-export function findClaude(o: { platform: string; pathEnv: string; exists: (p: string) => boolean; read: (p: string) => string }): string | null {
+// How an agent's CLI is run: the program and the arguments before the command (spec 0016, G-1).
+export interface Launch { exe: string; args: string[] }
+
+// An agent's CLI (`claude`, `codex`) as a program: on PATH, or what the npm shim runs — an exe as
+// it is, a script with the shim's node.exe beside it, else node.exe on PATH. Never through
+// cmd.exe, which would read the human's description as its own (`&`, `|`, `%`); a shim not
+// understood is not found.
+export function findCli(name: string, o: { platform: string; pathEnv: string; exists: (p: string) => boolean; read: (p: string) => string }): Launch | null {
   const sep = o.platform === 'win32' ? ';' : ':';
   const join = o.platform === 'win32' ? path.win32.join : path.posix.join;
-  for (const dir of o.pathEnv.split(sep).filter(Boolean)) {
+  const dirs = o.pathEnv.split(sep).filter(Boolean);
+  for (const dir of dirs) {
     if (o.platform !== 'win32') {
-      const p = join(dir, 'claude');
-      if (o.exists(p)) return p;
+      const p = join(dir, name);
+      if (o.exists(p)) return { exe: p, args: [] };
       continue;
     }
-    const exe = join(dir, 'claude.exe');
-    if (o.exists(exe)) return exe;
-    const cmd = join(dir, 'claude.cmd');
-    if (o.exists(cmd)) {
-      const m = /"%dp0%\\?([^"]+\.exe)"/i.exec(o.read(cmd));
-      if (m) {
-        const target = join(dir, m[1]);
-        if (o.exists(target)) return target;
-      }
-    }
+    const exe = join(dir, `${name}.exe`);
+    if (o.exists(exe)) return { exe, args: [] };
+    const cmd = join(dir, `${name}.cmd`);
+    if (!o.exists(cmd)) continue;
+    const targets = [...o.read(cmd).matchAll(/"%dp0%\\?([^"]+\.(?:exe|js))"/gi)].map((m) => m[1]).filter((t) => !/(^|\\)node\.exe$/i.test(t));
+    const target = targets.length === 1 ? join(dir, targets[0]) : '';
+    if (!target || !o.exists(target)) continue;
+    if (/\.exe$/i.test(target)) return { exe: target, args: [] };
+    const node = [dir, ...dirs].map((d) => join(d, 'node.exe')).find((p) => o.exists(p));
+    if (node) return { exe: node, args: [target] };
   }
   return null;
 }
+
+// The terminal's command line: the program, its arguments, the command as one argument — no shell
+// between, so the command reaches the agent unchanged (spec 0016, AC-3).
+export const session = (l: Launch, cmd: string) => ({ shellPath: l.exe, shellArgs: [...l.args, cmd] });
 
 const EMPTY = '— write what you want first —';
 
@@ -84,6 +94,7 @@ export interface StartView {
   mode: Mode;
   number: string;
   claude: boolean; // claude was found on PATH
+  codex?: boolean; // codex was found on PATH (spec 0016)
   started: string | null; // the command a session was opened with
   agent: Tool; // the agent the command is built for (the human's pick)
   have: Tool[]; // installed adapters
@@ -135,13 +146,15 @@ export function html(v: StartView): string {
 </button>`).join('\n');
   const modeLine = v.mode === 'strict' ? 'Mode: strict — one segment per role; it stops at its handoff'
     : v.mode === 'lite' ? 'Mode: lite — it stops at every gate' : 'Mode: unset — bootstrap sets it';
-  const canStart = v.claude && v.agent === 'claude-code';
+  // Start in the picked agent's CLI when it is found (Claude Code; Codex, spec 0016)
+  const label = adapter(v.agent).label;
+  const canStart = cliFound({ agent: v.agent, claude: v.claude, codex: v.codex, have: v.have });
   // a session whose agent lacks the adapter does not know the command: Start waits for Install (L-1)
   const ready = v.have.includes(v.agent);
-  const start = canStart ? `<button id="start" class="primary"${canStart && (!ready || v.installing !== null) ? ' data-hold="1"' : ''}${cmd && ready && !v.installing ? '' : ' disabled'}>Start in Claude Code</button>` : '';
-  const foot = canStart ? 'Copilot, Cursor, Codex: pick it above, then copy the command into its chat.'
-    : v.agent === 'claude-code' ? 'Claude Code was not found on PATH: copy the command into your agent\'s chat.'
-    : `Copy the command into ${adapter(v.agent).label}'s chat.`;
+  const start = canStart ? `<button id="start" class="primary"${canStart && (!ready || v.installing !== null) ? ' data-hold="1"' : ''}${cmd && ready && !v.installing ? '' : ' disabled'}>Start in ${esc(label)}</button>` : '';
+  const foot = canStart ? 'Copilot, Cursor: pick it above, then copy the command into its chat.'
+    : hasCli(v.agent) ? `${label} was not found on PATH (or its shim was not understood): copy the command into your agent's chat.`
+    : `Copy the command into ${label}'s chat.`;
   // the bootstrap section: in place of 0011's card, and above the kinds until chore/bootstrap is merged
   const bootHtml = v.boot ? boot.section(v.boot) : '';
   const work = setup && v.boot ? bootHtml : setup
@@ -175,7 +188,7 @@ ${work}
   <pre id="preview" class="out" aria-live="polite" data-cmd="${esc(base)}">${cmd ? esc(cmd) : offer?.instead ? esc(offer.instead) : EMPTY}</pre>
   <ul class="facts"><li>A new session — no context carried over</li><li>${esc(modeLine)}</li><li>${setup ? 'It stops for your approval of what bootstrap writes' : 'First stop: the spec approval is yours'}</li></ul>
   <div class="row">${start}<button id="copy" class="secondary" data-keep="1"${v.installing ? ' data-hold="1"' : ''}${cmd && !v.installing ? '' : ' disabled'}>Copy command</button></div>
-  <p class="foot">${esc(canStart && !ready ? 'Start waits for the Claude Code adapter: install it above, or copy the command.' : foot)}</p>
+  <p class="foot">${esc(canStart && !ready ? `Start waits for the ${label} adapter: install it above, or copy the command.` : foot)}</p>
 </div>
 ${v.started ? `<div class="result ok" role="status"><strong>✓ A session opened in a new terminal with the command.</strong><p class="prose">${setup ? 'When bootstrap has set the mode, the kinds of work appear here.' : 'When the spec draft is written, it appears under “Your turn” in the sidebar.'}</p></div>` : ''}
 ${script}

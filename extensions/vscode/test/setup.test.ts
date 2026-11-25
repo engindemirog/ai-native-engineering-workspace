@@ -54,6 +54,11 @@ test('the agent picked: the stored pick, else Claude Code when found, else the f
   assert.equal(pick('nonsense', true, ['cursor']), 'claude-code');
   assert.equal(pick(undefined, false, ['cursor', 'codex']), 'cursor');
   assert.equal(pick(undefined, false, []), 'claude-code');
+  // spec 0016 AC-4: codex found and installed is the default when claude is not; the pick wins
+  assert.equal(pick(undefined, false, ['cursor', 'codex'], true), 'codex');
+  assert.equal(pick(undefined, false, ['cursor'], true), 'cursor', 'codex without its adapter: not the default');
+  assert.equal(pick(undefined, true, ['codex'], true), 'claude-code');
+  assert.equal(pick('cursor', false, ['codex'], true), 'cursor');
 });
 
 test('the command form follows the agent: $ for Codex, / for the others', () => {

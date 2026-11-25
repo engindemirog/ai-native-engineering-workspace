@@ -23,7 +23,7 @@ import * as boot from './bootstrap.ts';
 import * as up from './upgrade.ts';
 import { has as hasRef } from './repo.ts';
 import { esc } from './screens.ts';
-import { nextFor, canContinue, type Agent } from './next.ts';
+import { nextFor, canContinue, copyWhy, hasCli, type Agent } from './next.ts';
 
 export function activate(ctx: vscode.ExtensionContext): void {
   const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -276,22 +276,26 @@ async function newProject(): Promise<void> {
   }
 }
 
-const claudeExe = () => start.findClaude({ platform: process.platform, pathEnv: process.env.PATH ?? '', exists: (p) => fs.existsSync(p), read: (p) => fs.readFileSync(p, 'utf8') });
+// An agent's CLI, read on every use (spec 0016): `claude` for Claude Code, `codex` for Codex.
+const cli = (t: setup.Tool): start.Launch | null => !hasCli(t) ? null
+  : start.findCli(t === 'codex' ? 'codex' : 'claude', { platform: process.platform, pathEnv: process.env.PATH ?? '', exists: (p) => fs.existsSync(p), read: (p) => fs.readFileSync(p, 'utf8') });
 
 // The agent a next step is for, read as the Start screen reads it (spec 0011), never cached.
 function agentIn(root: string, memo: vscode.Memento): Agent {
   const have = setup.installed(setup.existsIn(root));
-  const claude = claudeExe() !== null;
-  return { agent: setup.pick(memo.get<string>('anew.agent'), claude, have), claude, have };
+  const claude = cli('claude-code') !== null;
+  const codex = cli('codex') !== null;
+  return { agent: setup.pick(memo.get<string>('anew.agent'), claude, have, codex), claude, codex, have };
 }
 
-// A fresh Claude Code session with the command, in a terminal: Start, and Continue (spec 0012).
-function openClaude(root: string, exe: string, cmd: string, name: string): void {
-  const t = vscode.window.createTerminal({ name, shellPath: exe, shellArgs: [cmd], cwd: root });
+// A fresh session of the agent with the command, in a terminal: Start, and Continue (specs 0012,
+// 0016) — the program run directly, no shell between.
+function openAgent(root: string, l: start.Launch, cmd: string, name: string): void {
+  const t = vscode.window.createTerminal({ name, ...start.session(l, cmd), cwd: root });
   t.show();
 }
 
-// Copy, or Continue in Claude Code, with a next step in the agent's form; Continue only under
+// Copy, or Continue in the agent, with a next step in the agent's form; Continue only under
 // Start's rule (next.ts, canContinue).
 async function nextStep(type: string, root: string, memo: vscode.Memento, cmd: string): Promise<void> {
   if (!cmd) return;
@@ -303,11 +307,10 @@ async function nextStep(type: string, root: string, memo: vscode.Memento, cmd: s
     return;
   }
   if (type !== 'continue') return;
-  const exe = claudeExe();
-  if (canContinue(a) && exe !== null) return openClaude(root, exe, c, `ANEW · ${c}`);
+  const l = cli(a.agent);
+  if (canContinue(a) && l !== null) return openAgent(root, l, c, `ANEW · ${c}`);
   // drawn under the rule, no longer under it at the click: say why (review round 1, L-1)
-  void vscode.window.showInformationMessage(a.agent !== 'claude-code' ? `The agent picked is ${setup.adapter(a.agent).label}: copy the command into its chat.`
-    : exe === null ? 'Claude Code was not found on PATH: copy the command.' : 'Continue waits for the Claude Code adapter: install it on the Start screen.');
+  void vscode.window.showInformationMessage(copyWhy(a) || `${setup.adapter(a.agent).label} was not found on PATH (or its shim was not understood): copy the command.`);
 }
 
 // One panel, reused for whichever row was opened last.
@@ -477,8 +480,8 @@ class Start {
       });
   }
 
-  private claude(): string | null {
-    return claudeExe();
+  private claude(): start.Launch | null {
+    return cli('claude-code');
   }
 
   private answers(): boot.Answers {
@@ -587,7 +590,7 @@ class Start {
     return {
       facts: f, offer, base, pick: to,
       compare: (a, b) => repo ? `https://github.com/${repo.owner}/${repo.name}/compare/${a}...${b}` : '',
-      changelog, script, agent: { agent, claude: this.claude() !== null, have: this.setup().have },
+      changelog, script, agent: { agent, claude: this.claude() !== null, codex: cli('codex') !== null, have: this.setup().have },
       checks: this.upChecks, busy: this.upBusy, prOutput: this.upPrOutput, shell: this.shell() !== null,
     };
   }
@@ -700,11 +703,12 @@ class Start {
     const exists = setup.existsIn(this.root);
     const have = setup.installed(exists);
     const claude = this.claude() !== null;
+    const codex = cli('codex') !== null;
     return {
-      claude, have,
+      claude, codex, have,
       installable: setup.ADAPTERS.filter((a) => setup.installable(a.id, exists)).map((a) => a.id),
       why: Object.fromEntries(setup.ADAPTERS.map((a) => [a.id, setup.whyNot(a.id, exists)])) as Partial<Record<setup.Tool, string>>,
-      agent: setup.pick(this.memo.get<string>('anew.agent'), claude, have),
+      agent: setup.pick(this.memo.get<string>('anew.agent'), claude, have, codex),
       bootstrapped: setup.bootstrapped(this.read('AGENTS.md')),
     };
   }
@@ -798,10 +802,11 @@ class Start {
       void vscode.window.showInformationMessage(`Copied: ${cmd}`);
       return;
     }
-    if (type !== 'start' || s.agent !== 'claude-code') return;
-    const exe = this.claude();
-    if (exe === null) return this.render();
-    openClaude(this.root, exe, cmd, 'ANEW · new work');
+    if (type !== 'start') return;
+    const l = cli(s.agent);
+    // the adapter checked at the click too, as Continue does (0016 review round 1, L-1)
+    if (l === null || !s.have.includes(s.agent)) return this.render();
+    openAgent(this.root, l, cmd, 'ANEW · new work');
     this.started = cmd;
     if (!s.bootstrapped) { await this.memo.update('anew.bootstrap.started', true); await this.gather(); }
     this.render();

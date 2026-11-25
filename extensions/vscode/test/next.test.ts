@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SEGMENTS, nextFor, canContinue, fresh, type Agent } from '../src/next.ts';
+import { SEGMENTS, nextFor, canContinue, copyWhy, fresh, type Agent } from '../src/next.ts';
 import { nextBox, answerBox } from '../src/screens.ts';
 import { html as panel } from '../src/panel.ts';
 import { html as triage } from '../src/triage.ts';
@@ -50,7 +50,7 @@ test('AC-3: Continue only under Start\'s rule; the reason when not; the session 
   assert.ok(!nextBox('/build 0003', { ...claude, claude: false }).includes('id="continue"'));
   assert.ok(nextBox('/build 0003', { ...claude, claude: false }).includes('Claude Code was not found on PATH'));
   assert.ok(nextBox('/build 0003', { ...claude, have: [] }).includes('Continue waits for the Claude Code adapter'));
-  assert.ok(nextBox('/build 0003', { ...claude, agent: 'cursor' }).includes('Copy it into Cursor&#39;s chat.'));
+  assert.ok(nextBox('/build 0003', { ...claude, agent: 'cursor' }).includes('Copy the command into Cursor&#39;s chat.'));
   assert.ok(!nextBox('/build 0003').includes('id="continue"'));
   for (const c of ['/review 0003', '/verify 0003']) {
     assert.equal(fresh(c), true);
@@ -58,6 +58,23 @@ test('AC-3: Continue only under Start\'s rule; the reason when not; the session 
     assert.ok(!nextBox(c, claude).includes('waiting to go on'), c);
   }
   assert.equal(fresh('/build 0003'), false);
+});
+
+test('spec 0016 AC-2: Continue in Codex when codex is found and its adapter installed; Copy and the reason when not', () => {
+  const codex: Agent = { agent: 'codex', claude: false, codex: true, have: ['codex'] };
+  assert.equal(canContinue(codex), true);
+  assert.equal(canContinue({ ...codex, codex: false }), false);
+  assert.equal(canContinue({ ...codex, have: ['claude-code'] }), false);
+  assert.equal(canContinue({ ...codex, agent: 'claude-code', have: ['claude-code'] }), false, 'codex found is not claude found');
+  const go = nextBox('/review 0003', codex);
+  assert.ok(go.includes('<code class="cmd">$review 0003</code><button id="copy" class="secondary" data-keep="1">Copy</button><button id="continue" class="primary" data-keep="1">Continue in Codex</button>'));
+  assert.ok(go.includes('A fresh session'));
+  assert.ok(nextBox('/build 0003', { ...codex, codex: false }).includes('Codex was not found on PATH (or its shim was not understood): copy the command.'));
+  assert.ok(nextBox('/build 0003', { ...codex, have: [] }).includes('Continue waits for the Codex adapter (the Start screen installs it).'));
+  assert.equal(copyWhy(codex), '');
+  for (const agent of ['github-copilot', 'cursor'] as const) assert.ok(!nextBox('/build 0003', { ...codex, agent, have: [agent] }).includes('id="continue"'), agent);
+  const after = answerBox({ written: true, code: 0, text: 'approve-plan 0003: approved', next: '/build 0003' }, 'Plan approved', codex);
+  assert.ok(after.includes('<button id="continue" class="primary" data-keep="1">Continue in Codex</button>') && after.includes('$build 0003'));
 });
 
 test('AC-3: the approval panel, reopened at BUILD, shows the command; the answer box after an approval offers Continue', () => {
