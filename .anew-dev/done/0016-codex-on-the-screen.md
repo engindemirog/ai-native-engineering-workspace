@@ -1,6 +1,6 @@
 # Spec 0016 — Codex on the screen: Start and Continue in a Codex session
 
-- Status: Approved
+- Status: Shipped
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0016-plan.md`
 - Self-critique: done (G-1–G-4 accepted as recommended, Engin Demiroğ, 2026-11-19)
@@ -51,26 +51,26 @@ Deliberately not done:
   with `node:test`; the VS Code layer by the human's run at SHIP.
 
 ## Acceptance criteria
-- [ ] AC-1 — finding `codex`: POSIX path, `codex.exe`, the npm `codex.cmd` shim resolved to its
+- [x] AC-1 — finding `codex`: POSIX path, `codex.exe`, the npm `codex.cmd` shim resolved to its
   program and script, none found; never `cmd.exe` (unit, with fixture shims).
-- [ ] AC-2 — the rule: Start and Continue for Claude Code and for Codex when found and installed,
+- [x] AC-2 — the rule: Start and Continue for Claude Code and for Codex when found and installed,
   labelled with the agent; Copy with the reason when not found, not installed, or Copilot/Cursor
   (unit on every screen: Start, row, answer box, upgrade).
-- [ ] AC-3 — the session's command line: the CLI and the command in the agent's form as one
+- [x] AC-3 — the session's command line: the CLI and the command in the agent's form as one
   argument, the description's characters unchanged (unit).
-- [ ] AC-4 — the default pick with only `codex` found (unit).
-- [ ] AC-5 — on this machine the packaged `.vsix`, Codex installed and logged in: new work started
+- [x] AC-4 — the default pick with only `codex` found (unit).
+- [x] AC-5 — on this machine the packaged `.vsix`, Codex installed and logged in: new work started
   in Codex from Start, a next step continued in Codex from the row; judged by the human at SHIP.
-- [ ] AC-6 — `./scripts/selftest` and `./scripts/doctor --strict` stay green; CI runs the
+- [x] AC-6 — `./scripts/selftest` and `./scripts/doctor --strict` stay green; CI runs the
   extension's tests; `extensions/vscode/README.md`, the Codex adapter README (the screen),
   CHANGELOG v1.33, `.anew-version` v1.33.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green (here: doctor --strict + selftest + the extension's `npm test`)
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs updated (`extensions/vscode/README.md`, `adapters/codex/README.md`, CHANGELOG)
-- [ ] Spec moved to `.anew-dev/done/`
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green (here: doctor --strict + selftest + the extension's `npm test`)
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs updated (`extensions/vscode/README.md`, `adapters/codex/README.md`, CHANGELOG)
+- [x] Spec moved to `.anew-dev/done/`
 
 ## Self-critique (approved 2026-11-19)
 - **G-1 — how `codex` is run on Windows.** The npm install puts a `codex.cmd` shim on PATH that
