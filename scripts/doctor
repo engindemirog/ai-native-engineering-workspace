@@ -345,6 +345,44 @@ dups=$(for f in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
   [ -f "$f" ] && basename "$f" | sed 's/[-.].*//'
 done | sort | uniq -d)
 for n in $dups; do gate "duplicate spec number $n (twin spec) across specs/active/ and specs/done/"; done
+dups=$(for f in "$ROOT/docs/decisions/"[0-9][0-9][0-9][0-9]-*.md; do
+  [ -f "$f" ] && basename "$f" | cut -c1-4
+done | sort | uniq -d)
+for n in $dups; do gate "duplicate ADR number $n in docs/decisions/ — one number, two decisions"; done
+
+# --- numbers against the target (spec 0017): a spec or ADR number this tree uses under another name
+# than the base ref does is one number for two pieces of work, made on two branches. The base is
+# $ANEW_BASE_REF, else the PR target's tip origin/$GITHUB_BASE_REF (not the merge-base: the number
+# may have been taken there after this branch started); none → nothing to compare. A file of the
+# base that this tree also has is the duplicate check's, above.
+nbase=
+if [ -n "${ANEW_BASE_REF:-}" ]; then nbase=$ANEW_BASE_REF
+elif [ -n "${GITHUB_BASE_REF:-}" ]; then nbase="origin/$GITHUB_BASE_REF"; fi
+if [ -n "$nbase" ] && git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if git -C "$ROOT" rev-parse --verify --quiet "$nbase^{commit}" >/dev/null 2>&1; then
+    # "<kind> <NNNN> <path>" for every numbered spec and ADR, from paths on stdin
+    numbered() { while IFS= read -r p; do
+      b=${p##*/}
+      case "$b" in [0-9][0-9][0-9][0-9]-*.md) ;; *) continue ;; esac
+      case "$p" in specs/plans/*|docs/decisions/*/*) continue ;; docs/decisions/*) k=ADR ;; *) k=spec ;; esac
+      printf '%s %s %s\n' "$k" "$(printf '%s' "$b" | cut -c1-4)" "$p"
+    done; }
+    theirs=$(git -C "$ROOT" -c core.quotePath=false ls-tree --name-only "$nbase" -- specs/active/ specs/done/ docs/decisions/ 2>/dev/null | numbered)
+    clashes=$( ( cd "$ROOT" && for f in specs/active/[0-9]*.md specs/done/[0-9]*.md docs/decisions/[0-9]*.md; do
+        [ -f "$f" ] && printf '%s\n' "$f"; done ) | numbered \
+      | while read -r k n p; do
+          printf '%s\n' "$theirs" | while read -r tk tn tp; do
+            [ "$tk $tn" = "$k $n" ] && [ "${tp##*/}" != "${p##*/}" ] && [ ! -f "$ROOT/$tp" ] && printf '%s %s: %s here, %s on %s\n' "$k" "$n" "$p" "$tp" "$nbase"
+          done
+        done)
+    oldifs=$IFS; IFS='
+'
+    for c in $clashes; do gate "$(printf '%s' "$c" | sed 's/^\([a-zA-Z]*\) /\1 number /') — two pieces of work, one number: take a new one with ./scripts/number"; done
+    IFS=$oldifs
+  else
+    warn "number check skipped — base ref '$nbase' cannot be resolved (CI needs fetch-depth: 0)"
+  fi
+fi
 
 # --- shipped specs must say so ---
 for s in "$ROOT/specs/done/"[0-9]*.md; do

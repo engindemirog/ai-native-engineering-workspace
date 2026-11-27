@@ -395,6 +395,34 @@ doctor --strict;   exits 1 "edited shipped spec under --strict"; has "shipped sp
 reset; put specs/active/0005-a.md '# Spec 0005' '- Status: Draft'; put specs/done/0005-b.md '# Spec 0005' '- Status: Shipped'
 doctor;            has "duplicate spec number 0005" "twin spec numbers are caught"
 
+# numbers against the target (spec 0017): the target T took 0007 and ADR 0002 after this branch began
+doctor_ref() { run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=$1; export ANEW_BASE_REF; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
+reset; put docs/decisions/0003-x.md '# ADR 0003'; put docs/decisions/0003-y.md '# ADR 0003'
+doctor;            has "duplicate ADR number 0003" "twin ADR numbers are caught"
+hasnt "number check" "no base ref: nothing compared, nothing said"
+reset; put specs/active/0007-paging.md '# Spec 0007' '- Status: Draft'; put docs/decisions/0002-a.md '# ADR 0002'; commit "target"
+T=$(git -C "$W" rev-parse HEAD); reset
+put specs/active/0007-export.md '# Spec 0007' '- Status: Draft'; put docs/decisions/0002-b.md '# ADR 0002'
+doctor_ref "$T"
+has "WARN  spec number 0007: specs/active/0007-export.md here, specs/active/0007-paging.md on $T" "a spec number the target uses for another spec is caught"
+has "ADR number 0002: docs/decisions/0002-b.md here, docs/decisions/0002-a.md on $T" "… and an ADR number"
+has "take a new one with ./scripts/number" "… with the remedy"
+doctor_ref "$T" --strict
+exits 1 "number taken on the target, under --strict"; has "FAIL  spec number 0007" "… is a FAIL"
+git -C "$W" update-ref refs/remotes/origin/main "$T"
+run sh -c 'unset ANEW_BASE_REF GITHUB_EVENT_PATH; GITHUB_BASE_REF=main; export GITHUB_BASE_REF; exec sh "$0"' "$W/scripts/doctor"
+has "spec number 0007: specs/active/0007-export.md here, specs/active/0007-paging.md on origin/main" "in CI the target is origin/<GITHUB_BASE_REF>"
+git -C "$W" update-ref -d refs/remotes/origin/main
+put specs/active/0007-paging.md '# Spec 0007' '- Status: Draft'
+doctor_ref "$T";   hasnt "spec number 0007:" "both files in the tree: the duplicate check's, said once"
+has "duplicate spec number 0007" "… by the duplicate check"
+reset; put specs/active/0007-paging.md '# Spec 0007' '- Status: Draft' 'more'
+doctor_ref "$T";   hasnt "spec number 0007" "the same spec on both sides is no finding"
+reset; put specs/done/0007-paging.md '# Spec 0007' '- Status: Shipped'
+doctor_ref "$T";   hasnt "spec number 0007" "a spec moved to done keeps its name: no finding"
+reset; doctor_ref nosuch-ref
+has "number check skipped — base ref 'nosuch-ref' cannot be resolved" "an unresolvable base ref is said, once"
+
 reset; put specs/done/0006-c.md '# Spec 0006' '- Status: Approved'
 doctor;            has "specs/done/0006-c.md is not marked 'Status: Shipped'" "unmarked shipped spec is caught"
 
