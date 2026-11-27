@@ -1,6 +1,6 @@
 # Spec 0017 — Spec numbers that do not collide in a team
 
-- Status: Approved
+- Status: In progress
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0017-plan.md`
 - Self-critique: done (G-1–G-7 accepted as recommended, Engin Demiroğ, 2026-11-27)
