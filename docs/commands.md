@@ -29,7 +29,7 @@ Always available, outside the loop:
 
 | Group | Commands |
 |---|---|
-| Terminal scripts | `scripts/adopt` · `scripts/upgrade` · `scripts/init` · `scripts/doctor` · `scripts/status` · `scripts/gate` · `scripts/check` · `scripts/residue` · `scripts/selftest` |
+| Terminal scripts | `scripts/adopt` · `scripts/upgrade` · `scripts/init` · `scripts/doctor` · `scripts/status` · `scripts/gate` · `scripts/number` · `scripts/check` · `scripts/residue` · `scripts/selftest` |
 | Request lanes | `/change` (existing behavior) · `/fix-bug` (broken behavior) · `/refactor` (structure only) |
 | Setup · record · recover | `/bootstrap` · `/upgrade` · `/adr` · `/recover` |
 | Editor (optional) | the VS Code extension (`extensions/vscode/`) — a screen over `scripts/status`, `scripts/gate`, `scripts/init`, `scripts/adopt` and `scripts/upgrade` |
@@ -113,7 +113,7 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 ### `scripts/doctor`
 - **What it does:** workspace health — required core files, recovery catalog, configuration
   (`AGENTS.md`, mode, language, `scripts/check.conf`), the ANEW base version (`.anew-version`),
-  adapter presence and parity, this page's coverage, spec/plan gate consistency, twin and shipped specs, `specs/done/` immutability,
+  adapter presence and parity, this page's coverage, spec/plan gate consistency, twin and shipped specs, twin ADR numbers, `specs/done/` immutability,
   evidence hygiene, fast-only evidence, criterion-map names no file holds (WARN). `--strict` turns gate warnings into failures; CI runs it that way.
   Step prerequisites (`requires` lines in `check.conf`): runs each distinct command once and
   prints, per profile, `runnable on this machine` or `not runnable on this machine (steps: …)`
@@ -128,6 +128,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   `Self-critique: pending` warns on a Draft — expected until the self-critique is approved — and
   is a gate past approval. Locally the base is HEAD, so only an uncommitted ship is seen; CI on a
   pull request sees every new ship.
+  Numbers against the target (spec 0017): with `ANEW_BASE_REF`, or in CI `origin/$GITHUB_BASE_REF`
+  (the target's tip), a spec or ADR number this tree uses under another name than the target does
+  is a gate — two branches took one number; renumber with `scripts/number`.
 - **When to use it:** after bootstrap, before a PR, whenever the workspace feels off.
 - **Reads / writes:** reads the working tree (and git, for `specs/done/` against a base ref);
   writes nothing itself; runs the project's prerequisite commands (side-effect free by contract).
@@ -239,6 +242,29 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Common mistake:** running it before reading the file. The commit is the record that you
   decided; read the plan, the review report or the evidence table first.
 
+### `scripts/number`
+- **What it does:** `./scripts/number <spec|adr>` prints the next spec or ADR number, reserved on
+  the team's shared git remote as the tag `spec/NNNN` or `adr/NNNN`. The number follows the largest
+  number in the tree and in those tags; a server refuses to create a tag that exists, so two
+  people never get the same number — a lost race takes the next one. The tag is put on the newest
+  commit of HEAD's history the remote already has: nothing unpushed is uploaded with it.
+- **When to use it:** ANALYZE, before a new spec is written; `/adr`, before a new decision is
+  written. The agent runs it.
+- **Reads / writes:** `specs/active/`, `specs/done/`, `specs/plans/` or `docs/decisions/` (not
+  `anew/`); fetches the `<kind>/*` tags only and pushes one tag by name (never `--tags`, never
+  forced). The remote is `origin`, else the only remote.
+- **Stops at:** the number alone on the last line of stdout (exit 0), and one line on stderr:
+  `reserved spec/0005 on origin`; with no remote at all, `not shared: no remote` (a local tag).
+- **Lite / Strict:** no difference.
+- **Refusal:** `remote <r> unreachable: … — run with --offline to take a local number (doctor
+  catches a collision on the pull request)` (exit 1); `5 numbers taken by others while
+  reserving (…) — run it again` (exit 1); `the push of <tag> to <r> was refused: …` (exit 1, a
+  protected tag or no write access — not retried); `several remotes and none is origin (…)`,
+  `no commit yet — commit first`, `git config user.name is empty` (exit 2). `--offline` prints the
+  local number and reserves nothing.
+- **Common mistake:** picking the number by hand, or deleting a reservation tag of an abandoned
+  spec — the gap is harmless; a number given out twice is not.
+
 ### `scripts/check`
 - **What it does:** the single verification contract — runs the steps in `scripts/check.conf` in
   order, fail fast. `--fast` runs only the steps tagged `[fast]`. Before the first step it runs
@@ -333,8 +359,8 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
 - **What it does:** intent → clarify → spec (with self-critique) → spec approval.
 - **When to use it:** strict — the Analyst starts a feature; lite — to resume at this gate.
 - **Reads / writes:** `prompts/clarify.md`, `prompts/spec.md`, `specs/active/`, `specs/done/`,
-  `specs/plans/` (for the next number); writes `specs/active/NNNN-<name>.md` and sets
-  `Status: Approved`.
+  `specs/plans/`; runs `scripts/number spec` for the number; writes `specs/active/NNNN-<name>.md`
+  and sets `Status: Approved`.
 - **Stops at:** spec approval — "no open questions remain" · `Next: PLAN — Developer`.
 - **Lite / Strict:** lite folds clarify into the draft and the approval is a quick yes/no — never
   skipped; strict clarifies first, then drafts. A sensitive area (`docs/domain.md`) clarifies
@@ -438,7 +464,7 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
 - **What it does:** discusses an architecture decision, then records it from
   `docs/decisions/TEMPLATE.md` (`docs/decisions/README.md`).
 - **When to use it:** a significant, hard-to-reverse choice — when it is made.
-- **Reads / writes:** `prompts/adr.md`; writes `docs/decisions/NNNN-<slug>.md`.
+- **Reads / writes:** `prompts/adr.md`; runs `scripts/number adr`; writes `docs/decisions/NNNN-<slug>.md`.
 - **Stops at:** your decision, before anything is written.
 - **Lite / Strict:** no difference.
 - **Refusal:** none.

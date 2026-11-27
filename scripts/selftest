@@ -1400,6 +1400,14 @@ num "$NR/a"
 exits 2 "number: no kind";                          has "usage:" "number: … prints usage"
 num "$NR/a" plan
 exits 2 "number: an unknown kind"
+# the rule is written once, as scripts/number, wherever a number is given (spec 0017, Req. 6)
+out=$(cd "$ROOT" && grep -rnE '[Hh]ighest (number|here|in )|[Hh]ighest[^.]*\+ ?1' workflows prompts docs/commands.md docs/decisions/README.md adapters 2>/dev/null)
+[ -z "$out" ]; report $? "number: no \"highest + 1\" numbering rule left in workflows/, prompts/, docs/, adapters/"
+out=; for f in workflows/segments.md prompts/adr.md docs/decisions/README.md docs/git.md; do
+  grep -q 'scripts/number' "$ROOT/$f" || out="$out $f"; done
+[ -z "$out" ]; report $? "number: the rule names scripts/number in segments.md, adr.md, decisions/README.md, git.md"
+out=$(grep -cE '^### `scripts/number`|runs `scripts/number (spec|adr)`' "$ROOT/docs/commands.md")
+[ "$out" -ge 3 ]; report $? "number: docs/commands.md has its section, and /analyze and /adr run it"
 
 echo "== selftest: $passed passed, $failed failed =="
 [ "$failed" -eq 0 ] || exit 1

@@ -26,6 +26,17 @@
 - Commit named paths only: `git commit -- <paths>`, never `git add -A`, `git add .` or
   `commit -a`. Another session or tool may have written or staged files in the same tree.
 
+## Spec and ADR numbers
+- A new spec or ADR number comes from `./scripts/number spec|adr`, never from "the highest + 1"
+  on your branch: two people branching from the same `main` would both take it. The script
+  reserves the number as the tag `spec/NNNN` or `adr/NNNN` on the shared remote (any git host);
+  the server refuses a tag that exists, so a number is given out once.
+- The tags are reservations: never deleted (an abandoned number stays a gap), never moved, never
+  pushed with `--tags`.
+- Offline, `--offline` takes a local number without reserving it. doctor's number check (CI,
+  against the pull request's target) catches a collision; it sees the target as it was when CI
+  last ran, so require branches to be up to date before merge where the host offers it.
+
 ## Forbidden
 - Direct commits to the default branch.
 - Force push, history rewriting on shared branches. Undo = `git revert` (see recovery R-11).
