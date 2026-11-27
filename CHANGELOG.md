@@ -38,6 +38,38 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v1.34 — Spec numbers that do not collide in a team
+
+A current release (not in `1.24.x`). A new script and a new numbering rule.
+
+- **`scripts/number spec|adr`** gives the next spec or ADR number and reserves it on the team's
+  shared git remote as the tag `spec/NNNN` or `adr/NNNN` — any git host, no GitHub needed. The
+  server refuses a tag that exists, so two people who start work at the same time get two
+  numbers; a lost race takes the next one (5 tries). The tag is put on the newest commit the
+  remote already has, so nothing unpushed is uploaded. No remote at all: the local number, said
+  to be not shared. Remote unreachable: refused, `--offline` takes a local number on purpose.
+- **The rule:** ANALYZE and `/adr` take their number from `scripts/number` instead of "the
+  highest + 1" on the branch, which two branches from the same `main` both took — silently, as
+  their file names differ.
+- **doctor:** twin ADR numbers are caught; and with `ANEW_BASE_REF`, or in CI the pull request's
+  target tip `origin/$GITHUB_BASE_REF`, a spec or ADR number used here under another name than on
+  the target is a gate (WARN, FAIL under `--strict`).
+
+### Upgrading
+
+- `scripts/number` (new): copy it. Behavior: as above; `docs/commands.md`, `scripts/number`.
+- `scripts/doctor`: behavior: + `duplicate ADR number NNNN`; + `<spec|ADR> number NNNN: <file>
+  here, <file> on <base>` against `ANEW_BASE_REF` or `origin/$GITHUB_BASE_REF`; + `number check
+  skipped — base ref … cannot be resolved` (WARN).
+- `scripts/selftest`: the `scripts/number` section, doctor's number cases.
+- `workflows/segments.md` (ANALYZE), `prompts/adr.md`, `docs/decisions/README.md`: intent: the
+  number is the one `scripts/number` prints.
+- `docs/git.md`: intent: new section "Spec and ADR numbers" — reservations are tags, never
+  deleted or pushed with `--tags`; require up-to-date branches where the host offers it.
+- `docs/commands.md`: intent: the `scripts/number` section; `/analyze` and `/adr` run it; doctor's
+  number check.
+- Full diff: `/compare/v1.33...v1.34`.
+
 ## v1.33 — Codex on the screen
 
 A current release (not in `1.24.x`). No rule changes, no script changes.
