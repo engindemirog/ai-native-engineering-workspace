@@ -1,5 +1,5 @@
 #!/bin/sh
-# ANEW selftest — proves that scripts/check, scripts/doctor, scripts/residue, scripts/status, scripts/gate, scripts/adopt and scripts/upgrade
+# ANEW selftest — proves that scripts/check, scripts/doctor, scripts/residue, scripts/status, scripts/gate, scripts/adopt, scripts/upgrade and scripts/number
 # behave as documented.
 # Every scenario runs in a throwaway copy of this workspace in a temp dir OUTSIDE the repo
 # (docs/testing.md, Evidence policy), asserts on the real output and exit code, and is deleted.
@@ -1291,6 +1291,87 @@ exits 1 "upgrade: already on the new release";       has "is already on v9.1" "�
 printf 'v9.0\n' > "$UP/.anew-version"; printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$UP/AGENTS.md"; ug commit -qam template
 run sh "$UN/scripts/upgrade" "$UB" "$UP"
 exits 1 "upgrade: refused in a project not bootstrapped";  has "run /bootstrap first" "… says so"
+
+# --- scripts/number (spec 0017): a local bare repository is the team's shared remote; clones of it
+# are the team. A lost race is made with the remote's uploadpack.hideRefs: fetch does not see the
+# tag, the push is refused because it exists — as when someone pushed it after our fetch ---
+echo "== scripts/number =="
+NR="$TMP/number"; mkdir -p "$NR"
+git -c init.defaultBranch=main init -q --bare "$NR/r.git"
+nc() { git -C "$1" config user.name selftest; git -C "$1" config user.email selftest@example.invalid
+       git -C "$1" config tag.gpgSign false; git -C "$1" config core.autocrlf false; }
+nclone() { git clone -q "$@" 2>/dev/null; for d; do :; done; nc "$d"; mkdir -p "$d/scripts"; cp "$ROOT/scripts/number" "$d/scripts/number"; }
+num()  { run sh "$1/scripts/number" ${2:+"$2"} ${3:+"$3"}; }
+last() { [ "$(printf '%s\n' "$out" | tail -n 1)" = "$1" ]; report $? "$2"; }
+nclone "$NR/r.git" "$NR/a"
+git -C "$NR/a" add -A; git -C "$NR/a" commit -qm init; git -C "$NR/a" push -q origin HEAD:main 2>/dev/null
+nclone "$NR/r.git" "$NR/b"
+num "$NR/a" spec
+exits 0 "number: the first spec number";            last 0001 "number: … is 0001, alone on the last line"
+has "reserved spec/0001 on origin" "number: … reserved on origin"
+num "$NR/b" spec
+last 0002 "number: a second clone, after the first, gets 0002"
+[ "$(git -C "$NR/r.git" tag -l 'spec/*' | tr '\n' ' ')" = "spec/0001 spec/0002 " ]; report $? "number: … both tags are on the remote"
+mkdir -p "$NR/b/specs/done"; printf 'x\n' > "$NR/b/specs/done/0007-x.md"
+num "$NR/b" spec
+last 0008 "number: the tree's highest counts (specs/done/0007 → 0008)"
+rm -r "$NR/b/specs"
+printf 'local\n' > "$NR/a/local.txt"; git -C "$NR/a" add local.txt; git -C "$NR/a" commit -qm unpushed
+num "$NR/a" spec
+last 0009 "number: with an unpushed commit"
+[ "$(git -C "$NR/a" rev-parse spec/0009^{commit})" = "$(git -C "$NR/a" rev-parse origin/main)" ]
+report $? "number: … the tag is on the newest commit the remote has, not on HEAD"
+! git -C "$NR/r.git" cat-file -e "$(git -C "$NR/a" rev-parse HEAD)" 2>/dev/null; report $? "number: … the unpushed commit is not uploaded"
+# a lost race
+git -C "$NR/r.git" tag spec/0010 main; git -C "$NR/r.git" config uploadpack.hideRefs refs/tags/spec/0010
+num "$NR/a" spec
+exits 0 "number: a lost race";                      last 0011 "number: … the next number is taken (0011)"
+[ -z "$(git -C "$NR/a" tag -l spec/0010)" ]; report $? "number: … no local tag of the lost number is left"
+git -C "$NR/r.git" config uploadpack.hideRefs refs/tags/spec
+for k in 12 13 14 15 16; do git -C "$NR/r.git" tag "spec/00$k" main; done
+num "$NR/a" spec
+exits 1 "number: five races lost";                  has "5 numbers taken by others while reserving (0012 0013 0014 0015 0016)" "… names them"
+[ -z "$(git -C "$NR/a" tag -l 'spec/001[2-6]')" ]; report $? "number: … and leaves no local tag"
+git -C "$NR/r.git" config --unset uploadpack.hideRefs
+printf '#!/bin/sh\necho "protected tags" >&2\nexit 1\n' > "$NR/r.git/hooks/pre-receive"; chmod +x "$NR/r.git/hooks/pre-receive"
+num "$NR/a" spec
+exits 1 "number: a push refused for another reason"; has "was refused" "… stops at once, with git's message"
+hasnt "numbers taken" "… and is not counted as a race"
+[ -z "$(git -C "$NR/a" tag -l spec/0017)" ]; report $? "number: … and leaves no local tag"
+rm "$NR/r.git/hooks/pre-receive"
+# ADRs: docs/decisions/, not its anew/ subfolder
+mkdir -p "$NR/a/docs/decisions/anew"; printf 'x\n' > "$NR/a/docs/decisions/0003-x.md"; printf 'x\n' > "$NR/a/docs/decisions/anew/0050-x.md"
+num "$NR/a" adr
+exits 0 "number: adr";                              last 0004 "number: … from docs/decisions/, anew/ not counted"
+git -C "$NR/r.git" rev-parse -q --verify refs/tags/adr/0004 >/dev/null; report $? "number: … reserved as adr/0004 on the remote"
+# remotes
+git -c init.defaultBranch=main init -q "$NR/solo"; nc "$NR/solo"; mkdir -p "$NR/solo/scripts"; cp "$ROOT/scripts/number" "$NR/solo/scripts/"
+git -C "$NR/solo" add -A; git -C "$NR/solo" commit -qm init
+num "$NR/solo" spec
+exits 0 "number: no remote";                        last 0001 "number: … the local number"
+has "not shared: no remote" "number: … says it is not shared"
+git -C "$NR/solo" rev-parse -q --verify refs/tags/spec/0001 >/dev/null; report $? "number: … as a local tag"
+nclone -o shared "$NR/r.git" "$NR/c"
+num "$NR/c" spec
+exits 0 "number: one remote, not named origin";     has "on shared" "number: … that one is used"
+git -C "$NR/c" remote add other "$NR/r.git"
+num "$NR/c" spec
+exits 2 "number: two remotes, none origin";         has "(other shared)" "number: … names them"
+num "$NR/c" spec --offline
+exits 0 "number: --offline";                        has "offline: spec" "number: … says the number is not reserved"
+o=$(git -C "$NR/c" tag -l 'spec/*' | wc -l); num "$NR/c" spec --offline
+[ "$(git -C "$NR/c" tag -l 'spec/*' | wc -l)" = "$o" ]; report $? "number: … and creates no tag"
+nclone "$NR/r.git" "$NR/d"; git -C "$NR/d" remote set-url origin "$NR/missing.git"
+num "$NR/d" spec
+exits 1 "number: remote unreachable";               has "remote origin unreachable" "number: … says so"
+has "run with --offline" "number: … with the --offline hint"
+git -c init.defaultBranch=main init -q "$NR/empty"; mkdir -p "$NR/empty/scripts"; cp "$ROOT/scripts/number" "$NR/empty/scripts/"
+num "$NR/empty" spec
+exits 2 "number: no commit yet";                    has "commit first" "number: … says so"
+num "$NR/a"
+exits 2 "number: no kind";                          has "usage:" "number: … prints usage"
+num "$NR/a" plan
+exits 2 "number: an unknown kind"
 
 echo "== selftest: $passed passed, $failed failed =="
 [ "$failed" -eq 0 ] || exit 1
