@@ -45,27 +45,35 @@ A current release (not in `1.24.x`). A new script and a new numbering rule.
 - **`scripts/number spec|adr`** gives the next spec or ADR number and reserves it on the team's
   shared git remote as the tag `spec/NNNN` or `adr/NNNN` — any git host, no GitHub needed. The
   server refuses a tag that exists, so two people who start work at the same time get two
-  numbers; a lost race takes the next one (5 tries). The tag is put on the newest commit the
-  remote already has, so nothing unpushed is uploaded. No remote at all: the local number, said
-  to be not shared. Remote unreachable: refused, `--offline` takes a local number on purpose.
-- **The rule:** ANALYZE and `/adr` take their number from `scripts/number` instead of "the
-  highest + 1" on the branch, which two branches from the same `main` both took — silently, as
-  their file names differ.
-- **doctor:** twin ADR numbers are caught; and with `ANEW_BASE_REF`, or in CI the pull request's
-  target tip `origin/$GITHUB_BASE_REF`, a spec or ADR number used here under another name than on
-  the target is a gate (WARN, FAIL under `--strict`).
+  numbers; a lost race takes the next one (5 tries) — the push refused and the tag found on the
+  remote, whatever the server's words. The tag is put on the newest commit the remote's tracking
+  branches hold, so this branch's unpushed work is not uploaded. No remote at all: the local
+  number, said to be not shared. Remote unreachable: refused, `--offline` takes a local number on
+  purpose.
+- **The rule:** every spec (ANALYZE, MINI-SPEC, refactor — `prompts/spec.md`) and `/adr` take their
+  number from `scripts/number` instead of "the highest + 1" on the branch, which two branches
+  from the same `main` both took — silently, as their file names differ.
+- **doctor:** twin ADR numbers are caught; and against the target's tip — `ANEW_TARGET_REF`
+  (other CI hosts), or on GitHub `origin/$GITHUB_BASE_REF` — a spec or ADR number used here under
+  another name than on the target is a gate (WARN, FAIL under `--strict`). `ANEW_BASE_REF` keeps
+  its meaning, the immutability check's merge-base.
+- **CI:** `check.yml` does not run for the reservation tags (`spec/**`, `adr/**`).
 
 ### Upgrading
 
 - `scripts/number` (new): copy it. Behavior: as above; `docs/commands.md`, `scripts/number`.
 - `scripts/doctor`: behavior: + `duplicate ADR number NNNN`; + `<spec|ADR> number NNNN: <file>
-  here, <file> on <base>` against `ANEW_BASE_REF` or `origin/$GITHUB_BASE_REF`; + `number check
-  skipped — base ref … cannot be resolved` (WARN).
+  here, <file> on <target>` against `ANEW_TARGET_REF` or `origin/$GITHUB_BASE_REF`; + `number
+  check skipped — target ref … cannot be resolved` (WARN).
 - `scripts/selftest`: the `scripts/number` section, doctor's number cases.
-- `workflows/segments.md` (ANALYZE), `prompts/adr.md`, `docs/decisions/README.md`: intent: the
-  number is the one `scripts/number` prints.
+- `.github/workflows/check.yml`: `push:` gains `branches: ['**']` and `tags-ignore: ['spec/**',
+  'adr/**']`. On another CI host, exclude those tags and set `ANEW_TARGET_REF` for doctor.
+- `prompts/spec.md`, `workflows/segments.md` (ANALYZE), `prompts/adr.md`,
+  `docs/decisions/README.md`: intent: the number is the one `scripts/number` prints.
+- `docs/roles/analyst.md`: intent: the Analyst may reserve the spec number.
 - `docs/git.md`: intent: new section "Spec and ADR numbers" — reservations are tags, never
-  deleted or pushed with `--tags`; require up-to-date branches where the host offers it.
+  deleted or pushed with `--tags`, no CI for them; require up-to-date branches where the host
+  offers it; `ANEW_TARGET_REF` off GitHub.
 - `docs/commands.md`: intent: the `scripts/number` section; `/analyze` and `/adr` run it; doctor's
   number check.
 - Full diff: `/compare/v1.33...v1.34`.

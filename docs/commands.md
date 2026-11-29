@@ -128,11 +128,14 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   `Self-critique: pending` warns on a Draft — expected until the self-critique is approved — and
   is a gate past approval. Locally the base is HEAD, so only an uncommitted ship is seen; CI on a
   pull request sees every new ship.
-  Numbers against the target (spec 0017): with `ANEW_BASE_REF`, or in CI `origin/$GITHUB_BASE_REF`
-  (the target's tip), a spec or ADR number this tree uses under another name than the target does
-  is a gate — two branches took one number; renumber with `scripts/number`.
+  Numbers against the target (spec 0017): with `ANEW_TARGET_REF` (the target's tip — set it on CI
+  hosts other than GitHub, e.g. `origin/main`), or on GitHub `origin/$GITHUB_BASE_REF`, a spec or
+  ADR number this tree uses under another name than the target does is a gate — two branches took
+  one number; renumber with `scripts/number`. `ANEW_BASE_REF` stays the immutability check's
+  merge-base. A spec the target renamed after this branch began reads the same way: rebase.
 - **When to use it:** after bootstrap, before a PR, whenever the workspace feels off.
-- **Reads / writes:** reads the working tree (and git, for `specs/done/` against a base ref);
+- **Reads / writes:** reads the working tree (and git: `specs/done/` against a base ref, spec and
+  ADR numbers against the target);
   writes nothing itself; runs the project's prerequisite commands (side-effect free by contract).
 - **Stops at:** exit 0 = healthy (warnings allowed), exit 1 = broken; `FAIL` / `WARN` lines say why.
 - **Lite / Strict:** no difference. The `--strict` flag is not strict mode; the two are independent.
@@ -246,10 +249,11 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **What it does:** `./scripts/number <spec|adr>` prints the next spec or ADR number, reserved on
   the team's shared git remote as the tag `spec/NNNN` or `adr/NNNN`. The number follows the largest
   number in the tree and in those tags; a server refuses to create a tag that exists, so two
-  people never get the same number — a lost race takes the next one. The tag is put on the newest
-  commit of HEAD's history the remote already has: nothing unpushed is uploaded with it.
-- **When to use it:** ANALYZE, before a new spec is written; `/adr`, before a new decision is
-  written. The agent runs it.
+  people never get the same number — a lost race (the push refused and the tag now on the remote)
+  takes the next one. The tag is put on the newest commit of HEAD's history that the remote's
+  tracking branches hold, so this branch's unpushed work is not uploaded with it.
+- **When to use it:** before a new spec is written (ANALYZE, MINI-SPEC, refactor — `prompts/spec.md`)
+  and before a new decision (`/adr`). The agent runs it.
 - **Reads / writes:** `specs/active/`, `specs/done/`, `specs/plans/` or `docs/decisions/` (not
   `anew/`); fetches the `<kind>/*` tags only and pushes one tag by name (never `--tags`, never
   forced). The remote is `origin`, else the only remote.
@@ -259,11 +263,13 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Refusal:** `remote <r> unreachable: … — run with --offline to take a local number (doctor
   catches a collision on the pull request)` (exit 1); `5 numbers taken by others while
   reserving (…) — run it again` (exit 1); `the push of <tag> to <r> was refused: …` (exit 1, a
-  protected tag or no write access — not retried); `several remotes and none is origin (…)`,
-  `no commit yet — commit first`, `git config user.name is empty` (exit 2). `--offline` prints the
-  local number and reserves nothing.
+  protected tag or no write access — not retried); `not a git repository`, `several remotes and
+  none is origin (…)`, `no commit yet — commit first`, `git config user.name is empty` (exit 2).
+  `--offline` prints the local number and reserves nothing.
 - **Common mistake:** picking the number by hand, or deleting a reservation tag of an abandoned
-  spec — the gap is harmless; a number given out twice is not.
+  spec — the gap is harmless; a number given out twice is not. The push runs the repository's
+  pre-push hooks and may ask for credentials, as any push: a slow pre-push hook slows every
+  reservation.
 
 ### `scripts/check`
 - **What it does:** the single verification contract — runs the steps in `scripts/check.conf` in

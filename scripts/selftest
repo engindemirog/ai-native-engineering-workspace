@@ -396,11 +396,11 @@ reset; put specs/active/0005-a.md '# Spec 0005' '- Status: Draft'; put specs/don
 doctor;            has "duplicate spec number 0005" "twin spec numbers are caught"
 
 # numbers against the target (spec 0017): the target T took 0007 and ADR 0002 after this branch began
-doctor_ref() { run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=$1; export ANEW_BASE_REF; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
+doctor_ref() { run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH ANEW_BASE_REF; ANEW_TARGET_REF=$1; export ANEW_TARGET_REF; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
 reset; put docs/decisions/0003-x.md '# ADR 0003'; put docs/decisions/0003-y.md '# ADR 0003'
 doctor;            has "duplicate ADR number 0003" "twin ADR numbers are caught"
 hasnt "number check" "no base ref: nothing compared, nothing said"
-reset; put specs/active/0007-paging.md '# Spec 0007' '- Status: Draft'; put docs/decisions/0002-a.md '# ADR 0002'; commit "target"
+reset; put specs/active/0007-paging.md '# Spec 0007' '- Status: Draft'; put docs/decisions/0002-a.md '# ADR 0002'; put specs/done/0004-shipped-there.md '# Spec 0004' '- Status: Shipped'; commit "target"
 T=$(git -C "$W" rev-parse HEAD); reset
 put specs/active/0007-export.md '# Spec 0007' '- Status: Draft'; put docs/decisions/0002-b.md '# ADR 0002'
 doctor_ref "$T"
@@ -421,7 +421,13 @@ doctor_ref "$T";   hasnt "spec number 0007" "the same spec on both sides is no f
 reset; put specs/done/0007-paging.md '# Spec 0007' '- Status: Shipped'
 doctor_ref "$T";   hasnt "spec number 0007" "a spec moved to done keeps its name: no finding"
 reset; doctor_ref nosuch-ref
-has "number check skipped — base ref 'nosuch-ref' cannot be resolved" "an unresolvable base ref is said, once"
+has "number check skipped — target ref 'nosuch-ref' cannot be resolved" "an unresolvable target ref is said, once"
+# off GitHub (review M-1): the merge-base for immutability, the tip for numbers — a branch behind the
+# target's specs/done/ is not "changed shipped specs", and the number is still caught
+reset; put specs/active/0007-export.md '# Spec 0007' '- Status: Draft'
+run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=$1 ANEW_TARGET_REF=$2; export ANEW_BASE_REF ANEW_TARGET_REF; exec sh "$0" --strict' "$W/scripts/doctor" "$BASE" "$T"
+has "FAIL  spec number 0007: specs/active/0007-export.md here, specs/active/0007-paging.md on $T" "ANEW_TARGET_REF: the number taken on the target's tip is caught"
+hasnt "shipped spec changed" "… while ANEW_BASE_REF stays the merge-base: specs/done/ the branch is behind on is no finding"
 
 reset; put specs/done/0006-c.md '# Spec 0006' '- Status: Approved'
 doctor;            has "specs/done/0006-c.md is not marked 'Status: Shipped'" "unmarked shipped spec is caught"
@@ -1337,6 +1343,8 @@ nclone "$NR/r.git" "$NR/b"
 num "$NR/a" spec
 exits 0 "number: the first spec number";            last 0001 "number: … is 0001, alone on the last line"
 has "reserved spec/0001 on origin" "number: … reserved on origin"
+[ "$(git -C "$NR/a" cat-file -t spec/0001)" = tag ]; report $? "number: … an annotated tag"
+[ "$(git -C "$NR/a" tag -l --format='%(contents:subject)' spec/0001)" = "spec 0001 reserved by selftest" ]; report $? "number: … whose message names who reserved it"
 num "$NR/b" spec
 last 0002 "number: a second clone, after the first, gets 0002"
 [ "$(git -C "$NR/r.git" tag -l 'spec/*' | tr '\n' ' ')" = "spec/0001 spec/0002 " ]; report $? "number: … both tags are on the remote"
@@ -1367,6 +1375,13 @@ exits 1 "number: a push refused for another reason"; has "was refused" "… stop
 hasnt "numbers taken" "… and is not counted as a race"
 [ -z "$(git -C "$NR/a" tag -l spec/0017)" ]; report $? "number: … and leaves no local tag"
 rm "$NR/r.git/hooks/pre-receive"
+# a race the server sees: both pushes began before either landed — the hook creates spec/0017 while
+# this push is received, so the server's ref update fails with its own words, not "(already exists)"
+printf '#!/bin/sh\nunset GIT_QUARANTINE_PATH\ngit update-ref refs/tags/spec/0017 refs/heads/main "" 2>/dev/null\nexit 0\n' > "$NR/r.git/hooks/pre-receive"
+num "$NR/a" spec
+exits 0 "number: a race the server sees";           last 0018 "number: … the next number is taken (0018)"
+hasnt "was refused" "number: … the remote is asked, the refusal is a lost race"
+rm "$NR/r.git/hooks/pre-receive"
 # ADRs: docs/decisions/, not its anew/ subfolder
 mkdir -p "$NR/a/docs/decisions/anew"; printf 'x\n' > "$NR/a/docs/decisions/0003-x.md"; printf 'x\n' > "$NR/a/docs/decisions/anew/0050-x.md"
 num "$NR/a" adr
@@ -1382,11 +1397,13 @@ git -C "$NR/solo" rev-parse -q --verify refs/tags/spec/0001 >/dev/null; report $
 nclone -o shared "$NR/r.git" "$NR/c"
 num "$NR/c" spec
 exits 0 "number: one remote, not named origin";     has "on shared" "number: … that one is used"
+R=$(printf '%s\n' "$out" | tail -n 1)
 git -C "$NR/c" remote add other "$NR/r.git"
 num "$NR/c" spec
 exits 2 "number: two remotes, none origin";         has "(other shared)" "number: … names them"
 num "$NR/c" spec --offline
 exits 0 "number: --offline";                        has "offline: spec" "number: … says the number is not reserved"
+last "$(printf '%04d' $((${R#"${R%%[1-9]*}"} + 1)))" "number: … the local number, local tags counted (one after $R)"
 o=$(git -C "$NR/c" tag -l 'spec/*' | wc -l); num "$NR/c" spec --offline
 [ "$(git -C "$NR/c" tag -l 'spec/*' | wc -l)" = "$o" ]; report $? "number: … and creates no tag"
 nclone "$NR/r.git" "$NR/d"; git -C "$NR/d" remote set-url origin "$NR/missing.git"
@@ -1403,9 +1420,9 @@ exits 2 "number: an unknown kind"
 # the rule is written once, as scripts/number, wherever a number is given (spec 0017, Req. 6)
 out=$(cd "$ROOT" && grep -rnE '[Hh]ighest (number|here|in )|[Hh]ighest[^.]*\+ ?1' workflows prompts docs/commands.md docs/decisions/README.md adapters 2>/dev/null)
 [ -z "$out" ]; report $? "number: no \"highest + 1\" numbering rule left in workflows/, prompts/, docs/, adapters/"
-out=; for f in workflows/segments.md prompts/adr.md docs/decisions/README.md docs/git.md; do
+out=; for f in workflows/segments.md prompts/spec.md prompts/adr.md docs/decisions/README.md docs/git.md docs/roles/analyst.md; do
   grep -q 'scripts/number' "$ROOT/$f" || out="$out $f"; done
-[ -z "$out" ]; report $? "number: the rule names scripts/number in segments.md, adr.md, decisions/README.md, git.md"
+[ -z "$out" ]; report $? "number: the rule names scripts/number in segments.md, spec.md, adr.md, decisions/README.md, git.md, analyst.md"
 out=$(grep -cE '^### `scripts/number`|runs `scripts/number (spec|adr)`' "$ROOT/docs/commands.md")
 [ "$out" -ge 3 ]; report $? "number: docs/commands.md has its section, and /analyze and /adr run it"
 

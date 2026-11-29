@@ -32,10 +32,13 @@
   reserves the number as the tag `spec/NNNN` or `adr/NNNN` on the shared remote (any git host);
   the server refuses a tag that exists, so a number is given out once.
 - The tags are reservations: never deleted (an abandoned number stays a gap), never moved, never
-  pushed with `--tags`.
+  pushed with `--tags`. CI does not run for them: `.github/workflows/check.yml` ignores `spec/**`
+  and `adr/**`; on another host, exclude those tags from the pipeline the same way.
 - Offline, `--offline` takes a local number without reserving it. doctor's number check (CI,
   against the pull request's target) catches a collision; it sees the target as it was when CI
-  last ran, so require branches to be up to date before merge where the host offers it.
+  last ran, so require branches to be up to date before merge where the host offers it. On GitHub
+  the target is `origin/$GITHUB_BASE_REF`; on another host set `ANEW_TARGET_REF` to the target
+  branch's tip (e.g. `origin/main`) for `./scripts/doctor --strict`.
 
 ## Forbidden
 - Direct commits to the default branch.

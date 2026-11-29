@@ -2,7 +2,8 @@
 
 ```
 Role: Analyst. Using <specs/TEMPLATE.md | specs/TEMPLATE-mini.md for a change request or incident>,
-write specs/active/<NNNN>-<name>.md for: "<feature>". Fold in the intent and every clarify
+write specs/active/<NNNN>-<name>.md for: "<feature>" — NNNN is the number `./scripts/number spec`
+prints (it reserves it on the shared remote; never pick it by hand). Fold in the intent and every clarify
 decision we made. (Mini: Changed behavior + Preserved behavior criteria, Source mandatory.)
 
 Requirements must describe BEHAVIOR — no technical solutions (no endpoints, tables, caches).

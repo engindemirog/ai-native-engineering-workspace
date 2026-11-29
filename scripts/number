@@ -5,7 +5,9 @@
 # specs/plans/; adr: docs/decisions/, not anew/) and in the tags <kind>/NNNN. It is reserved by
 # pushing the annotated tag <kind>/NNNN by name: a git server refuses to create a tag that already
 # exists, so a lost race is seen and the next number is tried. The tag is put on the newest commit
-# of HEAD's history that the remote already has, so no unpushed work is uploaded with it.
+# of HEAD's history that the remote's tracking branches hold, so the work of this branch not yet
+# pushed is not uploaded with it.
+# The push runs the repository's pre-push hooks and may ask for credentials, as any push does.
 # Usage: ./scripts/number <spec|adr> [--offline]
 #   The number alone is the last line of stdout; what happened is one line on stderr.
 # Remote: origin; with no origin, the only remote; several and none origin → refused. No remote at
@@ -104,9 +106,14 @@ while :; do
     four "$n"; echo; exit 0
   fi
   G tag -d "$t" >/dev/null
+  # A lost race: someone pushed this number after our fetch. git says "(already exists)" when the
+  # server had the tag before our push began; when both pushes ran at once the server's own words
+  # vary ("cannot lock ref …", "failed to update ref"), so the remote is asked whether the tag now
+  # exists. Any other refusal (a protected tag, no write access) is not retried.
   case "$po" in
-    *"(already exists)"*) ;;   # a lost race: someone pushed this number after our fetch
-    *) refuse "the push of $t to $remote was refused: $(printf '%s\n' "$po" | grep . | head -n 1)" 1 ;;
+    *"(already exists)"*) ;;
+    *) [ -n "$(G ls-remote "$remote" "refs/tags/$t" 2>/dev/null)" ] ||
+         refuse "the push of $t to $remote was refused: $(printf '%s\n' "$po" | grep . | head -n 1)" 1 ;;
   esac
   tries=$((tries + 1)); tried="$tried $(four "$n")"; last=$n
   [ "$tries" -lt 5 ] || refuse "5 numbers taken by others while reserving ($(echo $tried)) — run it again" 1
