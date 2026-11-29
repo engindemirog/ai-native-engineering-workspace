@@ -1377,10 +1377,11 @@ hasnt "numbers taken" "… and is not counted as a race"
 rm "$NR/r.git/hooks/pre-receive"
 # a race the server sees: both pushes began before either landed — the hook creates spec/0017 while
 # this push is received, so the server's ref update fails with its own words, not "(already exists)"
-printf '#!/bin/sh\nunset GIT_QUARANTINE_PATH\ngit update-ref refs/tags/spec/0017 refs/heads/main "" 2>/dev/null\nexit 0\n' > "$NR/r.git/hooks/pre-receive"
+printf '#!/bin/sh\nunset GIT_QUARANTINE_PATH\ngit update-ref refs/tags/spec/0017 refs/heads/main "" 2>/dev/null\nexit 0\n' > "$NR/r.git/hooks/pre-receive"; chmod +x "$NR/r.git/hooks/pre-receive"
 num "$NR/a" spec
 exits 0 "number: a race the server sees";           last 0018 "number: … the next number is taken (0018)"
 hasnt "was refused" "number: … the remote is asked, the refusal is a lost race"
+[ "$(git -C "$NR/r.git" cat-file -t spec/0017 2>/dev/null)" = commit ]; report $? "number: … (the hook ran: spec/0017 on the remote is its lightweight tag, not ours)"
 rm "$NR/r.git/hooks/pre-receive"
 # ADRs: docs/decisions/, not its anew/ subfolder
 mkdir -p "$NR/a/docs/decisions/anew"; printf 'x\n' > "$NR/a/docs/decisions/0003-x.md"; printf 'x\n' > "$NR/a/docs/decisions/anew/0050-x.md"
