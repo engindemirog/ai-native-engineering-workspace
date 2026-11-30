@@ -108,8 +108,9 @@ while :; do
   G tag -d "$t" >/dev/null
   # A lost race: someone pushed this number after our fetch. git says "(already exists)" when the
   # server had the tag before our push began; when both pushes ran at once the server's own words
-  # vary ("cannot lock ref …", "failed to update ref"), so the remote is asked whether the tag now
-  # exists. Any other refusal (a protected tag, no write access) is not retried.
+  # vary ("cannot lock ref … reference already exists", "failed to update ref"), so the remote is
+  # asked whether the tag now exists. Any other refusal (a protected tag, no write access) is not
+  # retried.
   case "$po" in
     *"(already exists)"*) ;;
     *) [ -n "$(G ls-remote "$remote" "refs/tags/$t" 2>/dev/null)" ] ||

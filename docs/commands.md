@@ -252,8 +252,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   people never get the same number — a lost race (the push refused and the tag now on the remote)
   takes the next one. The tag is put on the newest commit of HEAD's history that the remote's
   tracking branches hold, so this branch's unpushed work is not uploaded with it.
-- **When to use it:** before a new spec is written (ANALYZE, MINI-SPEC, refactor — `prompts/spec.md`)
-  and before a new decision (`/adr`). The agent runs it.
+- **When to use it:** before a new spec is written (ANALYZE, MINI-SPEC — `prompts/spec.md`; the
+  refactor and incident mini-specs and trivial policy 3 — their workflows, `docs/git.md`) and
+  before a new decision (`/adr`). The agent runs it.
 - **Reads / writes:** `specs/active/`, `specs/done/`, `specs/plans/` or `docs/decisions/` (not
   `anew/`); fetches the `<kind>/*` tags only and pushes one tag by name (never `--tags`, never
   forced). The remote is `origin`, else the only remote.
@@ -457,8 +458,9 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
   spec is a mini-spec: Changed behavior = *none — no observable behavior change*; Preserved
   behavior = the characterization criteria.
 - **When to use it:** cleaning up structure without changing what the code does.
-- **Reads / writes:** `workflows/refactor.md`, `specs/TEMPLATE-mini.md`; writes
-  `specs/active/NNNN-refactor-<name>.md`, a plan, characterization tests (if missing), the refactor.
+- **Reads / writes:** `workflows/refactor.md`, `specs/TEMPLATE-mini.md`; runs `scripts/number
+  spec`; writes `specs/active/NNNN-refactor-<name>.md`, a plan, characterization tests (if
+  missing), the refactor.
 - **Stops at:** approval of spec and plan · triage of the review.
 - **Lite / Strict:** no difference.
 - **Refusal:** none — but `./scripts/check` must be green before it starts.

@@ -50,8 +50,9 @@ A current release (not in `1.24.x`). A new script and a new numbering rule.
   branches hold, so this branch's unpushed work is not uploaded. No remote at all: the local
   number, said to be not shared. Remote unreachable: refused, `--offline` takes a local number on
   purpose.
-- **The rule:** every spec (ANALYZE, MINI-SPEC, refactor — `prompts/spec.md`) and `/adr` take their
-  number from `scripts/number` instead of "the highest + 1" on the branch, which two branches
+- **The rule:** every spec (ANALYZE, MINI-SPEC — `prompts/spec.md`; the refactor and incident
+  lanes and trivial policy 3 — their workflows, `docs/git.md`) and `/adr` take their number from
+  `scripts/number` instead of "the highest + 1" on the branch, which two branches
   from the same `main` both took — silently, as their file names differ.
 - **doctor:** twin ADR numbers are caught; and against the target's tip — `ANEW_TARGET_REF`
   (other CI hosts), or on GitHub `origin/$GITHUB_BASE_REF` — a spec or ADR number used here under

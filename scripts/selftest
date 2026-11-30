@@ -305,8 +305,8 @@ commit() { git -C "$W" add -A; git -C "$W" -c user.name=selftest -c user.email=s
 put()    { mkdir -p "$(dirname "$W/$1")"; f=$1; shift; printf '%s\n' "$@" > "$W/$f"; }
 # CI's base-ref and event variables would point doctor at refs and a payload the fixture doesn't
 # have; doctor_pr <payload> sets the event payload on purpose.
-doctor() { run sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
-doctor_pr() { run sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF; GITHUB_EVENT_PATH=$1; export GITHUB_EVENT_PATH; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
+doctor() { run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
+doctor_pr() { run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF; GITHUB_EVENT_PATH=$1; export GITHUB_EVENT_PATH; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
 
 echo "== scripts/doctor =="
 doctor
@@ -410,7 +410,7 @@ has "take a new one with ./scripts/number" "… with the remedy"
 doctor_ref "$T" --strict
 exits 1 "number taken on the target, under --strict"; has "FAIL  spec number 0007" "… is a FAIL"
 git -C "$W" update-ref refs/remotes/origin/main "$T"
-run sh -c 'unset ANEW_BASE_REF GITHUB_EVENT_PATH; GITHUB_BASE_REF=main; export GITHUB_BASE_REF; exec sh "$0"' "$W/scripts/doctor"
+run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_EVENT_PATH; GITHUB_BASE_REF=main; export GITHUB_BASE_REF; exec sh "$0"' "$W/scripts/doctor"
 has "spec number 0007: specs/active/0007-export.md here, specs/active/0007-paging.md on origin/main" "in CI the target is origin/<GITHUB_BASE_REF>"
 git -C "$W" update-ref -d refs/remotes/origin/main
 put specs/active/0007-paging.md '# Spec 0007' '- Status: Draft'
@@ -490,7 +490,7 @@ put .gitignore 'ignored/'; put ignored/x.txt 'test_absent_name'
 doctor;            has "names \`test_absent_name\`" "a git-ignored file does not hold a name"
 
 # New ships (vs the base ref): every criterion checked, or moved out at the ship gate with a target.
-doctor_base() { run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=$1; export ANEW_BASE_REF; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
+doctor_base() { run sh -c 'unset ANEW_TARGET_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=$1; export ANEW_BASE_REF; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
 reset; put specs/done/0020-new.md '# Spec 0020' '- Status: Shipped' '- [x] AC-1 — proven' '- [ ] AC-2 — unproven'
 doctor;            has "WARN  unchecked criterion in a new ship: specs/done/0020-new.md AC-2" "an uncommitted new ship with an unproven criterion → WARN"
 hasnt "0020-new.md AC-1" "… a checked criterion is fine"
@@ -583,14 +583,14 @@ doctor;            has "unchecked criterion in a new ship: specs/done/0025-ödem
 git -C "$W" add -A
 doctor;            has "unchecked criterion in a new ship: specs/done/0025-ödeme.md AC-1" "… and staged"
 reset; printf '# Spec 0026\n- Status: Shipped\n- [ ] AC-1 \377 latin-1 byte\n' > "$W/specs/done/0026-enc.md"
-run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
+run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
 has "unchecked criterion in a new ship: specs/done/0026-enc.md AC-1 —" "a spec with a non-UTF-8 byte is read, its id exact (UTF-8 locale)"
 put specs/backlog.md '# Backlog' '- **B-3** — x'
 printf '# Spec 0026\n- Status: Shipped\n- [ ] ~~AC-1 caf\351~~ \342\206\222 moved to B-3 \342\200\224 Ada\n' > "$W/specs/done/0026-enc.md"
-run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
+run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
 hasnt "0026-enc.md" "a valid move in a Latin-1 spec is accepted under a UTF-8 locale"
 printf '# Spec 0026\n- Status: Shipped\n- [ ] AC-1 caf\351 \342\206\222 moved to B-3 \342\200\224 Ada\n' > "$W/specs/done/0026-enc.md"
-run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
+run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
 hasnt "0026-enc.md" "… also with the Latin-1 byte outside a strike (bytes, not characters)"
 reset; put specs/done/0027-mini.md '# Spec 0027 (mini)' '- Status: Shipped' '- [x] CB-1 — ok' '- [ ] CB-2 — not proven'
 doctor;            has "unchecked criterion in a new ship: specs/done/0027-mini.md CB-2" "an unchecked CB- line is judged"
@@ -603,7 +603,7 @@ doctor_base "$OLD"
 has "unchecked criterion in a new ship: specs/done/0029-new.md AC-1" "a committed active → done move is a new ship vs the base"
 hasnt "0028-old.md" "… a spec already shipped at the base is not judged next to it"
 git -C "$W" update-ref refs/remotes/origin/main "$OLD"
-run sh -c 'unset ANEW_BASE_REF GITHUB_EVENT_PATH; GITHUB_BASE_REF=main; export GITHUB_BASE_REF; exec sh "$0" --strict' "$W/scripts/doctor"
+run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_EVENT_PATH; GITHUB_BASE_REF=main; export GITHUB_BASE_REF; exec sh "$0" --strict' "$W/scripts/doctor"
 exits 1 "PR base (GITHUB_BASE_REF): the new ship fails under --strict"
 has "FAIL  unchecked criterion in a new ship: specs/done/0029-new.md AC-1" "… seen through the merge-base"
 git -C "$W" update-ref -d refs/remotes/origin/main
@@ -614,10 +614,10 @@ git -C "$S" init -q; git -C "$S" add -A
 git -C "$S" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm fixture
 mkdir -p "$S/ws/specs/done"; printf '%s\n' '# Spec 0031' '- Status: Shipped' '- [ ] AC-1 — x' > "$S/ws/specs/done/0031-sub.md"
 git -C "$S" add -A; git -C "$S" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm ship
-run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=HEAD~1; export ANEW_BASE_REF; exec sh "$0"' "$S/ws/scripts/doctor"
+run sh -c 'unset ANEW_TARGET_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=HEAD~1; export ANEW_BASE_REF; exec sh "$0"' "$S/ws/scripts/doctor"
 has "unchecked criterion in a new ship: specs/done/0031-sub.md AC-1" "a workspace in a subdirectory of its repo sees a committed new ship"
 printf '%s\n' '# Spec 0031' '- Status: Shipped' '- [ ] AC-1 — x' 'edited' > "$S/ws/specs/done/0031-sub.md"
-run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH ANEW_BASE_REF; exec sh "$0"' "$S/ws/scripts/doctor"
+run sh -c 'unset ANEW_TARGET_REF GITHUB_BASE_REF GITHUB_EVENT_PATH ANEW_BASE_REF; exec sh "$0"' "$S/ws/scripts/doctor"
 has "shipped spec changed: specs/done/0031-sub.md" "immutability names the spec workspace-relative in a subdirectory"
 
 reset; put specs/done/0010-fast.md '# Spec 0010' '- Status: Shipped' '| AC-1 | CHECK GREEN (fast, 2 steps, 4 s) |'
@@ -1001,7 +1001,7 @@ plan_file | grep -q '^- Spec: `specs/done/0001-demo.md`$'; report $? "gate ship:
 report $? "gate ship: one commit that records the move"
 [ "$(git -C "$W" status --porcelain)" = "A  specs/notes.md" ]; report $? "gate ship: an unrelated staged file stays staged and out of the commit"
 git -C "$W" reset -q specs/notes.md; rm -f "$W/specs/notes.md"
-ship_doctor() { run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=HEAD~1; export ANEW_BASE_REF; exec sh "$0" --strict' "$W/scripts/doctor"; }
+ship_doctor() { run sh -c 'unset ANEW_TARGET_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=HEAD~1; export ANEW_BASE_REF; exec sh "$0" --strict' "$W/scripts/doctor"; }
 ship_doctor; exits 0 "gate ship: doctor --strict is green on the result (base: before the ship)"; hasnt "new ship" "… no new-ship finding"
 hasnt "moved criterion" "… the moved-out criterion included";  hasnt "is not marked 'Status: Shipped'" "… and the status check"
 sed 's/^- \[x\] AC-1/- [ ] AC-1/' "$d" > "$TMP/p" && cat "$TMP/p" > "$d"; ship_doctor
@@ -1163,7 +1163,7 @@ for s in adopt check doctor gate status; do case " $chmodline " in *" scripts/$s
 [ -n "$chmodline" ]; report $? "adopt: names the line that keeps the scripts executable in a commit"
 [ -x "$E/scripts/doctor" ] && [ -x "$E/scripts/gate" ]; report $? "adopt: the scripts stay executable"
 git -C "$E" init -q
-run sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$E/scripts/doctor"
+run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$E/scripts/doctor"
 has "ok    core structure complete" "adopt: doctor in the adopted folder has no structure failure"
 hasnt "FAIL" "adopt: … and no failure at all"
 P="$TMP/adopt-project"; mkdir -p "$P/docs"
@@ -1421,9 +1421,9 @@ exits 2 "number: an unknown kind"
 # the rule is written once, as scripts/number, wherever a number is given (spec 0017, Req. 6)
 out=$(cd "$ROOT" && grep -rnE '[Hh]ighest (number|here|in )|[Hh]ighest[^.]*\+ ?1' workflows prompts docs/commands.md docs/decisions/README.md adapters 2>/dev/null)
 [ -z "$out" ]; report $? "number: no \"highest + 1\" numbering rule left in workflows/, prompts/, docs/, adapters/"
-out=; for f in workflows/segments.md prompts/spec.md prompts/adr.md docs/decisions/README.md docs/git.md docs/roles/analyst.md; do
+out=; for f in workflows/segments.md workflows/refactor.md workflows/incident.md prompts/spec.md prompts/adr.md docs/decisions/README.md docs/git.md docs/roles/analyst.md; do
   grep -q 'scripts/number' "$ROOT/$f" || out="$out $f"; done
-[ -z "$out" ]; report $? "number: the rule names scripts/number in segments.md, spec.md, adr.md, decisions/README.md, git.md, analyst.md"
+[ -z "$out" ]; report $? "number: the rule names scripts/number in segments.md, refactor.md, incident.md, spec.md, adr.md, decisions/README.md, git.md, analyst.md"
 out=$(grep -cE '^### `scripts/number`|runs `scripts/number (spec|adr)`' "$ROOT/docs/commands.md")
 [ "$out" -ge 3 ]; report $? "number: docs/commands.md has its section, and /analyze and /adr run it"
 
