@@ -7,7 +7,8 @@
 # exists, so a lost race is seen and the next number is tried. The tag is put on the newest commit
 # of HEAD's history that the remote's tracking branches hold, so the work of this branch not yet
 # pushed is not uploaded with it.
-# The push runs the repository's pre-push hooks and may ask for credentials, as any push does.
+# The push runs the repository's pre-push hooks and may ask for credentials, as any push does; it
+# sends that one tag only, whatever push.followTags says.
 # Usage: ./scripts/number <spec|adr> [--offline]
 #   The number alone is the last line of stdout; what happened is one line on stderr.
 # Remote: origin; with no origin, the only remote; several and none origin → refused. No remote at
@@ -101,7 +102,7 @@ while :; do
   n=$((h + 1)); [ "$n" -le 9999 ] || refuse "9999 reached: no four-digit $kind number left" 1
   t="$kind/$(four "$n")"
   G tag -a "$t" -m "$kind $(four "$n") reserved by $name" "$on" || exit 1
-  if po=$(G push -q "$remote" "refs/tags/$t" 2>&1); then
+  if po=$(G push -q --no-follow-tags "$remote" "refs/tags/$t" 2>&1); then
     echo "reserved $t on $remote" >&2
     four "$n"; echo; exit 0
   fi

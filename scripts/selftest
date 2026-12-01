@@ -1383,6 +1383,12 @@ exits 0 "number: a race the server sees";           last 0018 "number: … the n
 hasnt "was refused" "number: … the remote is asked, the refusal is a lost race"
 [ "$(git -C "$NR/r.git" cat-file -t spec/0017 2>/dev/null)" = commit ]; report $? "number: … (the hook ran: spec/0017 on the remote is its lightweight tag, not ours)"
 rm "$NR/r.git/hooks/pre-receive"
+# push.followTags (a common global setting) widens even a push by name: only the reserved tag goes
+git -C "$NR/a" tag -a v9-private -m private origin/main; git -C "$NR/a" config push.followTags true
+num "$NR/a" spec
+exits 0 "number: with push.followTags";             last 0019 "number: … reserves 0019"
+[ -z "$(git -C "$NR/r.git" tag -l v9-private)" ]; report $? "number: … and pushes no other local tag"
+git -C "$NR/a" config --unset push.followTags; git -C "$NR/a" tag -d v9-private >/dev/null
 # ADRs: docs/decisions/, not its anew/ subfolder
 mkdir -p "$NR/a/docs/decisions/anew"; printf 'x\n' > "$NR/a/docs/decisions/0003-x.md"; printf 'x\n' > "$NR/a/docs/decisions/anew/0050-x.md"
 num "$NR/a" adr

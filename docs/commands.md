@@ -257,7 +257,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   before a new decision (`/adr`). The agent runs it.
 - **Reads / writes:** `specs/active/`, `specs/done/`, `specs/plans/` or `docs/decisions/` (not
   `anew/`); fetches the `<kind>/*` tags only and pushes one tag by name (never `--tags`, never
-  forced). The remote is `origin`, else the only remote.
+  forced, `--no-follow-tags` whatever `push.followTags` says). The remote is `origin`, else the
+  only remote.
 - **Stops at:** the number alone on the last line of stdout (exit 0), and one line on stderr:
   `reserved spec/0005 on origin`; with no remote at all, `not shared: no remote` (a local tag).
 - **Lite / Strict:** no difference.

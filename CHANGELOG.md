@@ -62,7 +62,8 @@ A current release (not in `1.24.x`). A new script and a new numbering rule.
 
 ### Upgrading
 
-- `scripts/number` (new): copy it. Behavior: as above; `docs/commands.md`, `scripts/number`.
+- `scripts/number` (new): copy it. Behavior: as above; the push sends that one tag only, even with
+  `push.followTags`; `docs/commands.md`, `scripts/number`.
 - `scripts/doctor`: behavior: + `duplicate ADR number NNNN`; + `<spec|ADR> number NNNN: <file>
   here, <file> on <target>` against `ANEW_TARGET_REF` or `origin/$GITHUB_BASE_REF`; + `number
   check skipped — target ref … cannot be resolved` (WARN).
@@ -71,12 +72,16 @@ A current release (not in `1.24.x`). A new script and a new numbering rule.
   'adr/**']`. On another CI host, exclude those tags and set `ANEW_TARGET_REF` for doctor.
 - `prompts/spec.md`, `workflows/segments.md` (ANALYZE), `prompts/adr.md`,
   `docs/decisions/README.md`: intent: the number is the one `scripts/number` prints.
+- `workflows/refactor.md`, `workflows/incident.md`: intent: the mini-spec's number is the one
+  `scripts/number spec` prints.
 - `docs/roles/analyst.md`: intent: the Analyst may reserve the spec number.
 - `docs/git.md`: intent: new section "Spec and ADR numbers" — reservations are tags, never
   deleted or pushed with `--tags`, no CI for them; require up-to-date branches where the host
-  offers it; `ANEW_TARGET_REF` off GitHub.
-- `docs/commands.md`: intent: the `scripts/number` section; `/analyze` and `/adr` run it; doctor's
-  number check.
+  offers it; `ANEW_TARGET_REF` off GitHub. Trivial policy (3): its number from
+  `scripts/number spec`.
+- `docs/commands.md`: intent: the `scripts/number` section; `/analyze`, `/refactor` and `/adr` run
+  it; doctor's number check.
+- `README.md` (scripts table): intent: the `scripts/number` row; the selftest row names it.
 - Full diff: `/compare/v1.33...v1.34`.
 
 ## v1.33 — Codex on the screen
