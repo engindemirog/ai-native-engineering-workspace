@@ -1,6 +1,6 @@
 # Spec 0017 — Spec numbers that do not collide in a team
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0017-plan.md`
 - Self-critique: done (G-1–G-7 accepted as recommended, Engin Demiroğ, 2026-11-27)
@@ -73,29 +73,29 @@ Deliberately not done:
 - Tests run in throwaway repositories with a local bare repository as the remote; no network.
 
 ## Acceptance criteria
-- [ ] AC-1 — two clones of one bare remote, one after the other: `0001`, then `0002`; both tags on
+- [x] AC-1 — two clones of one bare remote, one after the other: `0001`, then `0002`; both tags on
   the remote; a tree with `specs/done/0007-x.md` gives `0008` (selftest).
-- [ ] AC-2 — a lost race: the other clone pushes `spec/0002` after this one fetched → this one gets
+- [x] AC-2 — a lost race: the other clone pushes `spec/0002` after this one fetched → this one gets
   `0003`, no local `spec/0002` left; 5 refusals → exit 1 (selftest).
-- [ ] AC-3 — remotes: no remote → local number and local tag, "not shared"; one remote not named
+- [x] AC-3 — remotes: no remote → local number and local tag, "not shared"; one remote not named
   `origin` → used; two, none `origin` → exit 2 naming them; unreachable → exit 1 with `--offline`
   hint; `--offline` → local number, no tag (selftest).
-- [ ] AC-4 — `adr` reserves `adr/NNNN` from `docs/decisions/`, ignoring `docs/decisions/anew/`
+- [x] AC-4 — `adr` reserves `adr/NNNN` from `docs/decisions/`, ignoring `docs/decisions/anew/`
   (selftest).
-- [ ] AC-5 — doctor: duplicate across `active/`, `done/`, `plans/` and ADRs; a number used under a
+- [x] AC-5 — doctor: duplicate across `active/`, `done/`, `plans/` and ADRs; a number used under a
   different name than on the base ref → WARN, FAIL with `--strict`; the same spec on both sides →
   no finding (selftest).
-- [ ] AC-6 — the rule text in every place of Req. 6 (selftest: no "highest" numbering rule left in
+- [x] AC-6 — the rule text in every place of Req. 6 (selftest: no "highest" numbering rule left in
   `workflows/`, `prompts/`, `docs/commands.md`, `docs/decisions/README.md`, `adapters/`).
-- [ ] AC-7 — `./scripts/selftest` and `./scripts/doctor --strict` green; CHANGELOG v1.34,
+- [x] AC-7 — `./scripts/selftest` and `./scripts/doctor --strict` green; CHANGELOG v1.34,
   `.anew-version` v1.34.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green (here: doctor --strict + selftest + the extension's `npm test`)
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs updated (`docs/commands.md`, `workflows/segments.md`, prompts, CHANGELOG)
-- [ ] Spec moved to `.anew-dev/done/`
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green (here: doctor --strict + selftest + the extension's `npm test`)
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs updated (`docs/commands.md`, `workflows/segments.md`, prompts, CHANGELOG)
+- [x] Spec moved to `.anew-dev/done/`
 
 ## Self-critique (approved 2026-11-27)
 - **G-1 — the tag names.** `spec/0005`, `adr/0003`: short and never confused with release tags
