@@ -1,6 +1,6 @@
 # Spec 0018 — Open questions that cannot stay invisible
 
-- Status: Approved
+- Status: In progress
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0018-plan.md`
 - Self-critique: done (G-1–G-9 accepted as recommended, Engin Demiroğ, 2026-12-03)
