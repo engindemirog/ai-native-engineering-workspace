@@ -1,0 +1,123 @@
+#!/bin/sh
+# ANEW number — the next spec or ADR number, reserved on the team's shared git remote (spec 0017),
+# so that two people starting work at the same time never get the same number.
+# The number is one more than the highest in the tree (spec: specs/active/, specs/done/,
+# specs/plans/; adr: docs/decisions/, not anew/) and in the tags <kind>/NNNN. It is reserved by
+# pushing the annotated tag <kind>/NNNN by name: a git server refuses to create a tag that already
+# exists, so a lost race is seen and the next number is tried. The tag is put on the newest commit
+# of HEAD's history that the remote's tracking branches hold, so the work of this branch not yet
+# pushed is not uploaded with it.
+# The push runs the repository's pre-push hooks and may ask for credentials, as any push does; it
+# sends that one tag only, whatever push.followTags says.
+# Usage: ./scripts/number <spec|adr> [--offline]
+#   The number alone is the last line of stdout; what happened is one line on stderr.
+# Remote: origin; with no origin, the only remote; several and none origin → refused. No remote at
+# all: the number is local (a local tag), and says so. --offline: the local number, no tag; doctor
+# catches a collision on the pull request.
+# Exit: 0 the number · 1 the remote unreachable, a push refused, 5 races lost, 9999 reached
+#       · 2 usage, not a git repository, no commit, no user.name, several remotes and none origin.
+set -u
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+usage() {
+  echo "usage: ./scripts/number <spec|adr> [--offline]" >&2
+  echo "  spec       the next spec number, reserved as the tag spec/NNNN on the shared remote" >&2
+  echo "  adr        the next ADR number, reserved as the tag adr/NNNN" >&2
+  echo "  --offline  the local number only, not reserved (doctor catches a collision)" >&2
+  exit 2
+}
+refuse() { echo "number: $1" >&2; exit "${2:-2}"; }
+
+kind=; offline=0
+for a in "$@"; do
+  case "$a" in
+    spec|adr) [ -z "$kind" ] || usage; kind=$a ;;
+    --offline) offline=1 ;;
+    *) usage ;;
+  esac
+done
+[ -n "$kind" ] || usage
+
+G() { git -C "$ROOT" "$@"; }
+G rev-parse --is-inside-work-tree >/dev/null 2>&1 || refuse "not a git repository"
+
+# the numbers in the tree and in the local tags, as plain integers
+inTree() {
+  if [ "$kind" = spec ]; then
+    set -- "$ROOT"/specs/active/[0-9][0-9][0-9][0-9]-*.md "$ROOT"/specs/done/[0-9][0-9][0-9][0-9]-*.md \
+      "$ROOT"/specs/plans/[0-9][0-9][0-9][0-9]-plan.md
+  else
+    set -- "$ROOT"/docs/decisions/[0-9][0-9][0-9][0-9]-*.md
+  fi
+  for f in "$@"; do [ -f "$f" ] && basename "$f" | cut -c1-4; done
+}
+inTags() { G tag -l "$kind/[0-9][0-9][0-9][0-9]" | sed "s|^$kind/||"; }
+highest() { { inTree; inTags; echo 0; } | sed 's/^0*\([0-9]\)/\1/' | sort -n | tail -n 1; }
+four() { printf '%04d' "$1"; }
+
+if [ "$offline" -eq 1 ]; then
+  n=$(($(highest) + 1)); [ "$n" -le 9999 ] || refuse "9999 reached: no four-digit $kind number left" 1
+  echo "offline: $kind $(four "$n") is not reserved — doctor catches a collision on the pull request" >&2
+  four "$n"; echo; exit 0
+fi
+
+G rev-parse -q --verify HEAD >/dev/null 2>&1 || refuse "no commit yet — commit first: a reservation is a tag on a commit"
+name=$(G config user.name)
+[ -n "$name" ] || refuse "git config user.name is empty: the reservation is recorded under that name"
+
+remotes=$(G remote)
+if [ -z "$remotes" ]; then
+  remote=
+elif printf '%s\n' "$remotes" | grep -qx origin; then
+  remote=origin
+elif [ "$(printf '%s\n' "$remotes" | wc -l | tr -d ' ')" -eq 1 ]; then
+  remote=$remotes
+else
+  refuse "several remotes and none is origin ($(printf '%s\n' "$remotes" | tr '\n' ' ' | sed 's/ $//')) — a number is reserved on the one the team shares; name it origin"
+fi
+
+if [ -z "$remote" ]; then
+  n=$(($(highest) + 1)); [ "$n" -le 9999 ] || refuse "9999 reached: no four-digit $kind number left" 1
+  G tag -a "$kind/$(four "$n")" -m "$kind $(four "$n") reserved by $name" HEAD || exit 1
+  echo "not shared: no remote — $kind/$(four "$n") is a local tag" >&2
+  four "$n"; echo; exit 0
+fi
+
+fetch() {
+  fo=$(G fetch -q --no-tags "$remote" "+refs/tags/$kind/*:refs/tags/$kind/*" 2>&1) && return 0
+  refuse "remote $remote unreachable: $(printf '%s\n' "$fo" | grep . | tail -n 1) — run with --offline to take a local number (doctor catches a collision on the pull request)" 1
+}
+fetch
+# the tag's commit: the newest of HEAD's history the remote has (its remote-tracking branches), so
+# pushing the tag uploads nothing new; HEAD when the remote has none of it yet
+tracked=$(G for-each-ref --format='%(objectname)' "refs/remotes/$remote")
+on=
+# shellcheck disable=SC2086 # one argument per remote-tracking branch
+[ -n "$tracked" ] && on=$(G merge-base HEAD $tracked 2>/dev/null)
+[ -n "$on" ] || on=$(G rev-parse HEAD)
+
+last=0; tries=0; tried=
+while :; do
+  h=$(highest); [ "$last" -gt "$h" ] && h=$last
+  n=$((h + 1)); [ "$n" -le 9999 ] || refuse "9999 reached: no four-digit $kind number left" 1
+  t="$kind/$(four "$n")"
+  G tag -a "$t" -m "$kind $(four "$n") reserved by $name" "$on" || exit 1
+  if po=$(G push -q --no-follow-tags "$remote" "refs/tags/$t" 2>&1); then
+    echo "reserved $t on $remote" >&2
+    four "$n"; echo; exit 0
+  fi
+  G tag -d "$t" >/dev/null
+  # A lost race: someone pushed this number after our fetch. git says "(already exists)" when the
+  # server had the tag before our push began; when both pushes ran at once the server's own words
+  # vary ("cannot lock ref … reference already exists", "failed to update ref"), so the remote is
+  # asked whether the tag now exists. Any other refusal (a protected tag, no write access) is not
+  # retried.
+  case "$po" in
+    *"(already exists)"*) ;;
+    *) [ -n "$(G ls-remote "$remote" "refs/tags/$t" 2>/dev/null)" ] ||
+         refuse "the push of $t to $remote was refused: $(printf '%s\n' "$po" | grep . | head -n 1)" 1 ;;
+  esac
+  tries=$((tries + 1)); tried="$tried $(four "$n")"; last=$n
+  [ "$tries" -lt 5 ] || refuse "5 numbers taken by others while reserving ($(echo $tried)) — run it again" 1
+  fetch
+done

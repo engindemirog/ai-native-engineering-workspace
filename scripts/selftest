@@ -1,5 +1,5 @@
 #!/bin/sh
-# ANEW selftest — proves that scripts/check, scripts/doctor, scripts/residue, scripts/status, scripts/gate, scripts/adopt and scripts/upgrade
+# ANEW selftest — proves that scripts/check, scripts/doctor, scripts/residue, scripts/status, scripts/gate, scripts/adopt, scripts/upgrade and scripts/number
 # behave as documented.
 # Every scenario runs in a throwaway copy of this workspace in a temp dir OUTSIDE the repo
 # (docs/testing.md, Evidence policy), asserts on the real output and exit code, and is deleted.
@@ -305,8 +305,8 @@ commit() { git -C "$W" add -A; git -C "$W" -c user.name=selftest -c user.email=s
 put()    { mkdir -p "$(dirname "$W/$1")"; f=$1; shift; printf '%s\n' "$@" > "$W/$f"; }
 # CI's base-ref and event variables would point doctor at refs and a payload the fixture doesn't
 # have; doctor_pr <payload> sets the event payload on purpose.
-doctor() { run sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
-doctor_pr() { run sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF; GITHUB_EVENT_PATH=$1; export GITHUB_EVENT_PATH; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
+doctor() { run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
+doctor_pr() { run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF; GITHUB_EVENT_PATH=$1; export GITHUB_EVENT_PATH; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
 
 echo "== scripts/doctor =="
 doctor
@@ -395,6 +395,40 @@ doctor --strict;   exits 1 "edited shipped spec under --strict"; has "shipped sp
 reset; put specs/active/0005-a.md '# Spec 0005' '- Status: Draft'; put specs/done/0005-b.md '# Spec 0005' '- Status: Shipped'
 doctor;            has "duplicate spec number 0005" "twin spec numbers are caught"
 
+# numbers against the target (spec 0017): the target T took 0007 and ADR 0002 after this branch began
+doctor_ref() { run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH ANEW_BASE_REF; ANEW_TARGET_REF=$1; export ANEW_TARGET_REF; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
+reset; put docs/decisions/0003-x.md '# ADR 0003'; put docs/decisions/0003-y.md '# ADR 0003'
+doctor;            has "duplicate ADR number 0003" "twin ADR numbers are caught"
+hasnt "number check" "no base ref: nothing compared, nothing said"
+reset; put specs/active/0007-paging.md '# Spec 0007' '- Status: Draft'; put docs/decisions/0002-a.md '# ADR 0002'; put specs/done/0004-shipped-there.md '# Spec 0004' '- Status: Shipped'; commit "target"
+T=$(git -C "$W" rev-parse HEAD); reset
+put specs/active/0007-export.md '# Spec 0007' '- Status: Draft'; put docs/decisions/0002-b.md '# ADR 0002'
+doctor_ref "$T"
+has "WARN  spec number 0007: specs/active/0007-export.md here, specs/active/0007-paging.md on $T" "a spec number the target uses for another spec is caught"
+has "ADR number 0002: docs/decisions/0002-b.md here, docs/decisions/0002-a.md on $T" "… and an ADR number"
+has "take a new one with ./scripts/number" "… with the remedy"
+doctor_ref "$T" --strict
+exits 1 "number taken on the target, under --strict"; has "FAIL  spec number 0007" "… is a FAIL"
+git -C "$W" update-ref refs/remotes/origin/main "$T"
+run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_EVENT_PATH; GITHUB_BASE_REF=main; export GITHUB_BASE_REF; exec sh "$0"' "$W/scripts/doctor"
+has "spec number 0007: specs/active/0007-export.md here, specs/active/0007-paging.md on origin/main" "in CI the target is origin/<GITHUB_BASE_REF>"
+git -C "$W" update-ref -d refs/remotes/origin/main
+put specs/active/0007-paging.md '# Spec 0007' '- Status: Draft'
+doctor_ref "$T";   hasnt "spec number 0007:" "both files in the tree: the duplicate check's, said once"
+has "duplicate spec number 0007" "… by the duplicate check"
+reset; put specs/active/0007-paging.md '# Spec 0007' '- Status: Draft' 'more'
+doctor_ref "$T";   hasnt "spec number 0007" "the same spec on both sides is no finding"
+reset; put specs/done/0007-paging.md '# Spec 0007' '- Status: Shipped'
+doctor_ref "$T";   hasnt "spec number 0007" "a spec moved to done keeps its name: no finding"
+reset; doctor_ref nosuch-ref
+has "number check skipped — target ref 'nosuch-ref' cannot be resolved" "an unresolvable target ref is said, once"
+# off GitHub (review M-1): the merge-base for immutability, the tip for numbers — a branch behind the
+# target's specs/done/ is not "changed shipped specs", and the number is still caught
+reset; put specs/active/0007-export.md '# Spec 0007' '- Status: Draft'
+run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=$1 ANEW_TARGET_REF=$2; export ANEW_BASE_REF ANEW_TARGET_REF; exec sh "$0" --strict' "$W/scripts/doctor" "$BASE" "$T"
+has "FAIL  spec number 0007: specs/active/0007-export.md here, specs/active/0007-paging.md on $T" "ANEW_TARGET_REF: the number taken on the target's tip is caught"
+hasnt "shipped spec changed" "… while ANEW_BASE_REF stays the merge-base: specs/done/ the branch is behind on is no finding"
+
 reset; put specs/done/0006-c.md '# Spec 0006' '- Status: Approved'
 doctor;            has "specs/done/0006-c.md is not marked 'Status: Shipped'" "unmarked shipped spec is caught"
 
@@ -456,7 +490,7 @@ put .gitignore 'ignored/'; put ignored/x.txt 'test_absent_name'
 doctor;            has "names \`test_absent_name\`" "a git-ignored file does not hold a name"
 
 # New ships (vs the base ref): every criterion checked, or moved out at the ship gate with a target.
-doctor_base() { run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=$1; export ANEW_BASE_REF; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
+doctor_base() { run sh -c 'unset ANEW_TARGET_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=$1; export ANEW_BASE_REF; shift; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
 reset; put specs/done/0020-new.md '# Spec 0020' '- Status: Shipped' '- [x] AC-1 — proven' '- [ ] AC-2 — unproven'
 doctor;            has "WARN  unchecked criterion in a new ship: specs/done/0020-new.md AC-2" "an uncommitted new ship with an unproven criterion → WARN"
 hasnt "0020-new.md AC-1" "… a checked criterion is fine"
@@ -549,14 +583,14 @@ doctor;            has "unchecked criterion in a new ship: specs/done/0025-ödem
 git -C "$W" add -A
 doctor;            has "unchecked criterion in a new ship: specs/done/0025-ödeme.md AC-1" "… and staged"
 reset; printf '# Spec 0026\n- Status: Shipped\n- [ ] AC-1 \377 latin-1 byte\n' > "$W/specs/done/0026-enc.md"
-run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
+run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
 has "unchecked criterion in a new ship: specs/done/0026-enc.md AC-1 —" "a spec with a non-UTF-8 byte is read, its id exact (UTF-8 locale)"
 put specs/backlog.md '# Backlog' '- **B-3** — x'
 printf '# Spec 0026\n- Status: Shipped\n- [ ] ~~AC-1 caf\351~~ \342\206\222 moved to B-3 \342\200\224 Ada\n' > "$W/specs/done/0026-enc.md"
-run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
+run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
 hasnt "0026-enc.md" "a valid move in a Latin-1 spec is accepted under a UTF-8 locale"
 printf '# Spec 0026\n- Status: Shipped\n- [ ] AC-1 caf\351 \342\206\222 moved to B-3 \342\200\224 Ada\n' > "$W/specs/done/0026-enc.md"
-run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
+run env LC_ALL=C.UTF-8 sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$W/scripts/doctor"
 hasnt "0026-enc.md" "… also with the Latin-1 byte outside a strike (bytes, not characters)"
 reset; put specs/done/0027-mini.md '# Spec 0027 (mini)' '- Status: Shipped' '- [x] CB-1 — ok' '- [ ] CB-2 — not proven'
 doctor;            has "unchecked criterion in a new ship: specs/done/0027-mini.md CB-2" "an unchecked CB- line is judged"
@@ -569,7 +603,7 @@ doctor_base "$OLD"
 has "unchecked criterion in a new ship: specs/done/0029-new.md AC-1" "a committed active → done move is a new ship vs the base"
 hasnt "0028-old.md" "… a spec already shipped at the base is not judged next to it"
 git -C "$W" update-ref refs/remotes/origin/main "$OLD"
-run sh -c 'unset ANEW_BASE_REF GITHUB_EVENT_PATH; GITHUB_BASE_REF=main; export GITHUB_BASE_REF; exec sh "$0" --strict' "$W/scripts/doctor"
+run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_EVENT_PATH; GITHUB_BASE_REF=main; export GITHUB_BASE_REF; exec sh "$0" --strict' "$W/scripts/doctor"
 exits 1 "PR base (GITHUB_BASE_REF): the new ship fails under --strict"
 has "FAIL  unchecked criterion in a new ship: specs/done/0029-new.md AC-1" "… seen through the merge-base"
 git -C "$W" update-ref -d refs/remotes/origin/main
@@ -580,10 +614,10 @@ git -C "$S" init -q; git -C "$S" add -A
 git -C "$S" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm fixture
 mkdir -p "$S/ws/specs/done"; printf '%s\n' '# Spec 0031' '- Status: Shipped' '- [ ] AC-1 — x' > "$S/ws/specs/done/0031-sub.md"
 git -C "$S" add -A; git -C "$S" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm ship
-run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=HEAD~1; export ANEW_BASE_REF; exec sh "$0"' "$S/ws/scripts/doctor"
+run sh -c 'unset ANEW_TARGET_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=HEAD~1; export ANEW_BASE_REF; exec sh "$0"' "$S/ws/scripts/doctor"
 has "unchecked criterion in a new ship: specs/done/0031-sub.md AC-1" "a workspace in a subdirectory of its repo sees a committed new ship"
 printf '%s\n' '# Spec 0031' '- Status: Shipped' '- [ ] AC-1 — x' 'edited' > "$S/ws/specs/done/0031-sub.md"
-run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH ANEW_BASE_REF; exec sh "$0"' "$S/ws/scripts/doctor"
+run sh -c 'unset ANEW_TARGET_REF GITHUB_BASE_REF GITHUB_EVENT_PATH ANEW_BASE_REF; exec sh "$0"' "$S/ws/scripts/doctor"
 has "shipped spec changed: specs/done/0031-sub.md" "immutability names the spec workspace-relative in a subdirectory"
 
 reset; put specs/done/0010-fast.md '# Spec 0010' '- Status: Shipped' '| AC-1 | CHECK GREEN (fast, 2 steps, 4 s) |'
@@ -967,7 +1001,7 @@ plan_file | grep -q '^- Spec: `specs/done/0001-demo.md`$'; report $? "gate ship:
 report $? "gate ship: one commit that records the move"
 [ "$(git -C "$W" status --porcelain)" = "A  specs/notes.md" ]; report $? "gate ship: an unrelated staged file stays staged and out of the commit"
 git -C "$W" reset -q specs/notes.md; rm -f "$W/specs/notes.md"
-ship_doctor() { run sh -c 'unset GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=HEAD~1; export ANEW_BASE_REF; exec sh "$0" --strict' "$W/scripts/doctor"; }
+ship_doctor() { run sh -c 'unset ANEW_TARGET_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; ANEW_BASE_REF=HEAD~1; export ANEW_BASE_REF; exec sh "$0" --strict' "$W/scripts/doctor"; }
 ship_doctor; exits 0 "gate ship: doctor --strict is green on the result (base: before the ship)"; hasnt "new ship" "… no new-ship finding"
 hasnt "moved criterion" "… the moved-out criterion included";  hasnt "is not marked 'Status: Shipped'" "… and the status check"
 sed 's/^- \[x\] AC-1/- [ ] AC-1/' "$d" > "$TMP/p" && cat "$TMP/p" > "$d"; ship_doctor
@@ -1129,7 +1163,7 @@ for s in adopt check doctor gate status; do case " $chmodline " in *" scripts/$s
 [ -n "$chmodline" ]; report $? "adopt: names the line that keeps the scripts executable in a commit"
 [ -x "$E/scripts/doctor" ] && [ -x "$E/scripts/gate" ]; report $? "adopt: the scripts stay executable"
 git -C "$E" init -q
-run sh -c 'unset ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$E/scripts/doctor"
+run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$E/scripts/doctor"
 has "ok    core structure complete" "adopt: doctor in the adopted folder has no structure failure"
 hasnt "FAIL" "adopt: … and no failure at all"
 P="$TMP/adopt-project"; mkdir -p "$P/docs"
@@ -1291,6 +1325,113 @@ exits 1 "upgrade: already on the new release";       has "is already on v9.1" "�
 printf 'v9.0\n' > "$UP/.anew-version"; printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$UP/AGENTS.md"; ug commit -qam template
 run sh "$UN/scripts/upgrade" "$UB" "$UP"
 exits 1 "upgrade: refused in a project not bootstrapped";  has "run /bootstrap first" "… says so"
+
+# --- scripts/number (spec 0017): a local bare repository is the team's shared remote; clones of it
+# are the team. A lost race is made with the remote's uploadpack.hideRefs: fetch does not see the
+# tag, the push is refused because it exists — as when someone pushed it after our fetch ---
+echo "== scripts/number =="
+NR="$TMP/number"; mkdir -p "$NR"
+git -c init.defaultBranch=main init -q --bare "$NR/r.git"
+nc() { git -C "$1" config user.name selftest; git -C "$1" config user.email selftest@example.invalid
+       git -C "$1" config tag.gpgSign false; git -C "$1" config core.autocrlf false; }
+nclone() { git clone -q "$@" 2>/dev/null; for d; do :; done; nc "$d"; mkdir -p "$d/scripts"; cp "$ROOT/scripts/number" "$d/scripts/number"; }
+num()  { run sh "$1/scripts/number" ${2:+"$2"} ${3:+"$3"}; }
+last() { [ "$(printf '%s\n' "$out" | tail -n 1)" = "$1" ]; report $? "$2"; }
+nclone "$NR/r.git" "$NR/a"
+git -C "$NR/a" add -A; git -C "$NR/a" commit -qm init; git -C "$NR/a" push -q origin HEAD:main 2>/dev/null
+nclone "$NR/r.git" "$NR/b"
+num "$NR/a" spec
+exits 0 "number: the first spec number";            last 0001 "number: … is 0001, alone on the last line"
+has "reserved spec/0001 on origin" "number: … reserved on origin"
+[ "$(git -C "$NR/a" cat-file -t spec/0001)" = tag ]; report $? "number: … an annotated tag"
+[ "$(git -C "$NR/a" tag -l --format='%(contents:subject)' spec/0001)" = "spec 0001 reserved by selftest" ]; report $? "number: … whose message names who reserved it"
+num "$NR/b" spec
+last 0002 "number: a second clone, after the first, gets 0002"
+[ "$(git -C "$NR/r.git" tag -l 'spec/*' | tr '\n' ' ')" = "spec/0001 spec/0002 " ]; report $? "number: … both tags are on the remote"
+mkdir -p "$NR/b/specs/done"; printf 'x\n' > "$NR/b/specs/done/0007-x.md"
+num "$NR/b" spec
+last 0008 "number: the tree's highest counts (specs/done/0007 → 0008)"
+rm -r "$NR/b/specs"
+printf 'local\n' > "$NR/a/local.txt"; git -C "$NR/a" add local.txt; git -C "$NR/a" commit -qm unpushed
+num "$NR/a" spec
+last 0009 "number: with an unpushed commit"
+[ "$(git -C "$NR/a" rev-parse spec/0009^{commit})" = "$(git -C "$NR/a" rev-parse origin/main)" ]
+report $? "number: … the tag is on the newest commit the remote has, not on HEAD"
+! git -C "$NR/r.git" cat-file -e "$(git -C "$NR/a" rev-parse HEAD)" 2>/dev/null; report $? "number: … the unpushed commit is not uploaded"
+# a lost race
+git -C "$NR/r.git" tag spec/0010 main; git -C "$NR/r.git" config uploadpack.hideRefs refs/tags/spec/0010
+num "$NR/a" spec
+exits 0 "number: a lost race";                      last 0011 "number: … the next number is taken (0011)"
+[ -z "$(git -C "$NR/a" tag -l spec/0010)" ]; report $? "number: … no local tag of the lost number is left"
+git -C "$NR/r.git" config uploadpack.hideRefs refs/tags/spec
+for k in 12 13 14 15 16; do git -C "$NR/r.git" tag "spec/00$k" main; done
+num "$NR/a" spec
+exits 1 "number: five races lost";                  has "5 numbers taken by others while reserving (0012 0013 0014 0015 0016)" "… names them"
+[ -z "$(git -C "$NR/a" tag -l 'spec/001[2-6]')" ]; report $? "number: … and leaves no local tag"
+git -C "$NR/r.git" config --unset uploadpack.hideRefs
+printf '#!/bin/sh\necho "protected tags" >&2\nexit 1\n' > "$NR/r.git/hooks/pre-receive"; chmod +x "$NR/r.git/hooks/pre-receive"
+num "$NR/a" spec
+exits 1 "number: a push refused for another reason"; has "was refused" "… stops at once, with git's message"
+hasnt "numbers taken" "… and is not counted as a race"
+[ -z "$(git -C "$NR/a" tag -l spec/0017)" ]; report $? "number: … and leaves no local tag"
+rm "$NR/r.git/hooks/pre-receive"
+# a race the server sees: both pushes began before either landed — the hook creates spec/0017 while
+# this push is received, so the server's ref update fails with its own words, not "(already exists)"
+printf '#!/bin/sh\nunset GIT_QUARANTINE_PATH\ngit update-ref refs/tags/spec/0017 refs/heads/main "" 2>/dev/null\nexit 0\n' > "$NR/r.git/hooks/pre-receive"; chmod +x "$NR/r.git/hooks/pre-receive"
+num "$NR/a" spec
+exits 0 "number: a race the server sees";           last 0018 "number: … the next number is taken (0018)"
+hasnt "was refused" "number: … the remote is asked, the refusal is a lost race"
+[ "$(git -C "$NR/r.git" cat-file -t spec/0017 2>/dev/null)" = commit ]; report $? "number: … (the hook ran: spec/0017 on the remote is its lightweight tag, not ours)"
+rm "$NR/r.git/hooks/pre-receive"
+# push.followTags (a common global setting) widens even a push by name: only the reserved tag goes
+git -C "$NR/a" tag -a v9-private -m private origin/main; git -C "$NR/a" config push.followTags true
+num "$NR/a" spec
+exits 0 "number: with push.followTags";             last 0019 "number: … reserves 0019"
+[ -z "$(git -C "$NR/r.git" tag -l v9-private)" ]; report $? "number: … and pushes no other local tag"
+git -C "$NR/a" config --unset push.followTags; git -C "$NR/a" tag -d v9-private >/dev/null
+# ADRs: docs/decisions/, not its anew/ subfolder
+mkdir -p "$NR/a/docs/decisions/anew"; printf 'x\n' > "$NR/a/docs/decisions/0003-x.md"; printf 'x\n' > "$NR/a/docs/decisions/anew/0050-x.md"
+num "$NR/a" adr
+exits 0 "number: adr";                              last 0004 "number: … from docs/decisions/, anew/ not counted"
+git -C "$NR/r.git" rev-parse -q --verify refs/tags/adr/0004 >/dev/null; report $? "number: … reserved as adr/0004 on the remote"
+# remotes
+git -c init.defaultBranch=main init -q "$NR/solo"; nc "$NR/solo"; mkdir -p "$NR/solo/scripts"; cp "$ROOT/scripts/number" "$NR/solo/scripts/"
+git -C "$NR/solo" add -A; git -C "$NR/solo" commit -qm init
+num "$NR/solo" spec
+exits 0 "number: no remote";                        last 0001 "number: … the local number"
+has "not shared: no remote" "number: … says it is not shared"
+git -C "$NR/solo" rev-parse -q --verify refs/tags/spec/0001 >/dev/null; report $? "number: … as a local tag"
+nclone -o shared "$NR/r.git" "$NR/c"
+num "$NR/c" spec
+exits 0 "number: one remote, not named origin";     has "on shared" "number: … that one is used"
+R=$(printf '%s\n' "$out" | tail -n 1)
+git -C "$NR/c" remote add other "$NR/r.git"
+num "$NR/c" spec
+exits 2 "number: two remotes, none origin";         has "(other shared)" "number: … names them"
+num "$NR/c" spec --offline
+exits 0 "number: --offline";                        has "offline: spec" "number: … says the number is not reserved"
+last "$(printf '%04d' $((${R#"${R%%[1-9]*}"} + 1)))" "number: … the local number, local tags counted (one after $R)"
+o=$(git -C "$NR/c" tag -l 'spec/*' | wc -l); num "$NR/c" spec --offline
+[ "$(git -C "$NR/c" tag -l 'spec/*' | wc -l)" = "$o" ]; report $? "number: … and creates no tag"
+nclone "$NR/r.git" "$NR/d"; git -C "$NR/d" remote set-url origin "$NR/missing.git"
+num "$NR/d" spec
+exits 1 "number: remote unreachable";               has "remote origin unreachable" "number: … says so"
+has "run with --offline" "number: … with the --offline hint"
+git -c init.defaultBranch=main init -q "$NR/empty"; mkdir -p "$NR/empty/scripts"; cp "$ROOT/scripts/number" "$NR/empty/scripts/"
+num "$NR/empty" spec
+exits 2 "number: no commit yet";                    has "commit first" "number: … says so"
+num "$NR/a"
+exits 2 "number: no kind";                          has "usage:" "number: … prints usage"
+num "$NR/a" plan
+exits 2 "number: an unknown kind"
+# the rule is written once, as scripts/number, wherever a number is given (spec 0017, Req. 6)
+out=$(cd "$ROOT" && grep -rnE '[Hh]ighest (number|here|in )|[Hh]ighest[^.]*\+ ?1' workflows prompts docs/commands.md docs/decisions/README.md adapters 2>/dev/null)
+[ -z "$out" ]; report $? "number: no \"highest + 1\" numbering rule left in workflows/, prompts/, docs/, adapters/"
+out=; for f in workflows/segments.md workflows/refactor.md workflows/incident.md prompts/spec.md prompts/adr.md docs/decisions/README.md docs/git.md docs/roles/analyst.md; do
+  grep -q 'scripts/number' "$ROOT/$f" || out="$out $f"; done
+[ -z "$out" ]; report $? "number: the rule names scripts/number in segments.md, refactor.md, incident.md, spec.md, adr.md, decisions/README.md, git.md, analyst.md"
+out=$(grep -cE '^### `scripts/number`|runs `scripts/number (spec|adr)`' "$ROOT/docs/commands.md")
+[ "$out" -ge 3 ]; report $? "number: docs/commands.md has its section, and /analyze and /adr run it"
 
 echo "== selftest: $passed passed, $failed failed =="
 [ "$failed" -eq 0 ] || exit 1

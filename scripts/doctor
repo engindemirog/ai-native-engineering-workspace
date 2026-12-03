@@ -345,6 +345,54 @@ dups=$(for f in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
   [ -f "$f" ] && basename "$f" | sed 's/[-.].*//'
 done | sort | uniq -d)
 for n in $dups; do gate "duplicate spec number $n (twin spec) across specs/active/ and specs/done/"; done
+dups=$(for f in "$ROOT/docs/decisions/"[0-9][0-9][0-9][0-9]-*.md; do
+  [ -f "$f" ] && basename "$f" | cut -c1-4
+done | sort | uniq -d)
+for n in $dups; do gate "duplicate ADR number $n in docs/decisions/ — one number, two decisions"; done
+
+# --- numbers against the target (spec 0017, A-2): a spec or ADR number this tree uses under another
+# name than the target does is one number for two pieces of work, made on two branches. The target
+# is $ANEW_TARGET_REF, else the PR target's tip origin/$GITHUB_BASE_REF — its tip, not the
+# merge-base ($ANEW_BASE_REF, the immutability check's): the number may have been taken there after
+# this branch started. None → nothing to compare. A file of the target that this tree also has is
+# the duplicate check's, above.
+ntarget=
+if [ -n "${ANEW_TARGET_REF:-}" ]; then ntarget=$ANEW_TARGET_REF
+elif [ -n "${GITHUB_BASE_REF:-}" ]; then ntarget="origin/$GITHUB_BASE_REF"; fi
+if [ -n "$ntarget" ] && git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  if git -C "$ROOT" rev-parse --verify --quiet "$ntarget^{commit}" >/dev/null 2>&1; then
+    # "<kind> <NNNN> <path>" for every numbered spec and ADR, from paths on stdin (no fork per file)
+    numbered() { while IFS= read -r p; do
+      b=${p##*/}
+      case "$b" in [0-9][0-9][0-9][0-9]-*.md) ;; *) continue ;; esac
+      case "$p" in specs/plans/*|docs/decisions/*/*) continue ;; docs/decisions/*) k=ADR ;; *) k=spec ;; esac
+      printf '%s %s %s\n' "$k" "${b%%-*}" "$p"
+    done; }
+    theirs=$(git -C "$ROOT" -c core.quotePath=false ls-tree --name-only "$ntarget" -- specs/active/ specs/done/ docs/decisions/ 2>/dev/null | numbered)
+    ours=$( (cd "$ROOT" && for f in specs/active/[0-9]*.md specs/done/[0-9]*.md docs/decisions/[0-9]*.md; do
+      [ -f "$f" ] && printf '%s\n' "$f"; done) | numbered)
+    # one pass: the target's files by kind and number, then each of ours against them
+    clashes=$(printf '%s\n@@ours\n%s\n' "$theirs" "$ours" | awk -v target="$ntarget" '
+      function path(l) { sub(/^[^ ]* [^ ]* /, "", l); return l }
+      function base(p) { sub(/.*\//, "", p); return p }
+      $0 == "@@ours" { o = 1; next }
+      NF < 3 { next }
+      !o { key = $1 " " $2; t[key] = t[key] "\n" path($0); next }
+      { here[path($0)] = 1; n++; k[n] = $1 " " $2; p[n] = path($0) }
+      END { for (i = 1; i <= n; i++) {
+        m = split(substr(t[k[i]], 2), tp, "\n")
+        for (j = 1; j <= m; j++)
+          if (base(tp[j]) != base(p[i]) && !(tp[j] in here)) {
+            split(k[i], kn, " "); printf "%s number %s: %s here, %s on %s\n", kn[1], kn[2], p[i], tp[j], target }
+      } }')
+    oldifs=$IFS; IFS='
+'
+    for c in $clashes; do gate "$c — two pieces of work, one number: take a new one with ./scripts/number (if the target only renamed that spec, rebase onto the target)"; done
+    IFS=$oldifs
+  else
+    warn "number check skipped — target ref '$ntarget' cannot be resolved (CI needs fetch-depth: 0)"
+  fi
+fi
 
 # --- shipped specs must say so ---
 for s in "$ROOT/specs/done/"[0-9]*.md; do
@@ -488,7 +536,7 @@ if [ -d "$ROOT/adapters/claude-code/.claude/commands" ]; then
     x=/$(basename "$c" .md)
     grep -qF "### \`$x\`" "$ROOT/docs/commands.md" 2>/dev/null || { fail "command reference out of date: $x missing from docs/commands.md"; ref_fails=$((ref_fails + 1)); }
   done
-  for s in init adopt upgrade doctor check residue selftest; do
+  for s in init adopt upgrade doctor number check residue selftest; do
     grep -qF "### \`scripts/$s\`" "$ROOT/docs/commands.md" 2>/dev/null || { fail "command reference out of date: scripts/$s missing from docs/commands.md"; ref_fails=$((ref_fails + 1)); }
   done
   [ "$ref_fails" -eq 0 ] && ok "command reference covers every command (docs/commands.md)"

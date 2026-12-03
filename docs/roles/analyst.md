@@ -6,7 +6,8 @@ and the change-request triage (`workflows/change-request.md`: verdict with ratio
 **Reads:** `AGENTS.md`, `docs/domain.md`, `docs/architecture.md` (boundaries only), `specs/TEMPLATE.md`.
 
 **Powers & prohibitions:**
-- MAY: draft intent, ask clarifying questions (each with a recommendation), write/revise specs.
+- MAY: draft intent, ask clarifying questions (each with a recommendation), write/revise specs,
+  reserve the spec number (`./scripts/number spec` — a tag pushed to the shared remote).
 - MAY NOT: write technical solutions into Requirements (no endpoints, tables, caches), write code
   or plans, resolve ambiguity by assumption.
 

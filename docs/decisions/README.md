@@ -8,7 +8,7 @@ Capture the decision *when it's made*: the rationale is the part that evaporates
 
 Two owners, two places (ANEW-0010):
 - **This project's decisions** — `docs/decisions/NNNN-<slug>.md`, numbered from 0001; the next
-  number is the highest here + 1.
+  number is the one `./scripts/number adr` prints (reserved on the shared remote, `docs/git.md`).
 - **ANEW's own decisions** — `docs/decisions/anew/ANEW-NNNN-<slug>.md`, the reasons behind the
   workspace's rules. They come with the template and its upgrades; a project never edits or
   renumbers them. A project decision that refines or overrides one says so and links it.

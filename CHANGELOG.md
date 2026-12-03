@@ -38,6 +38,52 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v1.34 — Spec numbers that do not collide in a team
+
+A current release (not in `1.24.x`). A new script and a new numbering rule.
+
+- **`scripts/number spec|adr`** gives the next spec or ADR number and reserves it on the team's
+  shared git remote as the tag `spec/NNNN` or `adr/NNNN` — any git host, no GitHub needed. The
+  server refuses a tag that exists, so two people who start work at the same time get two
+  numbers; a lost race takes the next one (5 tries) — the push refused and the tag found on the
+  remote, whatever the server's words. The tag is put on the newest commit the remote's tracking
+  branches hold, so this branch's unpushed work is not uploaded. No remote at all: the local
+  number, said to be not shared. Remote unreachable: refused, `--offline` takes a local number on
+  purpose.
+- **The rule:** every spec (ANALYZE, MINI-SPEC — `prompts/spec.md`; the refactor and incident
+  lanes and trivial policy 3 — their workflows, `docs/git.md`) and `/adr` take their number from
+  `scripts/number` instead of "the highest + 1" on the branch, which two branches
+  from the same `main` both took — silently, as their file names differ.
+- **doctor:** twin ADR numbers are caught; and against the target's tip — `ANEW_TARGET_REF`
+  (other CI hosts), or on GitHub `origin/$GITHUB_BASE_REF` — a spec or ADR number used here under
+  another name than on the target is a gate (WARN, FAIL under `--strict`). `ANEW_BASE_REF` keeps
+  its meaning, the immutability check's merge-base.
+- **CI:** `check.yml` does not run for the reservation tags (`spec/**`, `adr/**`).
+
+### Upgrading
+
+- `scripts/number` (new): copy it. Behavior: as above; the push sends that one tag only, even with
+  `push.followTags`; `docs/commands.md`, `scripts/number`.
+- `scripts/doctor`: behavior: + `duplicate ADR number NNNN`; + `<spec|ADR> number NNNN: <file>
+  here, <file> on <target>` against `ANEW_TARGET_REF` or `origin/$GITHUB_BASE_REF`; + `number
+  check skipped — target ref … cannot be resolved` (WARN).
+- `scripts/selftest`: the `scripts/number` section, doctor's number cases.
+- `.github/workflows/check.yml`: `push:` gains `branches: ['**']` and `tags-ignore: ['spec/**',
+  'adr/**']`. On another CI host, exclude those tags and set `ANEW_TARGET_REF` for doctor.
+- `prompts/spec.md`, `workflows/segments.md` (ANALYZE), `prompts/adr.md`,
+  `docs/decisions/README.md`: intent: the number is the one `scripts/number` prints.
+- `workflows/refactor.md`, `workflows/incident.md`: intent: the mini-spec's number is the one
+  `scripts/number spec` prints.
+- `docs/roles/analyst.md`: intent: the Analyst may reserve the spec number.
+- `docs/git.md`: intent: new section "Spec and ADR numbers" — reservations are tags, never
+  deleted or pushed with `--tags`, no CI for them; require up-to-date branches where the host
+  offers it; `ANEW_TARGET_REF` off GitHub. Trivial policy (3): its number from
+  `scripts/number spec`.
+- `docs/commands.md`: intent: the `scripts/number` section; `/analyze`, `/refactor` and `/adr` run
+  it; doctor's number check.
+- `README.md` (scripts table): intent: the `scripts/number` row; the selftest row names it.
+- Full diff: `/compare/v1.33...v1.34`.
+
 ## v1.33 — Codex on the screen
 
 A current release (not in `1.24.x`). No rule changes, no script changes.
