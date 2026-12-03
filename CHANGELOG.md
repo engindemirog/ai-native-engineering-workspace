@@ -38,6 +38,45 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v1.35 — Open questions that cannot stay invisible
+
+A current release (not in `1.24.x`). A new spec rule and the gates that hold it.
+
+- **The marker:** an open question stands in the spec where its answer will go, as
+  `[NEEDS CLARIFICATION: <question>]` — the exact English token in every docs language (as
+  spec-kit writes it), the question in the docs language. CLARIFY's unanswered questions and the
+  self-critique gaps left open go into the spec this way, never only into the chat, so they
+  survive a session handoff. Resolving one = its decision replaces it in the text.
+- **The gates:** a Draft may hold markers (doctor warns with the count). Approval needs none:
+  `scripts/gate approve-spec` refuses and writes nothing, doctor gates a marker in an Approved or
+  In progress spec (FAIL under `--strict`, naming each line), and PLAN refuses: "Spec has open
+  questions — [NEEDS CLARIFICATION] at <lines>; resolve them in ANALYZE first." Not counted: a
+  marker in an HTML comment (also spanning lines), a fenced block or backticks; counted: an
+  empty or split marker.
+- Not `scripts/check`: it runs your build and tests; process gates live in doctor.
+
+### Upgrading
+
+- Nothing to do for your work in progress: a spec with no marker behaves as before.
+- `scripts/doctor`: behavior: + `open questions in <spec>: <n> [NEEDS CLARIFICATION] marker(s)`
+  (WARN, Draft); + `open questions in a spec past approval: <spec> line(s) <l…>` (gate); + `ok
+  open questions: no [NEEDS CLARIFICATION] in specs/active/ (<n> spec(s))`.
+- `scripts/gate`: behavior: `approve-spec` refuses (exit 1, nothing written) while the spec holds a
+  marker, naming its lines.
+- `scripts/selftest`: doctor's and gate's open-question cases; the rule-text scan.
+- `specs/TEMPLATE.md`, `specs/TEMPLATE-mini.md`: intent: a comment saying what the marker is and
+  that approval needs none left.
+- `prompts/clarify.md`, `prompts/spec.md`: intent: an unanswered question or an open gap becomes a
+  marker in the spec; `Self-critique: done` only with none left.
+- `workflows/segments.md`: intent: ANALYZE writes open questions as markers, approval needs none;
+  PLAN's second refusal. `workflows/change-request.md`, `workflows/refactor.md`,
+  `workflows/incident.md`: intent: the same for the mini-spec.
+- `prompts/recovery/ambiguity.md` (R-10): intent: found while writing a spec, an ambiguity is
+  recorded as a marker.
+- `docs/commands.md`: intent: doctor's open-questions check, gate's refusal, `/analyze` writes
+  markers, `/plan`'s second refusal.
+- Full diff: `/compare/v1.34...v1.35`.
+
 ## v1.34 — Spec numbers that do not collide in a team
 
 A current release (not in `1.24.x`). A new script and a new numbering rule.
