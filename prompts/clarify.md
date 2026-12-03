@@ -11,6 +11,9 @@ There is NO spec yet; we clarify intent first. Produce:
    user's flow, the screen states, whether a design exists). At most ~7, ordered by impact; the
    rest wait for the spec's self-critique pass. For each question
    add your own recommendation and rationale — I decide.
+   A question I have not answered when the spec is written goes INTO the spec, at the place its
+   answer will go, as [NEEDS CLARIFICATION: <the question>] — never left only in this chat. The
+   spec cannot be approved while one is left (scripts/gate, doctor, /plan refuse).
 
 Do NOT write code, solutions, or endpoints. Intent and questions; nothing else.
 ```

@@ -13,6 +13,10 @@
   <!-- done | pending (<condition>) — "done" once the human approved the self-critique gaps
        (prompts/spec.md); pending with its condition when deferred (e.g. "after 0012 ships").
        doctor: pending warns on a Draft (expected until approval) and is a gate past approval. -->
+  <!-- Open questions: write each one where its answer will go, as [NEEDS CLARIFICATION: <question>]
+       (this exact English token; the question in the docs language). A Draft may hold them; the
+       spec is approved only when none is left: scripts/gate approve-spec refuses, doctor gates one
+       past approval, /plan refuses. Resolving one = its decision replaces it in the text. -->
 
 ## Intent
 <!-- 3–5 sentences, BUSINESS language: who wants this and why; what success looks like;

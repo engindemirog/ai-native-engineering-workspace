@@ -1476,6 +1476,18 @@ out=; for f in workflows/segments.md workflows/refactor.md workflows/incident.md
 out=$(grep -cE '^### `scripts/number`|runs `scripts/number (spec|adr)`' "$ROOT/docs/commands.md")
 [ "$out" -ge 3 ]; report $? "number: docs/commands.md has its section, and /analyze and /adr run it"
 
+# Open questions (spec 0018, AC-6): the rule stands in every place that writes or gates a spec,
+# and PLAN's refusal text is the same where it is stated.
+echo "== open questions: the rule text =="
+for f in specs/TEMPLATE.md specs/TEMPLATE-mini.md prompts/clarify.md prompts/spec.md workflows/segments.md \
+         workflows/change-request.md workflows/refactor.md workflows/incident.md prompts/recovery/ambiguity.md docs/commands.md; do
+  out=$f; grep -qF '[NEEDS CLARIFICATION' "$ROOT/$f"; report $? "open questions: the rule is written in $f"
+done
+for f in workflows/segments.md docs/commands.md; do
+  out=$f; grep -qF 'Spec has open questions — [NEEDS CLARIFICATION] at <lines>; resolve them in ANALYZE first.' "$ROOT/$f"
+  report $? "open questions: PLAN's refusal is written in $f"
+done
+
 echo "== selftest: $passed passed, $failed failed =="
 [ "$failed" -eq 0 ] || exit 1
 exit 0
