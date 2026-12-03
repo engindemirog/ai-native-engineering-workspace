@@ -689,7 +689,12 @@ ncspec() { f=$1; st=$2; shift 2; put "$f" "# Spec 0001 — demo" "" "- Status: $
   'The form is `[NEEDS CLARIFICATION: <question>]` in backticks.' "[needs clarification: lower case]" \
   '````' '```' "[NEEDS CLARIFICATION: in a fence shown inside a longer fence]" '```' '````' \
   '```' '~~~' "[NEEDS CLARIFICATION: in a fence holding a tilde line]" '~~~' '```' \
-  'Comments open with `<!--` in HTML (review round 1, H-1: no comment opens here).' "" \
+  '```' '```text' "[NEEDS CLARIFICATION: in a fence, after a line with an info string]" '```' \
+  '<!-- a lone ` in a hint --> Owner: `ops` team (review round 2, M-1: the comment still ends).' \
+  '<!-- wrap code in ``` fences --> see `x` (M-1, three backticks).' \
+  '```code``` is inline code, not a fence (review round 2, I-1).' \
+  '`` a ``` [NEEDS CLARIFICATION: after a longer run, still in the span] ``' \
+  'Comments open with `<!--` in HTML (review round 1, H-1: no comment opens here; no --> follows).' "" \
   "## Requirements" "1. It works." "$@"; }
 ncline() { grep -n -F -- "$2" "$W/$1" | head -n 1 | cut -d: -f1; }
 reset; ncspec specs/active/0001-demo.md Draft "2. Due date: [NEEDS CLARIFICATION: which day?]" "3. Owner: [NEEDS CLARIFICATION:]"
@@ -698,6 +703,13 @@ has "WARN  open questions in specs/active/0001-demo.md: 2 [NEEDS CLARIFICATION] 
 reset; ncspec specs/active/0001-demo.md Draft
 doctor;            hasnt "open questions in" "open questions: a comment, a spanning comment, fences, backticks and lower case do not count"
 has "ok    open questions: no [NEEDS CLARIFICATION] in specs/active/ (1 spec(s))" "open questions: none is an ok line"
+# Each form that once hid everything after it (review rounds 1 and 2), alone in a spec: the marker
+# after it must still count. (In ncspec a later line closing a comment would mask the leak.)
+for h in 'Comments open with `<!--` in HTML (H-1).' '<!-- a lone ` in a hint --> Owner: `ops` team (M-1).' \
+         '<!-- wrap code in ``` fences --> see `x` (M-1).' '```code``` is inline code, not a fence (I-1).'; do
+  reset; put specs/active/0001-demo.md "# Spec 0001 — demo" "" "- Status: Draft" "" "## Requirements" "$h" "1. [NEEDS CLARIFICATION: after it]"
+  doctor;          has "WARN  open questions in specs/active/0001-demo.md: 1 [NEEDS CLARIFICATION] marker(s)" "open questions: a marker still counts after: $h"
+done
 for st in Approved "In progress"; do
   reset; ncspec specs/active/0001-demo.md "$st" "2. Due date: [NEEDS CLARIFICATION: which day?]" "3. Split [NEEDS CLARIFICATION: starts here" "and ends here]"
   l1=$(ncline specs/active/0001-demo.md "which day"); l2=$(ncline specs/active/0001-demo.md "starts here")

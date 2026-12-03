@@ -341,22 +341,39 @@ done
 # selftest runs one fixture through both, so the copies cannot drift apart silently. ---
 nc_lines() {
   tr -d '\r' < "$1" | awk '
+    # the end of the backtick run that closes a span opened by run r in s (a run of exactly that
+    # length), counted in s; 0 = none on this line: the opening run is plain text (CommonMark)
+    function close_at(s, r,   k, t, pos) {
+      pos = 0
+      while ((k = index(s, r)) > 0) {
+        t = substr(s, k); match(t, /^`+/)
+        if (RLENGTH == length(r)) return pos + k + RLENGTH
+        pos += k + RLENGTH - 1; s = substr(s, k + RLENGTH)
+      }
+      return 0 }
     { line = $0
       if (!incom) {
-        if (fence != "") {   # inside a fence: only the same character, at least as long, closes it
+        if (fence != "") {   # inside a fence: only the same character, at least as long, alone, closes it
           if (match(line, /^[ \t]*(`+|~+)[ \t]*$/)) {
             f = substr(line, RSTART, RLENGTH); gsub(/[ \t]/, "", f)
             if (substr(f, 1, 1) == substr(fence, 1, 1) && length(f) >= length(fence)) fence = "" }
           next }
-        if (match(line, /^[ \t]*(```+|~~~+)/)) {
-          fence = substr(line, RSTART, RLENGTH); gsub(/[ \t]/, "", fence); next } }
-      gsub(/`[^`]*`/, "", line)   # inline code first: a backticked <!-- opens no comment
+        if (match(line, /^[ \t]*(```+|~~~+)/)) {   # a backtick fence has no backtick after it
+          f = substr(line, RSTART, RLENGTH); gsub(/[ \t]/, "", f)
+          if (substr(f, 1, 1) == "~" || !index(substr(line, RSTART + RLENGTH), "`")) { fence = f; next } } }
+      # left to right, the first token wins: a code span hides a <!-- in it, a comment hides a
+      # backtick in it (review rounds 1 and 2)
       out = ""
       while (line != "") {
         if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
                      line = substr(line, i + 3); incom = 0; continue }
-        i = index(line, "<!--"); if (!i) { out = out line; break }
-        out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1
+        c = index(line, "<!--"); b = index(line, "`")
+        if (!c && !b) { out = out line; break }
+        if (c && (!b || c < b)) { out = out substr(line, 1, c - 1); line = substr(line, c + 4); incom = 1; continue }
+        out = out substr(line, 1, b - 1); line = substr(line, b)
+        match(line, /^`+/); r = substr(line, 1, RLENGTH); line = substr(line, RLENGTH + 1)
+        j = close_at(line, r)
+        if (j) line = substr(line, j); else out = out r
       }
       if (index(out, "[NEEDS CLARIFICATION:")) print NR }'
 }
