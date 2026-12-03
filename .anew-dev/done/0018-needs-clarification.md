@@ -1,6 +1,6 @@
 # Spec 0018 — Open questions that cannot stay invisible
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0018-plan.md`
 - Self-critique: done (G-1–G-9 accepted as recommended, Engin Demiroğ, 2026-12-03)
@@ -82,30 +82,30 @@ Deliberately not done:
 - Out of scope: the extension (G-7), plans (G-8), a count of resolved markers in the Scorecard.
 
 ## Acceptance criteria
-- [ ] AC-1 — doctor, Draft spec with two markers → WARN naming the file and "2"; no gate, `--strict`
+- [x] AC-1 — doctor, Draft spec with two markers → WARN naming the file and "2"; no gate, `--strict`
   exits 0 on it (selftest).
-- [ ] AC-2 — doctor, Approved and In progress spec with a marker → WARN with file:line locally,
+- [x] AC-2 — doctor, Approved and In progress spec with a marker → WARN with file:line locally,
   FAIL under `--strict`; the same for a mini-spec (selftest).
-- [ ] AC-3 — not counted: a marker inside an HTML comment (one-line and multi-line), a fenced code
+- [x] AC-3 — not counted: a marker inside an HTML comment (one-line and multi-line), a fenced code
   block, and backticks; an untouched `specs/TEMPLATE.md` copied as a spec gives no marker finding
   (selftest).
-- [ ] AC-4 — `scripts/gate approve-spec` on a Draft with a marker → exit 1, the marker's line named,
+- [x] AC-4 — `scripts/gate approve-spec` on a Draft with a marker → exit 1, the marker's line named,
   the spec file and git history unchanged; after the marker is resolved → approved as today
   (selftest).
-- [ ] AC-5 — `[NEEDS CLARIFICATION:]` with an empty question, and a lower-case
+- [x] AC-5 — `[NEEDS CLARIFICATION:]` with an empty question, and a lower-case
   `[needs clarification: …]`: the empty one counts as a marker (it is still open); the lower-case
   one does not (exact token, Req. 1) (selftest).
-- [ ] AC-6 — the rule is written in every place of Req. 8; PLAN's refusal text in `segments.md` and
+- [x] AC-6 — the rule is written in every place of Req. 8; PLAN's refusal text in `segments.md` and
   `docs/commands.md` (selftest scan; doctor's adapter parity stays green).
-- [ ] AC-7 — `./scripts/selftest` and `./scripts/doctor --strict` green; CHANGELOG v1.35,
+- [x] AC-7 — `./scripts/selftest` and `./scripts/doctor --strict` green; CHANGELOG v1.35,
   `.anew-version` v1.35.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green (here: doctor --strict + selftest + the extension's `npm test`)
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs updated (`docs/commands.md`, `workflows/`, prompts, templates, CHANGELOG)
-- [ ] Spec moved to `.anew-dev/done/`
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green (here: doctor --strict + selftest + the extension's `npm test`)
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs updated (`docs/commands.md`, `workflows/`, prompts, templates, CHANGELOG)
+- [x] Spec moved to `.anew-dev/done/`
 
 ## Self-critique (approved 2026-12-03)
 - **G-1 — the token.** `[NEEDS CLARIFICATION: …]`, English in every docs language, case-sensitive.
