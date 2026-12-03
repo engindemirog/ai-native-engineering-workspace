@@ -1162,6 +1162,20 @@ run sh "$TMP/ng/scripts/gate" approve-spec 0001
 exits 1 "gate: refused without git";                       has "no git history" "… and says so"
 grep -q '^- Status: Draft$' "$TMP/ng/specs/active/0001-demo.md"; report $? "gate: without git nothing is written"
 
+# approve-spec and open questions (spec 0018): a marker refuses, naming its line; nothing is written.
+# ncspec (the doctor section) holds every form doctor does not count: gate's copy must agree.
+reset; ncspec specs/active/0001-demo.md Draft "2. Due date: [NEEDS CLARIFICATION: which day?]"; commit "draft with a question"
+l1=$(ncline specs/active/0001-demo.md "which day"); c0=$(commits); cp "$W/specs/active/0001-demo.md" "$TMP/nc-before.md"
+gate approve-spec 0001
+exits 1 "gate approve-spec: refused while a [NEEDS CLARIFICATION] marker remains"
+has "specs/active/0001-demo.md has open questions — [NEEDS CLARIFICATION] at line(s) $l1; resolve them first" "gate approve-spec: … naming the marker's line"
+cmp -s "$W/specs/active/0001-demo.md" "$TMP/nc-before.md" && [ "$(commits)" -eq "$c0" ] && [ -z "$(git -C "$W" status --porcelain)" ]
+report $? "gate approve-spec: a refusal on a marker writes and commits nothing"
+edit specs/active/0001-demo.md 's/\[NEEDS CLARIFICATION: which day?\]/Friday/'; commit "question answered"; gate approve-spec 0001
+exits 0 "gate approve-spec: approved once the marker is resolved"
+reset; ncspec specs/active/0001-demo.md Draft; commit "draft, markers only where they do not count"; gate approve-spec 0001
+exits 0 "gate approve-spec: markers in comments, fences and backticks do not refuse (the same as doctor)"
+
 # --- scripts/adopt: from a copy of the core, marked as an unconfigured template (so it runs the
 # same in the template and in a bootstrapped project), with the template's own files beside it ---
 echo "== scripts/adopt =="

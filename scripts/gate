@@ -174,9 +174,30 @@ commit() {  # commit <message> <path>… — only these paths; the rest of the i
   sha=$(git -C "$ROOT" rev-parse --short HEAD)
 }
 
+# nc_lines <file>: the line of each [NEEDS CLARIFICATION: …] marker that counts (spec 0018) — not in
+# an HTML comment (also spanning lines), a fenced block or inline code; the opening token alone
+# counts. A copy of scripts/doctor's nc_lines: selftest runs one fixture through both.
+nc_lines() {
+  tr -d '\r' < "$1" | awk '
+    { line = $0
+      if (!incom && line ~ /^[ \t]*(```|~~~)/) { fence = !fence; next }
+      if (fence) next
+      out = ""
+      while (line != "") {
+        if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
+                     line = substr(line, i + 3); incom = 0; continue }
+        i = index(line, "<!--"); if (!i) { out = out line; break }
+        out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1
+      }
+      gsub(/`[^`]*`/, "", out)
+      if (index(out, "[NEEDS CLARIFICATION:")) print NR }'
+}
+
 case "$cmd" in
   approve-spec)
     [ "$stage" = "ANALYZE" ] || at "ANALYZE (a Draft spec)"
+    nc=$(nc_lines "$spec" | tr '\n' ',' | sed 's/,$//')
+    [ -z "$nc" ] || refuse "$specrel has open questions — [NEEDS CLARIFICATION] at line(s) $nc; resolve them first"
     set_line "Status" "Approved" < "$spec" > "$T/spec" || refuse "$specrel has no '- Status:' line"
     had_edits "$specrel"; snapshot "$specrel"
     put_file spec "$specrel"
