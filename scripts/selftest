@@ -686,7 +686,10 @@ ncspec() { f=$1; st=$2; shift 2; put "$f" "# Spec 0001 — demo" "" "- Status: $
   "- Self-critique: done" "" "## Intent" "<!-- [NEEDS CLARIFICATION: in a comment] --> Demo intent." \
   "<!-- a comment that opens here" "[NEEDS CLARIFICATION: in a spanning comment]" "-->" \
   '```' "[NEEDS CLARIFICATION: in a fence]" '```' "~~~" "[NEEDS CLARIFICATION: in a tilde fence]" "~~~" \
-  'The form is `[NEEDS CLARIFICATION: <question>]` in backticks.' "[needs clarification: lower case]" "" \
+  'The form is `[NEEDS CLARIFICATION: <question>]` in backticks.' "[needs clarification: lower case]" \
+  '````' '```' "[NEEDS CLARIFICATION: in a fence shown inside a longer fence]" '```' '````' \
+  '```' '~~~' "[NEEDS CLARIFICATION: in a fence holding a tilde line]" '~~~' '```' \
+  'Comments open with `<!--` in HTML (review round 1, H-1: no comment opens here).' "" \
   "## Requirements" "1. It works." "$@"; }
 ncline() { grep -n -F -- "$2" "$W/$1" | head -n 1 | cut -d: -f1; }
 reset; ncspec specs/active/0001-demo.md Draft "2. Due date: [NEEDS CLARIFICATION: which day?]" "3. Owner: [NEEDS CLARIFICATION:]"
@@ -702,9 +705,15 @@ for st in Approved "In progress"; do
   doctor --strict; exits 1 "open questions: $st fails with --strict"
   has "FAIL  open questions in a spec past approval: specs/active/0001-demo.md" "open questions: $st is a FAIL with --strict"
 done
-reset; put specs/active/0002-change.md "# Spec 0002 — change (mini)" "" "- Status: Approved" "- Mode: lite" "- Self-critique: done" \
-  "- Source: REQ-1" "" "## Changed behavior" "- [ ] CB-1 — limit is [NEEDS CLARIFICATION: 10 or 20?]" "" "## Preserved behavior" "- [ ] PB-1 — a" "- [ ] PB-2 — b"
-doctor --strict;   has "FAIL  open questions in a spec past approval: specs/active/0002-change.md line(s) 9" "open questions: a mini-spec is held to the same gate"
+for st in Approved "In progress"; do
+  reset; put specs/active/0002-change.md "# Spec 0002 — change (mini)" "" "- Status: $st" "- Mode: lite" "- Self-critique: done" \
+    "- Source: REQ-1" "" "## Changed behavior" "- [ ] CB-1 — limit is [NEEDS CLARIFICATION: 10 or 20?]" "" "## Preserved behavior" "- [ ] PB-1 — a" "- [ ] PB-2 — b"
+  doctor;          has "WARN  open questions in a spec past approval: specs/active/0002-change.md line(s) 9 — [NEEDS CLARIFICATION] (status: $st)" "open questions: a mini-spec, $st, warns locally with its line"
+  doctor --strict; has "FAIL  open questions in a spec past approval: specs/active/0002-change.md line(s) 9" "open questions: a mini-spec, $st, is held to the same gate"
+done
+# The scanner is copied in doctor and gate (plan 0018, Risk 1): the two bodies stay identical (review round 1, I-1).
+sed -n '/^nc_lines() {/,/^}/p' "$ROOT/scripts/doctor" > "$TMP/nc-doctor"; sed -n '/^nc_lines() {/,/^}/p' "$ROOT/scripts/gate" > "$TMP/nc-gate"
+out=$(diff "$TMP/nc-doctor" "$TMP/nc-gate"); [ -s "$TMP/nc-doctor" ] && [ -z "$out" ]; report $? "open questions: doctor's and gate's nc_lines are the same text"
 reset; cp "$W/specs/TEMPLATE.md" "$W/specs/active/0001-demo.md"; cp "$W/specs/TEMPLATE-mini.md" "$W/specs/active/0002-mini.md"
 doctor;            hasnt "open questions in" "open questions: the untouched templates copied as specs hold no marker"
 
@@ -1482,6 +1491,12 @@ echo "== open questions: the rule text =="
 for f in specs/TEMPLATE.md specs/TEMPLATE-mini.md prompts/clarify.md prompts/spec.md workflows/segments.md \
          workflows/change-request.md workflows/refactor.md workflows/incident.md prompts/recovery/ambiguity.md docs/commands.md; do
   out=$f; grep -qF '[NEEDS CLARIFICATION' "$ROOT/$f"; report $? "open questions: the rule is written in $f"
+done
+# Files that state it in more than one place: every place counts (review round 1, L-2) —
+# segments.md: ANALYZE and PLAN; commands.md: doctor, gate, /analyze, /plan.
+for fn in workflows/segments.md:2 docs/commands.md:4; do
+  f=${fn%:*}; min=${fn##*:}; out=$(grep -cF '[NEEDS CLARIFICATION' "$ROOT/$f")
+  [ "$out" -ge "$min" ]; report $? "open questions: the rule is written in each of $min places in $f"
 done
 for f in workflows/segments.md docs/commands.md; do
   out=$f; grep -qF 'Spec has open questions — [NEEDS CLARIFICATION] at <lines>; resolve them in ANALYZE first.' "$ROOT/$f"

@@ -180,8 +180,15 @@ commit() {  # commit <message> <path>… — only these paths; the rest of the i
 nc_lines() {
   tr -d '\r' < "$1" | awk '
     { line = $0
-      if (!incom && line ~ /^[ \t]*(```|~~~)/) { fence = !fence; next }
-      if (fence) next
+      if (!incom) {
+        if (fence != "") {   # inside a fence: only the same character, at least as long, closes it
+          if (match(line, /^[ \t]*(`+|~+)[ \t]*$/)) {
+            f = substr(line, RSTART, RLENGTH); gsub(/[ \t]/, "", f)
+            if (substr(f, 1, 1) == substr(fence, 1, 1) && length(f) >= length(fence)) fence = "" }
+          next }
+        if (match(line, /^[ \t]*(```+|~~~+)/)) {
+          fence = substr(line, RSTART, RLENGTH); gsub(/[ \t]/, "", fence); next } }
+      gsub(/`[^`]*`/, "", line)   # inline code first: a backticked <!-- opens no comment
       out = ""
       while (line != "") {
         if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
@@ -189,7 +196,6 @@ nc_lines() {
         i = index(line, "<!--"); if (!i) { out = out line; break }
         out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1
       }
-      gsub(/`[^`]*`/, "", out)
       if (index(out, "[NEEDS CLARIFICATION:")) print NR }'
 }
 
