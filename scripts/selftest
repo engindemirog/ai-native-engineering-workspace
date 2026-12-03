@@ -679,6 +679,35 @@ fi
 reset; rm -f "$W/docs/testing.md"
 doctor;            exits 1 "core file missing"; has "FAIL  missing: docs/testing.md" "missing core file is a failure"
 
+# Open questions (spec 0018): [NEEDS CLARIFICATION: …] counts in a spec's text, not in a comment,
+# a fence or inline code; a Draft warns with the count, past approval it is a gate.
+# ncspec <file> <status> [line…]: a spec holding every form that must NOT count, then the lines.
+ncspec() { f=$1; st=$2; shift 2; put "$f" "# Spec 0001 — demo" "" "- Status: $st" "- Mode: lite" \
+  "- Self-critique: done" "" "## Intent" "<!-- [NEEDS CLARIFICATION: in a comment] --> Demo intent." \
+  "<!-- a comment that opens here" "[NEEDS CLARIFICATION: in a spanning comment]" "-->" \
+  '```' "[NEEDS CLARIFICATION: in a fence]" '```' "~~~" "[NEEDS CLARIFICATION: in a tilde fence]" "~~~" \
+  'The form is `[NEEDS CLARIFICATION: <question>]` in backticks.' "[needs clarification: lower case]" "" \
+  "## Requirements" "1. It works." "$@"; }
+ncline() { grep -n -F -- "$2" "$W/$1" | head -n 1 | cut -d: -f1; }
+reset; ncspec specs/active/0001-demo.md Draft "2. Due date: [NEEDS CLARIFICATION: which day?]" "3. Owner: [NEEDS CLARIFICATION:]"
+doctor --strict;   exits 0 "open questions: markers on a Draft are no gate, even with --strict"
+has "WARN  open questions in specs/active/0001-demo.md: 2 [NEEDS CLARIFICATION] marker(s)" "open questions: a Draft warns with the count (an empty marker counts)"
+reset; ncspec specs/active/0001-demo.md Draft
+doctor;            hasnt "open questions in" "open questions: a comment, a spanning comment, fences, backticks and lower case do not count"
+has "ok    open questions: no [NEEDS CLARIFICATION] in specs/active/ (1 spec(s))" "open questions: none is an ok line"
+for st in Approved "In progress"; do
+  reset; ncspec specs/active/0001-demo.md "$st" "2. Due date: [NEEDS CLARIFICATION: which day?]" "3. Split [NEEDS CLARIFICATION: starts here" "and ends here]"
+  l1=$(ncline specs/active/0001-demo.md "which day"); l2=$(ncline specs/active/0001-demo.md "starts here")
+  doctor;          has "WARN  open questions in a spec past approval: specs/active/0001-demo.md line(s) $l1,$l2 — [NEEDS CLARIFICATION] (status: $st)" "open questions: $st warns locally, naming each line (a split marker counts)"
+  doctor --strict; exits 1 "open questions: $st fails with --strict"
+  has "FAIL  open questions in a spec past approval: specs/active/0001-demo.md" "open questions: $st is a FAIL with --strict"
+done
+reset; put specs/active/0002-change.md "# Spec 0002 — change (mini)" "" "- Status: Approved" "- Mode: lite" "- Self-critique: done" \
+  "- Source: REQ-1" "" "## Changed behavior" "- [ ] CB-1 — limit is [NEEDS CLARIFICATION: 10 or 20?]" "" "## Preserved behavior" "- [ ] PB-1 — a" "- [ ] PB-2 — b"
+doctor --strict;   has "FAIL  open questions in a spec past approval: specs/active/0002-change.md line(s) 9" "open questions: a mini-spec is held to the same gate"
+reset; cp "$W/specs/TEMPLATE.md" "$W/specs/active/0001-demo.md"; cp "$W/specs/TEMPLATE-mini.md" "$W/specs/active/0002-mini.md"
+doctor;            hasnt "open questions in" "open questions: the untouched templates copied as specs hold no marker"
+
 # --- scripts/status: the same git-initialised copy, one fixture spec (and plan) per scenario ---
 status() { run sh "$W/scripts/status" "$@"; }
 mkspec() { put "specs/active/$1-demo.md" "# Spec $1 — demo" "" "- Status: $2" "- Mode: lite" \

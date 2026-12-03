@@ -332,6 +332,45 @@ for s in "$ROOT/specs/active/"[0-9]*.md; do
     *) warn "self-critique $sc: specs/active/$(basename "$s")" ;;
   esac
 done
+
+# --- open questions (spec 0018): `[NEEDS CLARIFICATION: <question>]` in a spec's text. A Draft
+# may hold them (WARN, with the count); a spec past approval may not (gate, with the lines).
+# nc_lines prints the line of each counted marker. Not counted: HTML comments (also spanning
+# lines), fenced blocks, inline code. The opening token alone counts, so an empty or a split
+# marker still counts (fail-closed). The same scanner is copied in scripts/gate (approve-spec);
+# selftest runs one fixture through both, so the copies cannot drift apart silently. ---
+nc_lines() {
+  tr -d '\r' < "$1" | awk '
+    { line = $0
+      if (!incom && line ~ /^[ \t]*(```|~~~)/) { fence = !fence; next }
+      if (fence) next
+      out = ""
+      while (line != "") {
+        if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
+                     line = substr(line, i + 3); incom = 0; continue }
+        i = index(line, "<!--"); if (!i) { out = out line; break }
+        out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1
+      }
+      gsub(/`[^`]*`/, "", out)
+      if (index(out, "[NEEDS CLARIFICATION:")) print NR }'
+}
+nc_specs=0; nc_found=0
+for s in "$ROOT/specs/active/"[0-9]*.md; do
+  [ -f "$s" ] || continue
+  nc_specs=$((nc_specs + 1))
+  ls=$(nc_lines "$s" | tr '\n' ',' | sed 's/,$//')
+  [ -n "$ls" ] || continue
+  nc_found=1
+  f="specs/active/$(basename "$s")"
+  st=$(grep -m1 '^- Status:' "$s" | tr -d '\r' | sed 's/<!--.*-->//g; s/^- Status:[[:space:]]*//; s/[[:space:]]*$//')
+  case "$st" in
+    Approved|"In progress")
+      gate "open questions in a spec past approval: $f line(s) $ls — [NEEDS CLARIFICATION] (status: $st); resolve them in ANALYZE" ;;
+    *) cnt=$(printf '%s\n' "$ls" | tr ',' '\n' | grep -c .)
+       warn "open questions in $f: $cnt [NEEDS CLARIFICATION] marker(s) — resolve them before approval" ;;
+  esac
+done
+[ "$nc_specs" -gt 0 ] && [ "$nc_found" -eq 0 ] && ok "open questions: no [NEEDS CLARIFICATION] in specs/active/ ($nc_specs spec(s))"
 dupsrc=$(for s in "$ROOT/specs/active/"[0-9]*.md; do
   [ -f "$s" ] && grep -m1 '^- Source:' "$s" | sed 's/<!--.*-->//g; s/^- Source:[[:space:]]*//; s/[[:space:]]*$//'
 done | grep -v '^$' | sort | uniq -d)
