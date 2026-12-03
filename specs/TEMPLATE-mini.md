@@ -7,6 +7,8 @@
 - Plan: `specs/plans/NNNN-plan.md`
 - Self-critique: pending
   <!-- done | pending (<condition>) — as in TEMPLATE.md. -->
+  <!-- Open questions: [NEEDS CLARIFICATION: <question>] where the answer will go, as in TEMPLATE.md;
+       none may be left at approval. -->
 - Source: <!-- MANDATORY — the work item key (ticket / issue / request id). No key, no mini-spec. -->
 - Design: <!-- UI change only — link to the new design (and the states it changes); never a copy in the repo. -->
 - Supersedes: <!-- optional — <NNNN>/AC-x of the shipped spec whose behavior this replaces. specs/done/ is never edited. -->

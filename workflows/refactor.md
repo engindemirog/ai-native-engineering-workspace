@@ -13,7 +13,8 @@ BASELINE → SPEC & PLAN → [APPROVAL] → REFACTOR → PROVE UNCHANGED → REV
    Changed behavior = *none — no observable behavior change*; Preserved behavior = the
    characterization criteria from step 1; Source = the work item. This lane has no ANALYZE: run
    the SELF-CRITIQUE pass of `prompts/spec.md` on the mini-spec, the human approves its gaps,
-   then set `- Self-critique: done` (doctor gates `pending` past approval). Then `prompts/plan.md`
+   then set `- Self-critique: done` (doctor gates `pending` past approval) — only when no
+   `[NEEDS CLARIFICATION: …]` marker is left in it. Then `prompts/plan.md`
    with explicit boundaries: what improves, what is untouched. Mixed refactor+feature work is
    forbidden — split it.
 3. **APPROVAL.** **[GATE: human]** Especially: is the blast radius worth the payoff?

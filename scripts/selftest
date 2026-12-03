@@ -679,6 +679,60 @@ fi
 reset; rm -f "$W/docs/testing.md"
 doctor;            exits 1 "core file missing"; has "FAIL  missing: docs/testing.md" "missing core file is a failure"
 
+# Open questions (spec 0018): [NEEDS CLARIFICATION: …] counts in a spec's text, not in a comment,
+# a fence or inline code; a Draft warns with the count, past approval it is a gate.
+# ncspec <file> <status> [line…]: a spec holding every form that must NOT count, then the lines.
+ncspec() { f=$1; st=$2; shift 2; put "$f" "# Spec 0001 — demo" "" "- Status: $st" "- Mode: lite" \
+  "- Self-critique: done" "" "## Intent" "<!-- [NEEDS CLARIFICATION: in a comment] --> Demo intent." \
+  "<!-- a comment that opens here" "[NEEDS CLARIFICATION: in a spanning comment]" "-->" \
+  '```' "[NEEDS CLARIFICATION: in a fence]" '```' "~~~" "[NEEDS CLARIFICATION: in a tilde fence]" "~~~" \
+  'The form is `[NEEDS CLARIFICATION: <question>]` in backticks.' "[needs clarification: lower case]" \
+  '````' '```' "[NEEDS CLARIFICATION: in a fence shown inside a longer fence]" '```' '````' \
+  '```' '~~~' "[NEEDS CLARIFICATION: in a fence holding a tilde line]" '~~~' '```' \
+  '```' '```text' "[NEEDS CLARIFICATION: in a fence, after a line with an info string]" '```' \
+  '<!-- a lone ` in a hint --> Owner: `ops` team (review round 2, M-1: the comment still ends).' \
+  '<!-- wrap code in ``` fences --> see `x` (M-1, three backticks).' \
+  '```code``` is inline code, not a fence (review round 2, I-1).' \
+  '`` a ``` [NEEDS CLARIFICATION: after a longer run, still in the span] ``' \
+  '`` a ```````````````````````````````````````` [NEEDS CLARIFICATION: x] `` b — past a long run, still in the span (review round 3, I-2)' \
+  'Comments open with `<!--` in HTML (review round 1, H-1: no comment opens here; no --> follows).' "" \
+  "## Requirements" "1. It works." "$@"; }
+ncline() { grep -n -F -- "$2" "$W/$1" | head -n 1 | cut -d: -f1; }
+reset; ncspec specs/active/0001-demo.md Draft "2. Due date: [NEEDS CLARIFICATION: which day?]" "3. Owner: [NEEDS CLARIFICATION:]"
+doctor --strict;   exits 0 "open questions: markers on a Draft are no gate, even with --strict"
+has "WARN  open questions in specs/active/0001-demo.md: 2 [NEEDS CLARIFICATION] marker(s)" "open questions: a Draft warns with the count (an empty marker counts)"
+reset; ncspec specs/active/0001-demo.md Draft
+doctor;            hasnt "open questions in" "open questions: a comment, a spanning comment, fences, backticks and lower case do not count"
+has "ok    open questions: no [NEEDS CLARIFICATION] in specs/active/ (1 spec(s))" "open questions: none is an ok line"
+# Each form that once hid everything after it (review rounds 1 and 2), alone in a spec: the marker
+# after it must still count. (In ncspec a later line closing a comment would mask the leak.)
+for h in 'Comments open with `<!--` in HTML (H-1).' '<!-- a lone ` in a hint --> Owner: `ops` team (M-1).' \
+         '<!-- wrap code in ``` fences --> see `x` (M-1).' '```code``` is inline code, not a fence (I-1).'; do
+  reset; put specs/active/0001-demo.md "# Spec 0001 — demo" "" "- Status: Draft" "" "## Requirements" "$h" "1. [NEEDS CLARIFICATION: after it]"
+  doctor;          has "WARN  open questions in specs/active/0001-demo.md: 1 [NEEDS CLARIFICATION] marker(s)" "open questions: a marker still counts after: $h"
+done
+# A lone backtick run opens no span: the rest of its line is still read (review round 3, I-2).
+reset; put specs/active/0001-demo.md "# Spec 0001 — demo" "" "- Status: Draft" "" "## Requirements" 'a lone ` then [NEEDS CLARIFICATION: after a lone run]'
+doctor;            has "WARN  open questions in specs/active/0001-demo.md: 1 [NEEDS CLARIFICATION] marker(s)" "open questions: a marker after a lone backtick on its line counts"
+for st in Approved "In progress"; do
+  reset; ncspec specs/active/0001-demo.md "$st" "2. Due date: [NEEDS CLARIFICATION: which day?]" "3. Split [NEEDS CLARIFICATION: starts here" "and ends here]"
+  l1=$(ncline specs/active/0001-demo.md "which day"); l2=$(ncline specs/active/0001-demo.md "starts here")
+  doctor;          has "WARN  open questions in a spec past approval: specs/active/0001-demo.md line(s) $l1,$l2 — [NEEDS CLARIFICATION] (status: $st)" "open questions: $st warns locally, naming each line (a split marker counts)"
+  doctor --strict; exits 1 "open questions: $st fails with --strict"
+  has "FAIL  open questions in a spec past approval: specs/active/0001-demo.md" "open questions: $st is a FAIL with --strict"
+done
+for st in Approved "In progress"; do
+  reset; put specs/active/0002-change.md "# Spec 0002 — change (mini)" "" "- Status: $st" "- Mode: lite" "- Self-critique: done" \
+    "- Source: REQ-1" "" "## Changed behavior" "- [ ] CB-1 — limit is [NEEDS CLARIFICATION: 10 or 20?]" "" "## Preserved behavior" "- [ ] PB-1 — a" "- [ ] PB-2 — b"
+  doctor;          has "WARN  open questions in a spec past approval: specs/active/0002-change.md line(s) 9 — [NEEDS CLARIFICATION] (status: $st)" "open questions: a mini-spec, $st, warns locally with its line"
+  doctor --strict; has "FAIL  open questions in a spec past approval: specs/active/0002-change.md line(s) 9" "open questions: a mini-spec, $st, is held to the same gate"
+done
+# The scanner is copied in doctor and gate (plan 0018, Risk 1): the two bodies stay identical (review round 1, I-1).
+sed -n '/^nc_lines() {/,/^}/p' "$ROOT/scripts/doctor" > "$TMP/nc-doctor"; sed -n '/^nc_lines() {/,/^}/p' "$ROOT/scripts/gate" > "$TMP/nc-gate"
+out=$(diff "$TMP/nc-doctor" "$TMP/nc-gate"); [ -s "$TMP/nc-doctor" ] && [ -z "$out" ]; report $? "open questions: doctor's and gate's nc_lines are the same text"
+reset; cp "$W/specs/TEMPLATE.md" "$W/specs/active/0001-demo.md"; cp "$W/specs/TEMPLATE-mini.md" "$W/specs/active/0002-mini.md"
+doctor;            hasnt "open questions in" "open questions: the untouched templates copied as specs hold no marker"
+
 # --- scripts/status: the same git-initialised copy, one fixture spec (and plan) per scenario ---
 status() { run sh "$W/scripts/status" "$@"; }
 mkspec() { put "specs/active/$1-demo.md" "# Spec $1 — demo" "" "- Status: $2" "- Mode: lite" \
@@ -1133,6 +1187,20 @@ run sh "$TMP/ng/scripts/gate" approve-spec 0001
 exits 1 "gate: refused without git";                       has "no git history" "… and says so"
 grep -q '^- Status: Draft$' "$TMP/ng/specs/active/0001-demo.md"; report $? "gate: without git nothing is written"
 
+# approve-spec and open questions (spec 0018): a marker refuses, naming its line; nothing is written.
+# ncspec (the doctor section) holds every form doctor does not count: gate's copy must agree.
+reset; ncspec specs/active/0001-demo.md Draft "2. Due date: [NEEDS CLARIFICATION: which day?]"; commit "draft with a question"
+l1=$(ncline specs/active/0001-demo.md "which day"); c0=$(commits); cp "$W/specs/active/0001-demo.md" "$TMP/nc-before.md"
+gate approve-spec 0001
+exits 1 "gate approve-spec: refused while a [NEEDS CLARIFICATION] marker remains"
+has "specs/active/0001-demo.md has open questions — [NEEDS CLARIFICATION] at line(s) $l1; resolve them first" "gate approve-spec: … naming the marker's line"
+cmp -s "$W/specs/active/0001-demo.md" "$TMP/nc-before.md" && [ "$(commits)" -eq "$c0" ] && [ -z "$(git -C "$W" status --porcelain)" ]
+report $? "gate approve-spec: a refusal on a marker writes and commits nothing"
+edit specs/active/0001-demo.md 's/\[NEEDS CLARIFICATION: which day?\]/Friday/'; commit "question answered"; gate approve-spec 0001
+exits 0 "gate approve-spec: approved once the marker is resolved"
+reset; ncspec specs/active/0001-demo.md Draft; commit "draft, markers only where they do not count"; gate approve-spec 0001
+exits 0 "gate approve-spec: markers in comments, fences and backticks do not refuse (the same as doctor)"
+
 # --- scripts/adopt: from a copy of the core, marked as an unconfigured template (so it runs the
 # same in the template and in a bootstrapped project), with the template's own files beside it ---
 echo "== scripts/adopt =="
@@ -1432,6 +1500,24 @@ out=; for f in workflows/segments.md workflows/refactor.md workflows/incident.md
 [ -z "$out" ]; report $? "number: the rule names scripts/number in segments.md, refactor.md, incident.md, spec.md, adr.md, decisions/README.md, git.md, analyst.md"
 out=$(grep -cE '^### `scripts/number`|runs `scripts/number (spec|adr)`' "$ROOT/docs/commands.md")
 [ "$out" -ge 3 ]; report $? "number: docs/commands.md has its section, and /analyze and /adr run it"
+
+# Open questions (spec 0018, AC-6): the rule stands in every place that writes or gates a spec,
+# and PLAN's refusal text is the same where it is stated.
+echo "== open questions: the rule text =="
+for f in specs/TEMPLATE.md specs/TEMPLATE-mini.md prompts/clarify.md prompts/spec.md workflows/segments.md \
+         workflows/change-request.md workflows/refactor.md workflows/incident.md prompts/recovery/ambiguity.md docs/commands.md; do
+  out=$f; grep -qF '[NEEDS CLARIFICATION' "$ROOT/$f"; report $? "open questions: the rule is written in $f"
+done
+# Files that state it in more than one place: every place counts (review round 1, L-2) —
+# segments.md: ANALYZE and PLAN; commands.md: doctor, gate, /analyze, /plan.
+for fn in workflows/segments.md:2 docs/commands.md:4; do
+  f=${fn%:*}; min=${fn##*:}; out=$(grep -cF '[NEEDS CLARIFICATION' "$ROOT/$f")
+  [ "$out" -ge "$min" ]; report $? "open questions: the rule is written in each of $min places in $f"
+done
+for f in workflows/segments.md docs/commands.md; do
+  out=$f; grep -qF 'Spec has open questions — [NEEDS CLARIFICATION] at <lines>; resolve them in ANALYZE first.' "$ROOT/$f"
+  report $? "open questions: PLAN's refusal is written in $f"
+done
 
 echo "== selftest: $passed passed, $failed failed =="
 [ "$failed" -eq 0 ] || exit 1

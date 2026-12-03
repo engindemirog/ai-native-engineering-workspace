@@ -126,7 +126,10 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   `→ moved to B-<n> | spec <NNNN>` (target existing), or any move in a sensitive-area spec, is a
   gate (tick a proven criterion `[x]`); a spec target must be open (`specs/active/`). A
   `Self-critique: pending` warns on a Draft — expected until the self-critique is approved — and
-  is a gate past approval. Locally the base is HEAD, so only an uncommitted ship is seen; CI on a
+  is a gate past approval. Open questions (spec 0018): a `[NEEDS CLARIFICATION: …]` marker in a
+  spec in `specs/active/` (not in an HTML comment, a fenced block or backticks; the opening token
+  alone counts, so an empty or split marker counts too) warns on a Draft with the count, and is a
+  gate past approval, naming each line. Locally the base is HEAD, so only an uncommitted ship is seen; CI on a
   pull request sees every new ship.
   Numbers against the target (spec 0017): with `ANEW_TARGET_REF` (the target's tip — set it on CI
   hosts other than GitHub, e.g. `origin/main`), or on GitHub `origin/$GITHUB_BASE_REF`, a spec or
@@ -205,7 +208,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   commits it — one commit per decision, holding only the files it wrote (other staged changes
   stay staged and out of it; uncommitted edits in a target file go in, and the output names
   them: you approve the file as it is). The name is `git config user.name`, the date today.
-  - `approve-spec NNNN` (stage ANALYZE): the spec's `Status: Approved`.
+  - `approve-spec NNNN` (stage ANALYZE): the spec's `Status: Approved`. Refused, writing
+    nothing, while the spec holds a `[NEEDS CLARIFICATION: …]` marker (counted as doctor counts
+    it): "has open questions — [NEEDS CLARIFICATION] at line(s) …; resolve them first".
   - `approve-plan NNNN` (PLAN, human; the spec `Approved` or `In progress`): the plan's
     `Status: Approved` and `Approved by / on: <name>, <date>` (the template's comment on that
     line is dropped). On an approved plan it is a re-approval — the remedy for a
@@ -368,7 +373,8 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
 - **When to use it:** strict — the Analyst starts a feature; lite — to resume at this gate.
 - **Reads / writes:** `prompts/clarify.md`, `prompts/spec.md`, `specs/active/`, `specs/done/`,
   `specs/plans/`; runs `scripts/number spec` for the number; writes `specs/active/NNNN-<name>.md`
-  and sets `Status: Approved`.
+  (an unanswered question as `[NEEDS CLARIFICATION: <question>]` where its answer goes) and sets
+  `Status: Approved` once none is left.
 - **Stops at:** spec approval — "no open questions remain" · `Next: PLAN — Developer`.
 - **Lite / Strict:** lite folds clarify into the draft and the approval is a quick yes/no — never
   skipped; strict clarifies first, then drafts. A sensitive area (`docs/domain.md`) clarifies
@@ -384,7 +390,8 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
   `specs/plans/NNNN-plan.md` with `Approved by / on: <name>, <YYYY-MM-DD>`.
 - **Stops at:** plan approval · `Next: BUILD — Developer`. It writes no code.
 - **Lite / Strict:** no difference in checks or gate; in strict, the Developer runs it in a new session.
-- **Refusal:** "Spec not approved — run ANALYZE or get approval first."
+- **Refusal:** "Spec not approved — run ANALYZE or get approval first." · A spec with a marker:
+  "Spec has open questions — [NEEDS CLARIFICATION] at <lines>; resolve them in ANALYZE first."
 - **Common mistake:** approving in chat — only the filled `Approved by / on` line counts.
 
 ### `/build`

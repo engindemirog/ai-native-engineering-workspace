@@ -332,6 +332,68 @@ for s in "$ROOT/specs/active/"[0-9]*.md; do
     *) warn "self-critique $sc: specs/active/$(basename "$s")" ;;
   esac
 done
+
+# --- open questions (spec 0018): `[NEEDS CLARIFICATION: <question>]` in a spec's text. A Draft
+# may hold them (WARN, with the count); a spec past approval may not (gate, with the lines).
+# nc_lines prints the line of each counted marker. Not counted: HTML comments (also spanning
+# lines), fenced blocks, inline code. The opening token alone counts, so an empty or a split
+# marker still counts (fail-closed). The same scanner is copied in scripts/gate (approve-spec);
+# selftest runs one fixture through both, so the copies cannot drift apart silently. ---
+nc_lines() {
+  tr -d '\r' < "$1" | awk '
+    # the end of the backtick run that closes a span opened by run r in s (a run of exactly that
+    # length), counted in s; 0 = none on this line: the opening run is plain text (CommonMark)
+    function close_at(s, r,   k, t, pos) {
+      pos = 0
+      while ((k = index(s, r)) > 0) {
+        t = substr(s, k); match(t, /^`+/)
+        if (RLENGTH == length(r)) return pos + k + RLENGTH
+        pos += k + RLENGTH - 1; s = substr(s, k + RLENGTH)
+      }
+      return 0 }
+    { line = $0
+      if (!incom) {
+        if (fence != "") {   # inside a fence: only the same character, at least as long, alone, closes it
+          if (match(line, /^[ \t]*(`+|~+)[ \t]*$/)) {
+            f = substr(line, RSTART, RLENGTH); gsub(/[ \t]/, "", f)
+            if (substr(f, 1, 1) == substr(fence, 1, 1) && length(f) >= length(fence)) fence = "" }
+          next }
+        if (match(line, /^[ \t]*(```+|~~~+)/)) {   # a backtick fence has no backtick after it
+          f = substr(line, RSTART, RLENGTH); gsub(/[ \t]/, "", f)
+          if (substr(f, 1, 1) == "~" || !index(substr(line, RSTART + RLENGTH), "`")) { fence = f; next } } }
+      # left to right, the first token wins: a code span hides a <!-- in it, a comment hides a
+      # backtick in it (review rounds 1 and 2)
+      out = ""
+      while (line != "") {
+        if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
+                     line = substr(line, i + 3); incom = 0; continue }
+        c = index(line, "<!--"); b = index(line, "`")
+        if (!c && !b) { out = out line; break }
+        if (c && (!b || c < b)) { out = out substr(line, 1, c - 1); line = substr(line, c + 4); incom = 1; continue }
+        out = out substr(line, 1, b - 1); line = substr(line, b)
+        match(line, /^`+/); r = substr(line, 1, RLENGTH); line = substr(line, RLENGTH + 1)
+        j = close_at(line, r)
+        if (j) line = substr(line, j); else out = out r
+      }
+      if (index(out, "[NEEDS CLARIFICATION:")) print NR }'
+}
+nc_specs=0; nc_found=0
+for s in "$ROOT/specs/active/"[0-9]*.md; do
+  [ -f "$s" ] || continue
+  nc_specs=$((nc_specs + 1))
+  ls=$(nc_lines "$s" | tr '\n' ',' | sed 's/,$//')
+  [ -n "$ls" ] || continue
+  nc_found=1
+  f="specs/active/$(basename "$s")"
+  st=$(grep -m1 '^- Status:' "$s" | tr -d '\r' | sed 's/<!--.*-->//g; s/^- Status:[[:space:]]*//; s/[[:space:]]*$//')
+  case "$st" in
+    Approved|"In progress")
+      gate "open questions in a spec past approval: $f line(s) $ls — [NEEDS CLARIFICATION] (status: $st); resolve them in ANALYZE" ;;
+    *) cnt=$(printf '%s\n' "$ls" | tr ',' '\n' | grep -c .)
+       warn "open questions in $f: $cnt [NEEDS CLARIFICATION] marker(s) — resolve them before approval" ;;
+  esac
+done
+[ "$nc_specs" -gt 0 ] && [ "$nc_found" -eq 0 ] && ok "open questions: no [NEEDS CLARIFICATION] in specs/active/ ($nc_specs spec(s))"
 dupsrc=$(for s in "$ROOT/specs/active/"[0-9]*.md; do
   [ -f "$s" ] && grep -m1 '^- Source:' "$s" | sed 's/<!--.*-->//g; s/^- Source:[[:space:]]*//; s/[[:space:]]*$//'
 done | grep -v '^$' | sort | uniq -d)
