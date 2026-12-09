@@ -103,7 +103,7 @@ severity() {
 # --- the Approvals rule (spec 0019). approvals, sensitive, sev and plancheck are copies of
 # scripts/gate's (approvals also in scripts/doctor): selftest keeps the copies the same text.
 # approvals: the rule in AGENTS.md — the first line, outside comments, that starts with
-# "**Approvals:" — auto or human; no such line (or no AGENTS.md) reads as auto, any other value as
+# "Approvals:" (after an optional indent, list marker and bold: review round 1, M-1) — auto or human; no such line (or no AGENTS.md) reads as auto, any other value as
 # "bad:<value>" (read as human by every caller: fail-closed).
 approvals() {
   [ -f "$ROOT/AGENTS.md" ] || { echo auto; return 0; }
@@ -114,8 +114,8 @@ approvals() {
                      line = substr(line, i + 3); incom = 0; continue }
         i = index(line, "<!--"); if (!i) { out = out line; break }
         out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1 }
-      if (index(out, "**Approvals:") == 1) {
-        v = substr(out, 13); sub(/\*\*.*/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v)
+      if (match(out, /^[ \t]*([-*+][ \t]+)?(\*\*)?Approvals:/)) {
+        v = substr(out, RLENGTH + 1); sub(/^[ \t]*\*\*/, "", v); sub(/\*\*.*/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v)
         print ((v == "auto" || v == "human") ? v : "bad:" v); found = 1; exit } }
     END { if (!found) print "auto" }'
 }

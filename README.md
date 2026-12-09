@@ -78,8 +78,8 @@ and adapts the rules to what's already there).
 Every piece of work runs through a workflow, and every workflow follows the same spine:
 
 ```
-INTENT → CLARIFY → SPEC → PLAN → [HUMAN APPROVAL] → BUILD
-       → INDEPENDENT REVIEW → [HUMAN TRIAGE] → VERIFY → SHIP
+INTENT → CLARIFY → SPEC → [HUMAN APPROVAL] → PLAN → [APPROVAL: rule] → BUILD
+       → INDEPENDENT REVIEW → [TRIAGE: rule] → VERIFY → [HUMAN SHIP]
 ```
 
 Two human checkpoints are never automated: **spec approval** (in lite mode a quick yes/no, never

@@ -1295,7 +1295,13 @@ exits 1 "AC-2: triage --review --auto on a sensitive spec is refused"
 pfx human; status; has "→  PLAN (human)" "AC-4: Approvals: human → status gives the plan approval to the human"
 gate approve-plan 0001 --auto
 exits 1 "AC-4: Approvals: human refuses approve-plan --auto"; has "AGENTS.md says Approvals: human" "… naming the line"
-gate triage 0001 --plan --auto; exits 1 "AC-4: Approvals: human refuses triage --auto"
+gate triage 0001 --plan --auto; exits 1 "AC-4: Approvals: human refuses triage --plan --auto"
+has "AGENTS.md says Approvals: human" "… naming the line"
+rfx human; c0=$(commits); gate triage 0001 --review --auto --finding "H-1 a" real "fix-1"
+exits 1 "AC-4: Approvals: human refuses triage --review --auto (at REVIEW, where status alone would not)"
+has "AGENTS.md says Approvals: human — this gate is the human's" "… naming the line"
+[ "$(commits)" -eq "$c0" ] && [ -z "$(git -C "$W" status --porcelain)" ]; report $? "AC-4: … and nothing is written"
+pfx human
 doctor;            has "ok    approvals: human" "AC-6: doctor reports Approvals: human"
 pfx sometimes; status; has "→  PLAN (human)" "AC-6: an unreadable Approvals value reads as human (status)"
 gate approve-plan 0001 --auto
@@ -1306,6 +1312,13 @@ doctor;            has "ok    approvals: auto (no Approvals line — the default
 pfx auto; doctor;  has "ok    approvals: auto (plan approval and triage" "AC-6: doctor reports Approvals: auto"
 pfx none; printf '%s\n' 'Prose: `**Approvals: human**` restores the gates.' '<!--' '**Approvals: human**' '-->' >> "$W/AGENTS.md"; status
 has "→  PLAN (agent (auto))" "auto gates: an Approvals line in prose or inside a comment is not the line"
+for l in '- **Approvals: human**' '  **Approvals: human**' 'Approvals: human' '**Approvals:** human'; do
+  pfx none; printf '%s\n' "$l" >> "$W/AGENTS.md"; status
+  has "→  PLAN (human)" "auto gates: '$l' is read as human (review round 1, M-1)"
+done
+pfx none; printf '%s\n' '- **Approvals: human**' >> "$W/AGENTS.md"; gate approve-plan 0001 --auto
+has "AGENTS.md says Approvals: human" "auto gates: … and gate refuses --auto on it"
+doctor;            has "ok    approvals: human" "auto gates: … and doctor reports it"
 
 # AC-3, AC-7: triage of a review round
 rfx auto; status;  has "then TRIAGE — auto: the reviewer's recommendations, ./scripts/gate triage 0001 --review --auto" "AC-5: status's next names TRIAGE — auto under the rule"
@@ -1325,12 +1338,14 @@ plan_file | grep -qF "| L-1 c | defer | B-7 |"; report $? "AC-7: a defer to an e
 # the fix-round limits (R-06 after fix-3 for Medium or higher; Low/Info deferred after fix-2)
 rfx auto; fixc 1; fixc 2; gate triage 0001 --review --auto --finding "L-1 still a nit" real "fix-3"
 exits 1 "auto gates: a real Low after fix-2 is refused"; has "Low/Info round limit (2) — defer it" "… naming the rule"
+gate triage 0001 --review --auto --finding "L-1 still a nit" investigate "QA"
+exits 1 "auto gates: an investigate Low after fix-2 is refused too (review round 1, L-2)"; has "Low/Info round limit (2)" "… naming the rule"
 gate triage 0001 --review --auto --finding "L-1 still a nit" defer "B-7"
-hasnt "round limit" "auto gates: … deferred, it passes the limit"
+exits 0 "auto gates: … deferred, it passes the limit"; hasnt "round limit" "… with no limit named"
 fixc 3; gate triage 0001 --review --auto --finding "M-1 still open" real "fix-4"
 exits 1 "auto gates: a real Medium after fix-3 is refused"; has "past 3 fix rounds — R-06, the human decides" "… naming R-06"
-gate triage 0001 --review --finding "M-1 still open" real "fix-4"
-hasnt "past 3 fix rounds" "auto gates: without --auto the human decides past fix-3"
+rfx auto; fixc 1; fixc 2; fixc 3; gate triage 0001 --review --finding "M-1 still open" real "fix-4"
+exits 0 "auto gates: without --auto the human decides past fix-3 (review round 1, L-1)"; hasnt "past 3 fix rounds" "… with no limit named"
 
 # AC-9: --auto only where the rule decides; without it, as in v1.35
 pfx auto; gate approve-spec 0001 --auto
