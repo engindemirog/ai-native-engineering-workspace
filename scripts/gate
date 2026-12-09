@@ -2,14 +2,16 @@
 # ANEW gate — writes a human's decision (spec approval, plan approval, triage, ship) in the form a
 # hand edit would take, checks it first, and commits it. It keeps no state: a team that never runs
 # it follows the same process by hand. The stage comes from scripts/status, never from here.
-# It records a human's decision; an agent never runs it on its own (docs/roles/README.md).
+# It records a human's decision, or with --auto the Approvals rule's (spec 0019): plan approval and
+# triage follow the independent reviewer's recommendation; the spec and the ship stay the human's.
+# An agent runs it on its own only with --auto (docs/roles/README.md).
 # Exit 0 = written, 1 = refused (stage or state), 2 = bad input or usage.
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 usage() {
   cat >&2 <<'EOF'
 usage: scripts/gate approve-spec NNNN
-       scripts/gate approve-plan NNNN
-       scripts/gate triage NNNN --review|--verify [--finding "<text>" <verdict> "<note>"]...
+       scripts/gate approve-plan NNNN [--auto]
+       scripts/gate triage NNNN --review|--verify|--plan [--auto] [--finding "<text>" <verdict> "<note>"]...
        scripts/gate ship NNNN
 EOF
   exit 2
@@ -23,14 +25,15 @@ case "$cmd" in approve-spec|approve-plan|triage|ship) ;; *) usage ;; esac
 case "$n" in [0-9][0-9][0-9][0-9]) ;; *) bad "the spec number is four digits: '$n'" ;; esac
 
 # Triage input, checked before anything else is read (Requirement 4).
-kind=""; nf=0; rows=""
+kind=""; nf=0; rows=""; auto=0; findings=""
 TAB=$(printf '\t')
 NL='
 '
 if [ "$cmd" = "triage" ]; then
   while [ $# -gt 0 ]; do
     case "$1" in
-      --review|--verify) [ -z "$kind" ] || bad "one of --review or --verify"; kind=${1#--}; shift ;;
+      --review|--verify|--plan) [ -z "$kind" ] || bad "one of --review, --verify or --plan"; kind=${1#--}; shift ;;
+      --auto) auto=1; shift ;;
       --finding)
         [ $# -ge 4 ] || bad "--finding takes three values: \"<text>\" <verdict> \"<note>\""
         ft=$2; fv=$3; fn=$4; shift 4
@@ -45,13 +48,19 @@ if [ "$cmd" = "triage" ]; then
             grep -qF "**$b**" "$ROOT/specs/backlog.md" 2>/dev/null || bad "$b is not in specs/backlog.md: $ft"
           done
         fi
-        nf=$((nf + 1)); rows="$rows| $ft | $fv | $fn |$NL" ;;
+        nf=$((nf + 1)); rows="$rows| $ft | $fv | $fn |$NL"; findings="$findings$fv$TAB$ft$NL" ;;
       *) bad "unknown argument '$1'" ;;
     esac
   done
-  [ -n "$kind" ] || bad "triage needs --review or --verify"
+  [ -n "$kind" ] || bad "triage needs --review, --verify or --plan"
 else
-  [ $# -eq 0 ] || bad "unknown argument '$1'"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --auto) case "$cmd" in approve-plan) auto=1; shift ;;
+                *) bad "--auto is for approve-plan and triage; the spec and the ship stay the human's" ;; esac ;;
+      *) bad "unknown argument '$1'" ;;
+    esac
+  done
 fi
 
 # State (exit 1).
@@ -59,6 +68,7 @@ git -C "$ROOT" rev-parse --verify -q HEAD >/dev/null 2>&1 || refuse "no git hist
 name=$(git -C "$ROOT" config user.name)
 [ -n "$name" ] || refuse "git config user.name is empty: the decision is recorded under that name"
 today=$(date +%Y-%m-%d)
+rec=$name; msfx=""; [ "$auto" -eq 0 ] || { rec=auto; msfx=" — auto"; }   # an automatic decision says so (spec 0019)
 set -- "$ROOT/specs/active/$n-"*.md
 [ -f "$1" ] || { for d in "$ROOT/specs/done/$n-"*.md; do [ -f "$d" ] && refuse "$n is shipped (specs/done/)"; done
                  refuse "no spec $n in specs/active/"; }
@@ -216,6 +226,155 @@ nc_lines() {
       if (index(out, "[NEEDS CLARIFICATION:")) print NR }'
 }
 
+# --- the Approvals rule (spec 0019). approvals, sensitive, sev, plancheck, clean_in and region are
+# copied in scripts/status (approvals also in scripts/doctor): selftest keeps the copies the same text.
+# approvals: the rule in AGENTS.md — the first line, outside comments, that starts with
+# "**Approvals:" — auto or human; no such line (or no AGENTS.md) reads as auto, any other value as
+# "bad:<value>" (read as human by every caller: fail-closed).
+approvals() {
+  [ -f "$ROOT/AGENTS.md" ] || { echo auto; return 0; }
+  tr -d '\r' < "$ROOT/AGENTS.md" | awk '
+    { line = $0; out = ""
+      while (line != "") {
+        if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
+                     line = substr(line, i + 3); incom = 0; continue }
+        i = index(line, "<!--"); if (!i) { out = out line; break }
+        out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1 }
+      if (index(out, "**Approvals:") == 1) {
+        v = substr(out, 13); sub(/\*\*.*/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v)
+        print ((v == "auto" || v == "human") ? v : "bad:" v); found = 1; exit } }
+    END { if (!found) print "auto" }'
+}
+# sensitive <spec>: exit 0 when the spec declares a sensitive area (doctor's reading of the declaration).
+sensitive() {
+  LC_ALL=C awk '{ l = tolower($0)
+         if (l !~ /^[ \t]*([-*+]|[0-9]+[.)])?[ \t]*[*_]*sensitive area/) next
+         r = substr(l, index(l, "sensitive area") + 14)
+         sub(/^(\(s\)|s)/, "", r); sub(/^[*_ \t]*/, "", r)
+         if (r !~ /^(:|—|–|-)/) next
+         sub(/^(:|—|–|-)/, "", r); gsub(/<!--.*-->/, "", r); sub(/^[*_ \t`"'"'"'(\[]*/, "", r)
+         if (r ~ /^(none|n\/a)([^a-z]|$)/) next
+         found = 1 }
+       END { exit found ? 0 : 1 }' "$1"
+}
+# sev <finding>: critical, high (High, Medium), low (Low, Info) or unknown — scripts/status's
+# severity() reading (the id prefix, else the first two words), with Critical kept apart.
+sev() {
+  printf '%s\n' "$1" | awk '{ s = tolower($0); sub(/^[ \t*]+/, "", s) }
+    s ~ /^c-[0-9]/ { print "critical"; exit }
+    s ~ /^(h|m)-[0-9]/ { print "high"; exit }
+    s ~ /^(l|i|info)-[0-9]/ { print "low"; exit }
+    { n = split(s, w, /[^a-z]+/); seen = 0
+      for (i = 1; i <= n && seen < 2; i++) {
+        if (w[i] == "") continue
+        seen++
+        if (w[i] == "critical") { print "critical"; exit }
+        if (w[i] ~ /^(high|medium)$/) { print "high"; exit }
+        if (w[i] ~ /^(low|info)$/) { print "low"; exit } }
+      print "unknown" }'
+}
+# plancheck <plan>: the plan-check record — "<rounds><TAB><cksum of the newest round, or ->", then
+# the finding of each real or investigate row of the newest round. Comments and fences dropped.
+plancheck() {
+  tr -d '\r' < "$1" | awk -F'|' '
+    !incom && /^[ \t]*```/ { fence = !fence; next }
+    fence { next }
+    { line = $0; out = ""
+      while (line != "") {
+        if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
+                     line = substr(line, i + 3); incom = 0; continue }
+        i = index(line, "<!--"); if (!i) { out = out line; break }
+        out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1 }
+      $0 = out }
+    index($0, "## ") == 1 { ins = (index($0, "## Plan check") == 1); next }
+    !ins { next }
+    tolower($0) ~ /^### +plan check round/ { k++; n = 0; row = 0; ck = "-"; c = $0
+      if (sub(/.* plan /, "", c) && c ~ /^[0-9]+[ \t]*$/) { gsub(/[ \t]/, "", c); ck = c }
+      next }
+    k && /^\|/ { if ($0 ~ /^\|[-:| ]+$/) next
+      if (++row == 1) next
+      v = tolower($3); gsub(/^[ \t*]+|[ \t*]+$/, "", v)
+      if (v ~ /^(real|investigate)/) { f = $2; gsub(/^[ \t]+|[ \t]+$/, "", f); r[++n] = f } }
+    END { printf "%d\t%s\n", k, (k ? ck : "-"); for (i = 1; i <= n; i++) print r[i] }'
+}
+# clean_in and region: scripts/status's reading of a plan's approved content; plan_cksum is its
+# cksum, recorded in a plan-check round heading so an edit after the check is seen.
+clean_in() {
+  tr -d '\r' | awk -v keep="${1:-}" '
+    !incom && !fence && /^[ \t]*```[^`]*$/ { fence = 1; if (keep != "") print; next }
+    fence { if ($0 ~ /^[ \t]*```+[ \t]*$/) fence = 0; if (keep != "") print; next }
+    { line = $0; out = ""
+      while (line != "") {
+        if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
+                     line = substr(line, i + 3); incom = 0; continue }
+        i = index(line, "<!--")
+        if (!i) { out = out line; break }
+        out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1
+      }
+      if (out ~ /^[ \t]*$/ && $0 !~ /^[ \t]*$/) next
+      print out }'
+}
+region() {
+  awk -v kind="$1" '
+    function flush() { if (crit != "") { c = crit; sub(/^[ \t]*- \[[ xX]\][ \t]*/, "- ", c)
+                         if (c ~ /(→|->)[ \t]*moved to /) { gsub(/~~/, "", c); sub(/[ \t]*(→|->)[ \t]*moved to .*/, "", c) }
+                         gsub(/[ \t]+/, " ", c); print s "\t" c }
+                       crit = "" }
+    !fence && /^[ \t]*```[^`]*$/ { flush(); fence = 1; if (s != "") print s "\t" $0; next }
+    fence && /^[ \t]*```+[ \t]*$/ { fence = 0; if (s != "") print s "\t" $0; next }
+    !fence && /^## / { flush(); s = ""; h = substr($0, 4)
+      if (kind == "spec" && $0 ~ /^## (Intent|Requirements|User experience|Constraints|Acceptance criteria)/) s = h
+      if (kind == "plan" && $0 ~ /^## (Files to change|Ordered steps|Risks|Criterion)/) s = h
+      if (s != "") print s "\t"
+      next }
+    s == "" { next }
+    { line = $0; sub(/[ \t]+$/, "", line)
+      if (s ~ /^Acceptance criteria/ && !fence) {
+        if (line ~ /^[ \t]*- \[[ xX]\]/) { flush(); crit = line; next }
+        if (crit != "" && line ~ /^[ \t]+[^ \t]/ && line !~ /^[ \t]*[-*] /) { sub(/^[ \t]+/, " ", line); crit = crit line; next }
+        flush() }
+      print s "\t" line }
+    END { flush() }'
+}
+plan_cksum() { clean_in keep < "$1" | region plan | cksum | awk '{ print $1 }'; }
+
+# --auto: refused, before anything is written, where the rule does not decide (spec 0019, Req. 2, 7).
+if [ "$auto" -eq 1 ]; then
+  a=$(approvals)
+  case "$a" in
+    human) refuse "AGENTS.md says Approvals: human — this gate is the human's" ;;
+    bad:*) refuse "AGENTS.md Approvals: '${a#bad:}' is neither auto nor human — read as human" ;;
+  esac
+  ! sensitive "$spec" || refuse "$specrel declares a sensitive area — every gate stays the human's"
+  if [ "$cmd" = "approve-plan" ] && [ -f "$plan" ]; then   # first: the most specific reason
+    cur=$(tr -d '\r' < "$plan" | sed -n 's|^- Approved by / on:[[:space:]]*||p' | head -n 1 | sed 's/[[:space:]]*<!--.*$//; s/[[:space:]]*$//')
+    case "$cur" in ""|"-"|"—") ;; *) refuse "the plan is approved ($cur) — a re-approval is the human's" ;; esac
+  fi
+  if [ "$cmd" = "approve-plan" ] || [ "$kind" = "plan" ]; then
+    [ "$who" = "agent (auto)" ] || at "PLAN with the rule deciding (agent (auto)); --auto"
+  fi
+  if [ "$cmd" = "triage" ]; then
+    maxk=$(git -C "$ROOT" log --format=%s 2>/dev/null | sed -n "s/.*\[plan $n\/fix-\([0-9][0-9]*\)\].*/\1/p" | sort -n | tail -n 1)
+    maxk=${maxk:-0}
+    while IFS="$TAB" read -r fv ft; do
+      [ -n "$ft" ] || continue
+      s=$(sev "$ft")
+      case "$s" in
+        critical) refuse "a Critical finding — this round goes to the human: $ft" ;;
+        unknown) refuse "the severity of '$ft' cannot be read — start it with Critical/High/Medium/Low/Info or an id C-/H-/M-/L-/I-<n>" ;;
+      esac
+      if [ "$kind" != "plan" ]; then
+        case "$fv:$s" in
+          real:high|investigate:high) [ "$maxk" -lt 3 ] || refuse "past 3 fix rounds — R-06, the human decides: $ft" ;;
+          real:low) [ "$maxk" -lt 2 ] || refuse "Low/Info round limit (2) — defer it with its B-<n>: $ft" ;;
+        esac
+      fi
+    done <<FINDINGS
+$findings
+FINDINGS
+  fi
+fi
+
 case "$cmd" in
   approve-spec)
     [ "$stage" = "ANALYZE" ] || at "ANALYZE (a Draft spec)"
@@ -230,7 +389,21 @@ case "$cmd" in
     [ -f "$plan" ] || refuse "no plan $planrel: /plan writes it first"
     case "$spec_status" in Approved|"In progress") ;; *) at "an Approved spec's plan (the spec is $spec_status)" ;; esac
     cur=$(tr -d '\r' < "$plan" | sed -n 's|^- Approved by / on:[[:space:]]*||p' | head -n 1 | sed 's/[[:space:]]*<!--.*$//; s/[[:space:]]*$//')
-    case "$cur" in ""|"-"|"—") [ "$stage" = "PLAN" ] && [ "$who" = "human" ] || at "the plan (PLAN, human)"; val="$name, $today" ;;
+    if [ "$auto" -eq 1 ]; then
+      case "$cur" in ""|"-"|"—") ;; *) refuse "the plan is approved ($cur) — a re-approval is the human's" ;; esac
+      pc=$(plancheck "$plan"); pk=$(printf '%s\n' "$pc" | head -n 1 | cut -f1); pck=$(printf '%s\n' "$pc" | head -n 1 | cut -f2)
+      [ "$pk" -gt 0 ] || refuse "no plan check in $planrel — run the independent plan check first (gate triage $n --plan --auto)"
+      [ "$pck" = "$(plan_cksum "$plan")" ] || refuse "the plan changed after its check (plan check round $pk) — check it again"
+      open=""
+      while IFS= read -r ft; do
+        [ -n "$ft" ] || continue
+        case $(sev "$ft") in critical|high|unknown) open="$open${open:+; }$ft" ;; esac
+      done <<OPEN
+$(printf '%s\n' "$pc" | sed 1d)
+OPEN
+      [ -z "$open" ] || refuse "plan check round $pk has open Medium-or-higher findings — fix the plan and check it again: $open"
+    fi
+    case "$cur" in ""|"-"|"—") [ "$stage" = "PLAN" ] && { [ "$who" = "human" ] || [ "$who" = "agent (auto)" ]; } || at "the plan (PLAN, human)"; val="$rec, $today" ;;
       "$name, $today (re-approved)") refuse "the plan is already re-approved today ($cur)" ;;
       "$name, $today") val="$name, $today (re-approved)" ;;
       *) val="$name, $today" ;;
@@ -242,32 +415,47 @@ case "$cmd" in
     commit "gate: approve-plan $n — Approved by / on: $val" "$planrel"
     what="plan approved ($val)"; file=$planrel ;;
   triage)
-    case "$kind" in review) want="REVIEW"; label="Review" ;; *) want="VERIFY"; label="VERIFY" ;; esac
-    case "$stage" in "$want"|"unclear: investigate open"*) ;; *) at "$want (a $kind round)" ;; esac
+    case "$kind" in review) want="REVIEW"; label="Review"; sect="## Triage" ;;
+                    verify) want="VERIFY"; label="VERIFY"; sect="## Triage" ;;
+                    *) want="PLAN"; label="Plan check"; sect="## Plan check" ;; esac
+    if [ "$kind" = "plan" ]; then
+      [ "$stage" = "PLAN" ] || at "PLAN (a plan-check round, before the plan is approved)"
+    else
+      case "$stage" in "$want"|"unclear: investigate open"*) ;; *) at "$want (a $kind round)" ;; esac
+    fi
     [ -f "$plan" ] || refuse "no plan $planrel"
-    k=$(tr -d '\r' < "$plan" | awk -v kind="$kind" '
-      index($0, "## ") == 1 { ins = (index($0, "## Triage") == 1); next }
-      ins && /^### / { l = tolower($0); if (l ~ ("^### +" kind "( |$)")) c++ }
-      END { print c + 0 }')
+    if [ "$kind" = "plan" ]; then
+      k=$(plancheck "$plan" | head -n 1 | cut -f1)
+      [ "$auto" -eq 0 ] || [ "$k" -lt 3 ] || refuse "past 3 plan-check rounds — R-06, the human decides"
+    else
+      k=$(tr -d '\r' < "$plan" | awk -v kind="$kind" '
+        index($0, "## ") == 1 { ins = (index($0, "## Triage") == 1); next }
+        ins && /^### / { l = tolower($0); if (l ~ ("^### +" kind "( |$)")) c++ }
+        END { print c + 0 }')
+    fi
     k=$((k + 1))
-    head="### $label round $k — $name, $today"
+    head="### $label round $k — $rec, $today"
+    [ "$kind" != "plan" ] || head="$head · plan $(plan_cksum "$plan")"
     table="$head"
     [ "$nf" -gt 0 ] && table="$table$NL| Finding | Verdict (real / noise / defer / investigate) | Note (fix commit, rationale, B-<n>, A-<n>) |$NL|---|---|---|$NL${rows%"$NL"}"
+    # A "## Plan check" section that does not exist yet goes before "## Build evidence" (else at the end).
     append() {
-      tr -d '\r' < "$plan" | GATE_T=$table awk '
-        BEGIN { t = ENVIRON["GATE_T"] }
+      had=0; tr -d '\r' < "$plan" | grep -q "^$sect" && had=1
+      tr -d '\r' < "$plan" | GATE_T=$table GATE_S=$sect GATE_H=$had awk '
+        BEGIN { t = ENVIRON["GATE_T"]; sect = ENVIRON["GATE_S"]; plan = (sect == "## Plan check"); had = ENVIRON["GATE_H"] + 0 }
         function out() { nb = 0; print ""; print t; put = 1 }
         index($0, "## ") == 1 && ins && !put { out(); print ""; ins = 0 }
-        index($0, "## Triage") == 1 { ins = 1 }
+        plan && !put && !had && index($0, "## Build evidence") == 1 { print sect; print ""; print t; print ""; put = 1 }
+        index($0, sect) == 1 { ins = 1 }
         ins && /^[ \t]*$/ { nb++; next }
         ins { while (nb > 0) { print ""; nb-- } }
         { print }
-        END { if (ins && !put) out(); else if (!put) { print ""; print "## Triage"; print ""; print t } }'
+        END { if (ins && !put) out(); else if (!put) { print ""; print sect; print ""; print t } }'
     }
     append > "$T/plan" || refuse "could not read $planrel"
     had_edits "$planrel"; snapshot "$planrel"
     put_file plan "$planrel"
-    commit "gate: triage $n — $label round $k ($nf finding(s))" "$planrel"
+    commit "gate: triage $n — $label round $k ($nf finding(s))${msfx:-}" "$planrel"
     what="$label round $k, $nf finding(s)"; file=$planrel ;;
   ship)
     [ "$stage" = "SHIP" ] || at "SHIP"
@@ -311,15 +499,7 @@ case "$cmd" in
     # sensitive-area spec (doctor's reading of the declaration), and a target that is a B-<n> in
     # the backlog or another open spec in specs/active/.
     if [ -s "$T/moved" ]; then
-      if LC_ALL=C awk '{ l = tolower($0)
-             if (l !~ /^[ \t]*([-*+]|[0-9]+[.)])?[ \t]*[*_]*sensitive area/) next
-             r = substr(l, index(l, "sensitive area") + 14)
-             sub(/^(\(s\)|s)/, "", r); sub(/^[*_ \t]*/, "", r)
-             if (r !~ /^(:|—|–|-)/) next
-             sub(/^(:|—|–|-)/, "", r); gsub(/<!--.*-->/, "", r); sub(/^[*_ \t`"'"'"'(\[]*/, "", r)
-             if (r ~ /^(none|n\/a)([^a-z]|$)/) next
-             found = 1 }
-           END { exit found ? 0 : 1 }' "$spec"; then
+      if sensitive "$spec"; then
         refuse "$specrel is in a sensitive area: $(cut -f1 "$T/moved" | tr '\n' ' ')cannot be moved out (R-08)"
       fi
       while IFS="$TAB" read -r id tgt; do
