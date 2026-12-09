@@ -18,6 +18,7 @@ specs/plans/TEMPLATE.md:
 SIZE: a plan over ~150 lines means the spec is too big — recommend a split (prompts/spec.md,
 SIZE) before asking for approval.
 Write in the docs language (AGENTS.md, Language); field labels stay English.
-WRITE NO CODE. Present the plan and stop for my approval. If the spec has a gap or conflicts
+WRITE NO CODE. Present the plan and stop for its approval: mine, or under Approvals: auto
+(AGENTS.md) the independent plan check's (prompts/review.md §Plan check) — never your own. If the spec has a gap or conflicts
 with docs/, say so now (recovery R-10) — not during build.
 ```

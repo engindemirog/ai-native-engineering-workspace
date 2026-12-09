@@ -28,8 +28,11 @@ saved artifacts), or explicitly say "clean":
 - Maintainability: naming, layer violations (docs/architecture.md), dead code.
 
 Order findings by severity: Critical / High / Medium / Low (a real flaw that affects no
-criterion, security or data) / Info (a note or style). Each finding carries a recommended
-action (proposal rule). A stack trap the builder could have known up front also recommends a
+criterion, security or data) / Info (a note or style). Start each finding with its severity
+(an id C-<n> / H-<n> / M-<n> / L-<n> / I-<n>, or the word). Each finding carries a recommended
+action and a verdict recommendation — real / noise / defer / investigate — with its rationale
+(proposal rule): under Approvals: auto (AGENTS.md) that recommendation is the triage decision,
+so it must stand on its own. A stack trap the builder could have known up front also recommends a
 "Known traps" line for docs/conventions.md (approved at triage as Amendment A-n).
 One-pass review (lite only, when the chainer asks — workflows/segments.md): first check from
 files that the work is outside a sensitive area (docs/domain.md) and that no criterion needs the
@@ -37,7 +40,31 @@ code broken on purpose (prompts/verify.md); if either fails, say so and review o
 "clean" verdict, announce the switch to QA and add the prompts/verify.md criterion ↔ evidence
 table to this report (UI screenshots: capture them as prompts/verify.md says, for the SHIP
 gallery). Any finding: stop at the review.
-Do not invent findings to appear useful — "clean" is a valid verdict. I will triage:
-real / noise / defer / investigate.
+Do not invent findings to appear useful — "clean" is a valid verdict. Triage follows:
+real / noise / defer / investigate (the human's, or your recommendation under Approvals: auto).
 Write in the docs language (AGENTS.md, Language); field labels stay English.
 ```
+
+## Plan check
+
+The independent plan check that precedes an automatic plan approval (`Approvals: auto`,
+`workflows/feature-development.md` step 4). A fresh session or read-only subagent — never the
+session that wrote the plan.
+
+```
+Role: Reviewer, plan check — read-only; you may NOT write or modify anything, and you write no code.
+Read specs/active/<NNNN>-<name>.md and specs/plans/<NNNN>-plan.md (its ## Plan check holds the
+earlier rounds and their dispositions: judge whether they are reflected) and what the plan
+touches. Answer step 4's questions: does the plan touch every requirement and criterion, with a
+proof for each? Is the blast radius sane and complete (missing or superfluous files, file:line)?
+Are the risks honest? Design flaws: correctness, fail-open on a human gate, existing tests broken?
+Each finding: severity first (C-<n> / H-<n> / M-<n> / L-<n> / I-<n>), the claim, evidence, the
+fix, and a verdict recommendation (real / noise / defer / investigate). Medium or higher only for
+what makes the build wrong, unsafe, or unable to meet a criterion. "clean" is a valid verdict.
+Write in the docs language (AGENTS.md, Language); field labels stay English.
+```
+
+The round is recorded with `./scripts/gate triage NNNN --plan --auto` (each finding with its
+verdict as recommended); real Medium-or-higher findings are fixed in the plan and checked again
+(at most 3 rounds, then R-06: the human); Low/Info ones become `A-<n>` amendments after approval
+or are deferred. A clean round → `./scripts/gate approve-plan NNNN --auto`.

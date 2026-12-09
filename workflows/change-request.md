@@ -39,10 +39,10 @@ Same segments as `feature-development.md` (see `segments.md`), same gates, small
 | Step | Role | Prompt / template | Gate / evidence |
 |---|---|---|---|
 | **MINI-SPEC** — `specs/active/NNNN-<name>.md` from `specs/TEMPLATE-mini.md` | Analyst | `prompts/spec.md` (mini template) | `Source:` work item is mandatory. **Changed behavior** criteria and **Preserved behavior** (regression) criteria are written together; out of scope listed; an open question stands where its answer goes as `[NEEDS CLARIFICATION: <question>]`, none left at approval. If the old behavior has a spec in `specs/done/`, add `Supersedes: <NNNN>/AC-x` — the shipped spec is never edited. **[GATE: human]** spec approval → `Status: Approved`. |
-| **PLAN** — `specs/plans/NNNN-plan.md` | Developer | `prompts/plan.md` | Short: files + steps + criterion↔test map covering *both* changed and preserved criteria. **[GATE: human]** plan approval — **never skipped in this lane**; `Approved by / on` must be filled before build. |
+| **PLAN** — `specs/plans/NNNN-plan.md` | Developer | `prompts/plan.md` | Short: files + steps + criterion↔test map covering *both* changed and preserved criteria. **[GATE: approvals]** plan approval — **never skipped in this lane** (under `Approvals: auto`: an independent plan check, then `./scripts/gate approve-plan NNNN --auto`); `Approved by / on` must be filled before build. |
 | **BUILD** | Developer | `prompts/build.md` | Spec → `In progress`; `scripts/check` green; changed files match the plan. |
 | **REVIEW** — narrow: the change diff | Reviewer (fresh session / read-only subagent) | `prompts/review.md` | Findings or "clean". Lite: a clean review may carry VERIFY in the same session (one-pass review, `segments.md`). |
-| **TRIAGE** | Human | — | **[GATE: human]** real / noise / defer / investigate. A Known traps line is recorded as in `feature-development.md`, step 7. |
+| **TRIAGE** | Human, or the rule | — | **[GATE: approvals]** real / noise / defer / investigate (under `Approvals: auto` the reviewer's recommendations, `feature-development.md` step 7). A Known traps line is recorded as in `feature-development.md`, step 7. |
 | **VERIFY** | QA | `prompts/verify.md` | Criterion ↔ evidence table for changed **and** preserved criteria. **UI change: before/after screenshots are the evidence — agent-captured, judged at SHIP.** |
 | **SHIP** | Human | — | **[GATE: human]** DoD → tick each proven criterion (`[x]`), move out what cannot be proven (R-08, never waived) → mini-spec moves to `specs/done/`, `Status: Shipped`, in the PR → merge. |
 

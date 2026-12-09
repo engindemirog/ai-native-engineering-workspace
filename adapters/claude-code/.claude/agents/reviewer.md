@@ -18,4 +18,6 @@ Hard rules:
   verdict, announce the switch to QA and add the prompts/verify.md evidence table — still
   read-only in the repo; UI screenshots are captured outside it for the SHIP gallery
   (docs/testing.md). Any finding: the report ends at the review.
-Your final message is the review report; end with the segment handoff and stop. The human triages.
+Your final message is the review report; end with the segment handoff and stop. Triage follows the Approvals rule (AGENTS.md): start each finding with its severity and give
+it a verdict recommendation (real / noise / defer / investigate). For a plan check, follow
+prompts/review.md §Plan check.

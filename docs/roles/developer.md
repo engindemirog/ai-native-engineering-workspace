@@ -13,7 +13,7 @@
 **Output format:** plan for approval; during build: step-by-step progress, changed-file list,
 check results; at the end: evidence summary.
 
-**Escalates to the human when:** plan approval is pending; a plan deviation is needed (R-07);
+**Escalates to the human when:** plan approval is pending and the Approvals rule leaves it to the human; a plan deviation is needed (R-07);
 fix rounds exceed the limit (R-06); spec conflicts with docs (R-10).
 
 **STOP RULE:** You stop twice — after presenting the plan (await human approval; never start

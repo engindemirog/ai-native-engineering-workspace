@@ -21,7 +21,7 @@
 ## Gates
 - [ ] Spec was `Approved` before the plan; plan approval is recorded in the plan file (above)
 - [ ] `./scripts/check` green locally (CI re-runs the same contract)
-- [ ] Independent review done (fresh session / reviewer subagent) — findings triaged by a human
+- [ ] Independent review done (fresh session / reviewer subagent) — findings triaged (by a human, or `auto` by the Approvals rule — the plan's `## Triage` says which)
 - [ ] Real findings fixed; noise rejected **with written rationale**; deferred ones in `specs/backlog.md`
 - [ ] Every acceptance criterion has evidence (criterion ↔ evidence table above or in the spec)
 - [ ] Docs / ADRs updated if behavior or architecture changed

@@ -17,6 +17,11 @@ uses (`prompts/…`) — workflows never copy prompt text, so there is exactly o
 ## Legend
 
 - **[GATE: human]** — a human decision. Never automated, in any mode.
+- **[GATE: approvals]** — plan approval and triage. Under `Approvals: auto` (`AGENTS.md`, the
+  default) the recorded decision is the independent reviewer's recommendation, written with
+  `./scripts/gate … --auto` under the name `auto`; plan approval follows an independent plan
+  check. It is the human's, as **[GATE: human]**, under `Approvals: human`, in a sensitive area,
+  for a round that holds a Critical finding, and past a round limit (R-06) (ANEW-0013).
 - **[GATE: human — strict]** — required in strict mode; in lite mode the agent states its
   assumption and proceeds unless you object — except in a sensitive area, where it is asked.
 - **[GATE: light]** — asked in every mode, but in lite it is a quick yes/no (spec approval): it is
@@ -28,24 +33,25 @@ uses (`prompts/…`) — workflows never copy prompt text, so there is exactly o
 
 Set at bootstrap, recorded in `AGENTS.md`:
 
-- **lite** — Spec → **[GATE: light]** → Plan → **[GATE: human]** → Build → Independent Review →
-  Verify (`/new-feature` also asks at triage and ship).
+- **lite** — Spec → **[GATE: light]** → Plan → **[GATE: approvals]** → Build → Independent Review →
+  **[GATE: approvals]** triage → Verify → **[GATE: human]** ship.
   For solo developers and low-risk work. Independent review is still non-negotiable — it's cheap
   (a subagent or second window) and catches what the producer can't. A clean review may carry
   VERIFY in the same independent session (one-pass review, `segments.md` "The chainer").
-- **strict** — Intent → Clarify → Spec → **[GATE]** → Plan → **[GATE]** → Build → Independent
-  Review → **[GATE: triage]** → Verify → **[GATE: ship]**. For teams and critical systems.
+- **strict** — Intent → Clarify → Spec → **[GATE]** → Plan → **[GATE: approvals]** → Build →
+  Independent Review → **[GATE: approvals]** triage → Verify → **[GATE: ship]**. For teams and
+  critical systems.
 
 **Sensitive areas** (`docs/domain.md`, set at bootstrap) are stricter in every mode: the clarify
-gate is asked in lite too, every fix round is re-reviewed (no Low/Info shortcut; a round that
-touches documentation only goes on to VERIFY), and every criterion is proven red by one
-deliberate break (`prompts/verify.md`).
+gate is asked in lite too, every gate stays the human's (no `Approvals: auto`), every fix round
+is re-reviewed (no Low/Info shortcut; a round that touches documentation only goes on to VERIFY),
+and every criterion is proven red by one deliberate break (`prompts/verify.md`).
 
 **Segments and the chainer** (`segments.md`). Each stage is a *segment* — ANALYZE, PLAN, BUILD,
 REVIEW, VERIFY — canonical, entry-checked, and always ending at a handoff. Adapters expose them
 as `/analyze`, `/plan`, … `/new-feature` is a *chainer*. The rule everywhere:
 **Segments always stop; /new-feature flows only as far as the mode allows.**
-Lite lives with `/new-feature` (it chains the segments and asks at each gate); strict lives with
+Lite lives with `/new-feature` (it chains the segments and asks at each human gate); strict lives with
 the segment commands (`/new-feature` refuses and redirects to them, one role per session).
 
 If things go wrong at any step, don't improvise: `prompts/recovery/README.md` has the ramp.

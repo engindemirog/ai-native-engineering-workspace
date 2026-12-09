@@ -9,7 +9,7 @@ What it adds on top of the core:
   `Status: Approved`, plan `Approved by / on`, build evidence, triage), does its segment, and
   **always stops** with a handoff line naming the next command. Handoffs travel through files.
 - **Chainer**: `/new-feature` reads the Mode from `AGENTS.md`. In `lite` it runs the segments in
-  order and asks at each gate (spec, plan, triage, ship); in `strict` it refuses and redirects to
+  order and asks at each human gate (spec, ship; plan and triage by the Approvals rule); in `strict` it refuses and redirects to
   the segment commands, one role per session. The rule:
   *Segments always stop; /new-feature flows only as far as the mode allows.*
 - **Change requests**: `/change` — runs the triage rubric of `workflows/change-request.md`
