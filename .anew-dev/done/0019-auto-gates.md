@@ -1,6 +1,6 @@
 # Spec 0019 — The gates after the spec decide themselves
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0019-plan.md`
 - Self-critique: done (G-1–G-12 accepted as recommended, Engin Demiroğ, 2026-12-09)
@@ -104,34 +104,36 @@ Deliberately not done:
 - Out of scope: automatic ship or merge; automatic spec approval; the extension's screens (G-10).
 
 ## Acceptance criteria
-- [ ] AC-1 — `gate approve-plan NNNN --auto` on a non-sensitive spec writes `Approved by / on:
+- [x] AC-1 — `gate approve-plan NNNN --auto` on a non-sensitive spec writes `Approved by / on:
   auto, <date>` and commits; doctor and status read the plan as approved (selftest).
-- [ ] AC-2 — `gate approve-plan --auto` and `gate triage --auto` on a sensitive-area spec → exit 1,
+- [x] AC-2 — `gate approve-plan --auto` and `gate triage --auto` on a sensitive-area spec → exit 1,
   nothing written, the reason named (selftest).
-- [ ] AC-3 — `gate triage --auto` with a Critical finding → exit 1, nothing written; with High,
+- [x] AC-3 — `gate triage --auto` with a Critical finding → exit 1, nothing written; with High,
   Medium, Low, Info findings → the round written with heading `— auto, <date>` (selftest).
-- [ ] AC-4 — `Approvals: human` in AGENTS.md → every `--auto` refuses, naming the line; status
+- [x] AC-4 — `Approvals: human` in AGENTS.md → every `--auto` refuses, naming the line; status
   shows `human` at plan approval and triage (selftest).
-- [ ] AC-5 — status `who` is `agent (auto)` at plan approval and triage under the rule, `human`
+- [x] AC-5 — status `who` is `agent (auto)` at plan approval and triage under the rule, `human`
   under Req. 2's exclusions, `human` at spec and ship; `--json` likewise (selftest).
-- [ ] AC-6 — no `Approvals:` line reads as `auto`; doctor reports the mode (ok line) and warns on
+- [x] AC-6 — no `Approvals:` line reads as `auto`; doctor reports the mode (ok line) and warns on
   a value other than `auto` / `human` (selftest).
-- [ ] AC-7 — a backlog entry `Deferred by: auto, <date>, …` is accepted where a human's is (doctor,
+- [x] AC-7 — a backlog entry `Deferred by: auto, <date>, …` is accepted where a human's is (doctor,
   gate's defer check) (selftest).
-- [ ] AC-8 — the rule is written in every place of Req. 10, including the Low/Info two-round
+- [x] AC-8 — the rule is written in every place of Req. 10, including the Low/Info two-round
   limit and the Critical/sensitive exclusions; ANEW-0013 exists (selftest scan; adapter parity
   stays green).
-- [ ] AC-9 — without `--auto`, every gate subcommand behaves exactly as in v1.35 (the existing
+- [x] AC-9 — without `--auto`, every gate subcommand behaves exactly as in v1.35 (the existing
   selftest stays green, unchanged).
-- [ ] AC-10 — `./scripts/selftest`, `./scripts/doctor --strict` and the extension's `npm test`
+- [x] AC-10 — `./scripts/selftest`, `./scripts/doctor --strict` and the extension's `npm test`
   green; CHANGELOG v2.0.0, `.anew-version` v2.0.0.
 
+Ship notes (Engin Demiroğ, 2026-12-09, accepted as recommended): AC-5 "at triage" is proven through status's `next` (status has no TRIAGE stage — plan Risk 4); spec and ship `human` under the rule untested (B-38). AC-7's doctor half has nothing to read — doctor parses no `Deferred by` (Risk 5, B-39). Amendment A-1 (the integration test made exact) accepted. Review round 1 I-1 (a High recommended `defer` past fix-3 passes `--auto`) kept as designed.
+
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green (here: doctor --strict + selftest + the extension's `npm test`)
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs updated (`docs/commands.md`, `workflows/`, prompts, templates, ADR, CHANGELOG)
-- [ ] Spec moved to `.anew-dev/done/`
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green (here: doctor --strict + selftest + the extension's `npm test`)
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs updated (`docs/commands.md`, `workflows/`, prompts, templates, ADR, CHANGELOG)
+- [x] Spec moved to `.anew-dev/done/`
 
 ## Self-critique (approved 2026-12-09)
 - **G-1 — who approves the plan.** If the agent that wrote the plan approves it, the producer
