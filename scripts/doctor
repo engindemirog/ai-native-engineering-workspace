@@ -63,13 +63,18 @@ approvals() {
                      line = substr(line, i + 3); incom = 0; continue }
         i = index(line, "<!--"); if (!i) { out = out line; break }
         out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1 }
-      if (match(out, /^[ \t]*([-*+][ \t]+)?(\*\*)?Approvals:/)) {
-        v = substr(out, RLENGTH + 1); sub(/^[ \t]*\*\*/, "", v); sub(/\*\*.*/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v)
+      t = tolower(out); sub(/^[ \t>#]*/, "", t); sub(/^([-*+]|[0-9]+[.)])[ \t]+/, "", t)
+      gsub(/[*_]/, "", t); sub(/^[ \t]+/, "", t)
+      if (index(t, "approvals:") == 1) {
+        v = substr(t, 11)
+        n = split("—|–| - |(|;|,", cut, "|")
+        for (k = 1; k <= n; k++) if ((p = index(v, cut[k])) > 0) v = substr(v, 1, p - 1)
+        gsub(/^[ \t]+|[ \t]+$/, "", v)
         print ((v == "auto" || v == "human") ? v : "bad:" v); found = 1; exit } }
     END { if (!found) print "auto" }'
 }
 case "$(approvals)" in
-  auto) if grep -qE '^[[:space:]]*([-*+][[:space:]]+)?(\*\*)?Approvals:' "$ROOT/AGENTS.md" 2>/dev/null; then ok "approvals: auto (plan approval and triage follow the reviewer's recommendation; spec and ship stay human)"
+  auto) if grep -qiE '^[[:space:]>#]*(([-*+]|[0-9]+[.)])[[:space:]]+)?[*_]*approvals[*_]*:' "$ROOT/AGENTS.md" 2>/dev/null; then ok "approvals: auto (plan approval and triage follow the reviewer's recommendation; spec and ship stay human)"
         else ok "approvals: auto (no Approvals line — the default)"; fi ;;
   human) ok "approvals: human (four human gates: spec, plan, triage, ship)" ;;
   bad:*) a=$(approvals); warn "AGENTS.md Approvals: '${a#bad:}' is neither auto nor human — read as human" ;;

@@ -1312,10 +1312,14 @@ doctor;            has "ok    approvals: auto (no Approvals line — the default
 pfx auto; doctor;  has "ok    approvals: auto (plan approval and triage" "AC-6: doctor reports Approvals: auto"
 pfx none; printf '%s\n' 'Prose: `**Approvals: human**` restores the gates.' '<!--' '**Approvals: human**' '-->' >> "$W/AGENTS.md"; status
 has "→  PLAN (agent (auto))" "auto gates: an Approvals line in prose or inside a comment is not the line"
-for l in '- **Approvals: human**' '  **Approvals: human**' 'Approvals: human' '**Approvals:** human'; do
+for l in '- **Approvals: human**' '  **Approvals: human**' 'Approvals: human' '**Approvals:** human' \
+         '**Approvals**: human' '1. **Approvals: human**' '> **Approvals: human**' '## Approvals: human' \
+         '*Approvals: human*' '__Approvals: human__' 'approvals: human' '**Approvals: auto or human**'; do
   pfx none; printf '%s\n' "$l" >> "$W/AGENTS.md"; status
-  has "→  PLAN (human)" "auto gates: '$l' is read as human (review round 1, M-1)"
+  has "→  PLAN (human)" "auto gates: '$l' is read as human (review rounds 1 and 2, M-1)"
 done
+pfx none; printf '%s\n' '1. **Approvals: auto** — the default' >> "$W/AGENTS.md"; status
+has "→  PLAN (agent (auto))" "auto gates: a numbered '**Approvals: auto** — …' line is read as auto"
 pfx none; printf '%s\n' '- **Approvals: human**' >> "$W/AGENTS.md"; gate approve-plan 0001 --auto
 has "AGENTS.md says Approvals: human" "auto gates: … and gate refuses --auto on it"
 doctor;            has "ok    approvals: human" "auto gates: … and doctor reports it"

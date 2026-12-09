@@ -229,7 +229,8 @@ nc_lines() {
 # --- the Approvals rule (spec 0019). approvals, sensitive, sev, plancheck, clean_in and region are
 # copied in scripts/status (approvals also in scripts/doctor): selftest keeps the copies the same text.
 # approvals: the rule in AGENTS.md — the first line, outside comments, that starts with
-# "Approvals:" (after an optional indent, list marker and bold: review round 1, M-1) — auto or human; no such line (or no AGENTS.md) reads as auto, any other value as
+# "Approvals:" in any case, after formatting only — indent, quote, heading, a bullet or number, bold or
+# italic (review rounds 1 and 2, M-1) — auto or human; the value ends at a dash, "(", ";" or ","; no such line (or no AGENTS.md) reads as auto, any other value as
 # "bad:<value>" (read as human by every caller: fail-closed).
 approvals() {
   [ -f "$ROOT/AGENTS.md" ] || { echo auto; return 0; }
@@ -240,8 +241,13 @@ approvals() {
                      line = substr(line, i + 3); incom = 0; continue }
         i = index(line, "<!--"); if (!i) { out = out line; break }
         out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1 }
-      if (match(out, /^[ \t]*([-*+][ \t]+)?(\*\*)?Approvals:/)) {
-        v = substr(out, RLENGTH + 1); sub(/^[ \t]*\*\*/, "", v); sub(/\*\*.*/, "", v); gsub(/^[ \t]+|[ \t]+$/, "", v)
+      t = tolower(out); sub(/^[ \t>#]*/, "", t); sub(/^([-*+]|[0-9]+[.)])[ \t]+/, "", t)
+      gsub(/[*_]/, "", t); sub(/^[ \t]+/, "", t)
+      if (index(t, "approvals:") == 1) {
+        v = substr(t, 11)
+        n = split("—|–| - |(|;|,", cut, "|")
+        for (k = 1; k <= n; k++) if ((p = index(v, cut[k])) > 0) v = substr(v, 1, p - 1)
+        gsub(/^[ \t]+|[ \t]+$/, "", v)
         print ((v == "auto" || v == "human") ? v : "bad:" v); found = 1; exit } }
     END { if (!found) print "auto" }'
 }
