@@ -1,9 +1,9 @@
 # Spec 0019 — The gates after the spec decide themselves
 
-- Status: Draft
+- Status: Approved
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0019-plan.md`
-- Self-critique: pending (G-1–G-12 below, each with a recommendation)
+- Self-critique: done (G-1–G-12 accepted as recommended, Engin Demiroğ, 2026-12-09)
 - Source: the human, 2026-12-09: "a deep and permanent change to ANEW: except the spec, at every
   gate after it, Medium and High findings are decided as the agent recommends, without asking the
   human; other findings get at most 2 rounds, and what is still open then goes to the backlog."
@@ -133,7 +133,7 @@ Deliberately not done:
 - [ ] Docs updated (`docs/commands.md`, `workflows/`, prompts, templates, ADR, CHANGELOG)
 - [ ] Spec moved to `.anew-dev/done/`
 
-## Self-critique
+## Self-critique (approved 2026-12-09)
 - **G-1 — who approves the plan.** If the agent that wrote the plan approves it, the producer
   verifies its own work. Recommendation: an independent plan check (Req. 3) — a read-only
   subagent or fresh session, as REVIEW is today. It costs one short pass and keeps rule 3 whole.
