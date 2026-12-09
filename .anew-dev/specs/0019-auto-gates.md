@@ -1,6 +1,6 @@
 # Spec 0019 — The gates after the spec decide themselves
 
-- Status: Approved
+- Status: In progress
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0019-plan.md`
 - Self-critique: done (G-1–G-12 accepted as recommended, Engin Demiroğ, 2026-12-09)
