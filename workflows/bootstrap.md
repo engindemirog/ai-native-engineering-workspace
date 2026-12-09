@@ -35,9 +35,9 @@ LANGUAGE → INSPECT → INTERVIEW → GENERATE → VERIFY → REPORT
    **[GATE: human]** — your answers are the input; nothing is assumed.
 
 3. **GENERATE.** The agent fills `docs/*.md` from the interview, writes `scripts/check.conf`
-   (build/test/lint commands for your stack), sets the Mode and Language lines in `AGENTS.md`, and rewrites
+   (build/test/lint commands for your stack), sets the Mode, Approvals (default `auto`, ANEW-0013) and Language lines in `AGENTS.md`, and rewrites
    `AGENTS.md`'s project summary — **keeping the invariant rules block verbatim**, keeping the
-   "Start work" and "Language" sentences of the Operating mode section (values filled in), and
+   "Approvals", "Start work" and "Language" sentences of the Operating mode section (values filled in), and
    keeping the file ≤ 40 lines. For existing repos it may also propose toolchain steps for `.github/workflows/check.yml`.
    **Greenfield:** the commands need code, which rule 1 forbids here, so `check.conf` holds the
    planned steps and their `requires` lines as comments; the walking skeleton (step 5)
@@ -70,5 +70,5 @@ LANGUAGE → INSPECT → INTERVIEW → GENERATE → VERIFY → REPORT
    **[GATE: human]** — you approve the workspace before the first feature starts.
    The report ends with a handoff line that matches the chosen mode — never a generic pointer
    to the segment commands: **lite** → `Next: /new-feature "<feature>"` (it chains the segments
-   and asks at each gate); **strict** → `Next: /analyze "<feature>"` in an Analyst session.
+   and asks at each human gate); **strict** → `Next: /analyze "<feature>"` in an Analyst session.
    Changing an existing behavior → `/change "<request> <work item>"` in either mode.

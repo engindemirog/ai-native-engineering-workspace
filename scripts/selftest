@@ -297,6 +297,11 @@ mkdir -p "$W"
 git -C "$W" init -q
 git -C "$W" config core.autocrlf false   # the fixture is throwaway: no line-ending conversion noise
 git -C "$W" config core.safecrlf false
+# The base runs under the four human gates (spec 0019, plan check H-1, L-1): the Approvals line is
+# replaced, or added, so every case below behaves as before; "auto gates" sets the rule per case.
+if grep -q '^\*\*Approvals:' "$W/AGENTS.md"; then sed 's/^\*\*Approvals:.*/**Approvals: human**/' "$W/AGENTS.md" > "$W/.a"
+else { cat "$W/AGENTS.md"; echo '**Approvals: human**'; } > "$W/.a"; fi
+mv "$W/.a" "$W/AGENTS.md"
 git -C "$W" add -A
 git -C "$W" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm fixture
 BASE=$(git -C "$W" rev-parse HEAD)
@@ -1200,6 +1205,221 @@ edit specs/active/0001-demo.md 's/\[NEEDS CLARIFICATION: which day?\]/Friday/'; 
 exits 0 "gate approve-spec: approved once the marker is resolved"
 reset; ncspec specs/active/0001-demo.md Draft; commit "draft, markers only where they do not count"; gate approve-spec 0001
 exits 0 "gate approve-spec: markers in comments, fences and backticks do not refuse (the same as doctor)"
+
+# --- the Approvals rule (spec 0019): the base runs under Approvals: human (above); these cases set
+# the rule as each needs, on the same git-initialised copy ---
+echo "== auto gates (spec 0019) =="
+appr() {  # appr <value|none>: the fixture's Approvals line, replaced (none: removed)
+  grep -v '^\*\*Approvals:' "$W/AGENTS.md" > "$W/.a"; mv "$W/.a" "$W/AGENTS.md"
+  [ "$1" = none ] || printf '**Approvals: %s**\n' "$1" >> "$W/AGENTS.md"; }
+pfx() {  # pfx <approvals> [spec line…]: spec 0001 Approved, its plan awaiting approval, committed
+  reset; appr "$1"; shift; mkspec 0001 Approved
+  [ $# -eq 0 ] || printf '%s\n' "$@" >> "$W/specs/active/0001-demo.md"
+  mkplan 0001 "—"; commit "fixture"; }
+rfx() {  # rfx <approvals> [spec line…]: spec 0001 In progress, plan approved, green evidence → REVIEW
+  reset; appr "$1"; shift; mkspec 0001 "In progress"
+  [ $# -eq 0 ] || printf '%s\n' "$@" >> "$W/specs/active/0001-demo.md"
+  mkplan 0001 "selftest, 2026-01-01" "$GREEN"
+  put specs/backlog.md "# Backlog" "" "- **B-7** — later — Deferred by: auto, $TODAY, Low/Info round limit (2)"
+  commit "fixture"; }
+fixc() { printf '%s\n' "$1" >> "$W/app.txt"; commit "fix $1 [plan 0001/fix-$1]"; }
+
+# AC-5, AC-1: the plan approval is the rule's — after an independent plan check, recorded by gate
+pfx auto; status
+has "→  PLAN (agent (auto))" "auto gates: status who at an unapproved plan is agent (auto)"
+has "gate triage 0001 --plan --auto" "auto gates: … next names the plan check and how it is recorded"
+status --json;     has '"who":"agent (auto)"' "auto gates: status --json who is agent (auto)"
+c0=$(commits); gate approve-plan 0001 --auto
+exits 1 "auto gates: approve-plan --auto without a plan check is refused"; has "no plan check in specs/plans/0001-plan.md" "… naming why"
+[ "$(commits)" -eq "$c0" ] && [ -z "$(git -C "$W" status --porcelain)" ]; report $? "… and nothing is written"
+gate triage 0001 --plan --auto
+exits 0 "auto gates: a clean plan-check round is recorded"
+plan_file | grep -q "^### Plan check round 1 — auto, $TODAY · plan [0-9][0-9]*$"; report $? "… with its heading: auto, the date and the plan's cksum"
+plan_file | awk '/^## Plan check/ { p = NR } /^## Build evidence/ { b = NR } END { exit !(p && b && p < b) }'; report $? "… in a ## Plan check section before ## Build evidence"
+git -C "$W" log -1 --format=%s | grep -qF "gate: triage 0001 — Plan check round 1 (0 finding(s)) — auto"; report $? "… committed as auto"
+status;            has "→  PLAN (agent (auto))" "auto gates: a plan-check round is not a triage record (status stays at PLAN)"
+gate approve-plan 0001 --auto
+exits 0 "auto gates: approve-plan --auto after a clean check"
+grep -q "^- Approved by / on: auto, $TODAY$" "$W/specs/plans/0001-plan.md"; report $? "AC-1: the plan reads Approved by / on: auto, <date>"
+status;            has "plan: Approved (auto)  →  BUILD (Developer)" "AC-1: status reads the plan approved and shows who approved (auto)"
+gate approve-plan 0001 --auto
+exits 1 "auto gates: an automatic re-approval is refused"; has "a re-approval is the human's" "… naming why"
+sed 's/^- Status: Approved$/- Status: In progress/' "$W/specs/active/0001-demo.md" > "$W/.s"; mv "$W/.s" "$W/specs/active/0001-demo.md"
+doctor;            hasnt "build started without recorded plan approval" "AC-1: doctor reads the auto approval as an approval (spec In progress)"
+sed 's/^- Approved by \/ on: auto, .*/- Approved by \/ on: —/' "$W/specs/plans/0001-plan.md" > "$W/.p"; mv "$W/.p" "$W/specs/plans/0001-plan.md"
+doctor;            has "build started without recorded plan approval" "AC-1: … the same check, without it, warns (the assertion can fail)"
+
+# the plan check: stale, open findings, Critical, the round limit
+pfx auto; gate triage 0001 --plan --auto
+sed 's/^1\. Write app\.txt\.$/1. Write app.txt and more./' "$W/specs/plans/0001-plan.md" > "$W/.p"; mv "$W/.p" "$W/specs/plans/0001-plan.md"
+gate approve-plan 0001 --auto
+exits 1 "auto gates: a plan edited after its check is refused"; has "the plan changed after its check" "… naming why"
+pfx auto; gate triage 0001 --plan --auto --finding "M-1 the steps miss a file" real "fix in plan"
+exits 0 "auto gates: a plan-check round with a Medium finding is recorded"
+gate approve-plan 0001 --auto
+exits 1 "auto gates: an open real Medium in the newest plan check refuses approval"; has "open Medium-or-higher findings" "… naming why"
+pfx auto; gate triage 0001 --plan --auto --finding "High: the risk is not named" investigate "QA"
+gate approve-plan 0001 --auto
+exits 1 "auto gates: an open investigate High in the newest plan check refuses approval"
+pfx auto; gate triage 0001 --plan --auto --finding "L-1 a wording" real "A-1 after approval"
+gate approve-plan 0001 --auto
+exits 0 "auto gates: a real Low in the plan check does not hold the approval"
+pfx auto; c0=$(commits); gate triage 0001 --plan --auto --finding "C-1 the design loses data" real "re-plan"
+exits 1 "AC-3: a Critical plan-check finding is refused with --auto"; has "a Critical finding — this round goes to the human" "… naming why"
+[ "$(commits)" -eq "$c0" ]; report $? "… and nothing is written"
+gate triage 0001 --plan --finding "C-1 the design loses data" real "re-plan"
+exits 0 "auto gates: the human records a Critical plan-check round"
+status;            has "→  PLAN (human)" "auto gates: a Critical plan-check finding gives the plan approval to the human"
+has "needs the human" "… naming why"
+gate approve-plan 0001 --auto
+exits 1 "auto gates: approve-plan --auto refused while status gives it to the human"
+pfx auto; gate triage 0001 --plan --auto; gate triage 0001 --plan --auto
+gate triage 0001 --plan --auto --finding "M-1 still missing a file" real "fix in plan"
+status;            has "→  PLAN (human)" "auto gates: 3 plan-check rounds with an open Medium → the human (R-06)"
+has "R-06" "… naming R-06"
+pfx auto; gate triage 0001 --plan --auto; gate triage 0001 --plan --auto; gate triage 0001 --plan --auto; gate triage 0001 --plan --auto
+exits 1 "auto gates: a fourth plan-check round is refused with --auto"; has "past 3 plan-check rounds — R-06" "… naming R-06"
+
+# AC-2: a sensitive area keeps every gate the human's
+pfx auto "" "- Sensitive area: payments"; status
+has "→  PLAN (human)" "AC-2: status gives a sensitive spec's plan approval to the human"
+c0=$(commits); gate triage 0001 --plan --auto
+exits 1 "AC-2: triage --plan --auto on a sensitive spec is refused"; has "declares a sensitive area — every gate stays the human's" "… naming why"
+gate approve-plan 0001 --auto
+exits 1 "AC-2: approve-plan --auto on a sensitive spec is refused"; has "declares a sensitive area" "… naming why"
+rfx auto "" "- Sensitive area: payments"; c0=$(commits); gate triage 0001 --review --auto --finding "H-1 a" real "fix-1"
+exits 1 "AC-2: triage --review --auto on a sensitive spec is refused"
+[ "$(commits)" -eq "$c0" ] && [ -z "$(git -C "$W" status --porcelain)" ]; report $? "… and nothing is written"
+
+# AC-4, AC-6: Approvals human, an unreadable value, no line, a line only in prose or a comment
+pfx human; status; has "→  PLAN (human)" "AC-4: Approvals: human → status gives the plan approval to the human"
+gate approve-plan 0001 --auto
+exits 1 "AC-4: Approvals: human refuses approve-plan --auto"; has "AGENTS.md says Approvals: human" "… naming the line"
+gate triage 0001 --plan --auto; exits 1 "AC-4: Approvals: human refuses triage --plan --auto"
+has "AGENTS.md says Approvals: human" "… naming the line"
+rfx human; c0=$(commits); gate triage 0001 --review --auto --finding "H-1 a" real "fix-1"
+exits 1 "AC-4: Approvals: human refuses triage --review --auto (at REVIEW, where status alone would not)"
+has "AGENTS.md says Approvals: human — this gate is the human's" "… naming the line"
+[ "$(commits)" -eq "$c0" ] && [ -z "$(git -C "$W" status --porcelain)" ]; report $? "AC-4: … and nothing is written"
+pfx human
+doctor;            has "ok    approvals: human" "AC-6: doctor reports Approvals: human"
+pfx sometimes; status; has "→  PLAN (human)" "AC-6: an unreadable Approvals value reads as human (status)"
+gate approve-plan 0001 --auto
+exits 1 "AC-6: an unreadable Approvals value refuses --auto"; has "Approvals: 'sometimes' is neither auto nor human — read as human" "… naming the value"
+doctor;            has "WARN  AGENTS.md Approvals: 'sometimes' is neither auto nor human — read as human" "AC-6: doctor warns on an unreadable value"
+pfx none; status;  has "→  PLAN (agent (auto))" "AC-6: no Approvals line reads as auto"
+doctor;            has "ok    approvals: auto (no Approvals line — the default)" "AC-6: doctor names the default"
+pfx auto; doctor;  has "ok    approvals: auto (plan approval and triage" "AC-6: doctor reports Approvals: auto"
+pfx none; printf '%s\n' 'Prose: `**Approvals: human**` restores the gates.' '<!--' '**Approvals: human**' '-->' >> "$W/AGENTS.md"; status
+has "→  PLAN (agent (auto))" "auto gates: an Approvals line in prose or inside a comment is not the line"
+for l in '- **Approvals: human**' '  **Approvals: human**' 'Approvals: human' '**Approvals:** human' \
+         '**Approvals**: human' '1. **Approvals: human**' '> **Approvals: human**' '## Approvals: human' \
+         '*Approvals: human*' '__Approvals: human__' 'approvals: human' '**Approvals: auto or human**'; do
+  pfx none; printf '%s\n' "$l" >> "$W/AGENTS.md"; status
+  has "→  PLAN (human)" "auto gates: '$l' is read as human (review rounds 1 and 2, M-1)"
+done
+pfx none; printf '%s\n' '1. **Approvals: auto** — the default' >> "$W/AGENTS.md"; status
+has "→  PLAN (agent (auto))" "auto gates: a numbered '**Approvals: auto** — …' line is read as auto"
+pfx none; printf '%s\n' '- **Approvals: human**' >> "$W/AGENTS.md"; gate approve-plan 0001 --auto
+has "AGENTS.md says Approvals: human" "auto gates: … and gate refuses --auto on it"
+doctor;            has "ok    approvals: human" "auto gates: … and doctor reports it"
+
+# AC-3, AC-7: triage of a review round
+rfx auto; status;  has "then TRIAGE — auto: the reviewer's recommendations, ./scripts/gate triage 0001 --review --auto" "AC-5: status's next names TRIAGE — auto under the rule"
+status --json;     has "TRIAGE — auto" "AC-5: … and in --json"
+rfx human; status; has "then TRIAGE — human (a review writes no file" "AC-5: Approvals: human → TRIAGE — human"
+rfx auto; c0=$(commits); gate triage 0001 --review --auto --finding "C-1 data loss" real "fix-1" --finding "H-1 a" real "fix-1"
+exits 1 "AC-3: a Critical finding refuses triage --auto"; has "a Critical finding — this round goes to the human: C-1 data loss" "… naming the finding"
+[ "$(commits)" -eq "$c0" ] && [ -z "$(git -C "$W" status --porcelain)" ]; report $? "AC-3: … and nothing is written"
+gate triage 0001 --review --auto --finding "the parser drops X" real "fix-1"
+exits 1 "auto gates: an unreadable severity refuses triage --auto"; has "the severity of 'the parser drops X' cannot be read" "… naming the finding"
+gate triage 0001 --review --auto --finding "H-1 a" real "fix-1" --finding "Medium: b" noise "not reachable" \
+  --finding "L-1 c" defer "B-7" --finding "Info: d" noise "style"
+exits 0 "AC-3: High, Medium, Low and Info findings are written with --auto"
+plan_file | grep -q "^### Review round 1 — auto, $TODAY$"; report $? "AC-3: the round's heading is auto, <date>"
+plan_file | grep -qF "| L-1 c | defer | B-7 |"; report $? "AC-7: a defer to an entry Deferred by: auto is accepted"
+
+# the fix-round limits (R-06 after fix-3 for Medium or higher; Low/Info deferred after fix-2)
+rfx auto; fixc 1; fixc 2; gate triage 0001 --review --auto --finding "L-1 still a nit" real "fix-3"
+exits 1 "auto gates: a real Low after fix-2 is refused"; has "Low/Info round limit (2) — defer it" "… naming the rule"
+gate triage 0001 --review --auto --finding "L-1 still a nit" investigate "QA"
+exits 1 "auto gates: an investigate Low after fix-2 is refused too (review round 1, L-2)"; has "Low/Info round limit (2)" "… naming the rule"
+gate triage 0001 --review --auto --finding "L-1 still a nit" defer "B-7"
+exits 0 "auto gates: … deferred, it passes the limit"; hasnt "round limit" "… with no limit named"
+fixc 3; gate triage 0001 --review --auto --finding "M-1 still open" real "fix-4"
+exits 1 "auto gates: a real Medium after fix-3 is refused"; has "past 3 fix rounds — R-06, the human decides" "… naming R-06"
+rfx auto; fixc 1; fixc 2; fixc 3; gate triage 0001 --review --finding "M-1 still open" real "fix-4"
+exits 0 "auto gates: without --auto the human decides past fix-3 (review round 1, L-1)"; hasnt "past 3 fix rounds" "… with no limit named"
+
+# AC-9: --auto only where the rule decides; without it, as in v1.35
+pfx auto; gate approve-spec 0001 --auto
+exits 2 "auto gates: approve-spec --auto is a usage error"; has "the spec and the ship stay the human's" "… naming why"
+gate ship 0001 --auto; exits 2 "auto gates: ship --auto is a usage error"
+pfx none; gate approve-plan 0001
+exits 0 "AC-9: no Approvals line, approve-plan without --auto approves as the human"
+grep -q "^- Approved by / on: selftest, $TODAY$" "$W/specs/plans/0001-plan.md"; report $? "AC-9: … under the human's name"
+rfx none; gate triage 0001 --review --finding "C-1 data loss" real "fix-1"
+exits 0 "AC-9: without --auto, a human records a Critical round as before"
+plan_file | grep -q "^### Review round 1 — selftest, $TODAY$"; report $? "AC-9: … under the human's name"
+
+# The copies stay the same text (plan 0019, Risk 1, L-2, I-1); sev() reads severity as status's severity().
+for f in approvals sensitive sev plancheck clean_in region; do
+  sed -n "/^$f() {/,/^}/p" "$ROOT/scripts/gate" > "$TMP/fn-gate"; sed -n "/^$f() {/,/^}/p" "$ROOT/scripts/status" > "$TMP/fn-status"
+  out=$(diff "$TMP/fn-gate" "$TMP/fn-status"); [ -s "$TMP/fn-gate" ] && [ -z "$out" ]; report $? "auto gates: gate's and status's $f are the same text"
+done
+sed -n '/^approvals() {/,/^}/p' "$ROOT/scripts/doctor" > "$TMP/fn-doctor"; sed -n '/^approvals() {/,/^}/p' "$ROOT/scripts/gate" > "$TMP/fn-gate"
+out=$(diff "$TMP/fn-doctor" "$TMP/fn-gate"); [ -s "$TMP/fn-doctor" ] && [ -z "$out" ]; report $? "auto gates: doctor's and gate's approvals are the same text"
+{ sed -n '/^sev() {/,/^}/p' "$ROOT/scripts/gate"; sed -n '/^severity() {/,/^}/p' "$ROOT/scripts/status"; } > "$TMP/fn-sev"
+out=$(sh -c '. "$1"; for s in "C-1 x" "H-2 x" "M-3 x" "L-4 x" "I-5 x" "Info-6 x" "Critical: x" "High x" "medium: x" "Low x" "info x" "**High** x" "the info banner is wrong" "x high"; do
+  a=$(sev "$s"); b=$(severity "$s"); case "$a" in critical) a=high ;; esac; [ "$a" = "$b" ] || echo "differs: $s ($a / $b)"; done' sh "$TMP/fn-sev")
+[ -z "$out" ]; report $? "auto gates: sev() reads every severity as status's severity() does (Critical kept apart)"
+
+# AC-8: the rule is written where the gates are described — the template only: a project owns its
+# README, CHANGELOG, adapters and backlog (plan check round 2, M-6).
+if grep -q 'STATUS: NOT CONFIGURED' "$ROOT/AGENTS.md" 2>/dev/null; then
+  while IFS='|' read -r f t; do
+    [ -n "$f" ] || continue
+    out=$(grep -c -F -- "$t" "$ROOT/$f" 2>&1); [ "${out:-0}" -gt 0 ] 2>/dev/null; report $? "auto gates: the rule is written in $f ($t)"
+  done <<'SCAN'
+AGENTS.md|**Approvals: auto**
+AGENTS.md|by the recorded result of an independent plan check
+AGENTS.md|the recorded `auto` decision
+workflows/README.md|**[GATE: approvals]**
+workflows/README.md|every gate stays the human's
+workflows/feature-development.md|**[GATE: approvals]**
+workflows/feature-development.md|still reported after fix-2 is deferred
+workflows/feature-development.md|a round with a Critical finding, and every round in a sensitive area, is the human's
+workflows/segments.md|**[GATE: approvals]**
+workflows/bug-fix.md|**[GATE: approvals]**
+workflows/refactor.md|**[GATE: approvals]**
+workflows/change-request.md|**[GATE: approvals]**
+workflows/bootstrap.md|Approvals (default `auto`
+prompts/bootstrap.md|set the Mode, Approvals and Language lines
+prompts/review.md|## Plan check
+prompts/review.md|verdict recommendation
+prompts/verify.md|verdict recommendation
+prompts/plan.md|never your own
+docs/commands.md|`--auto` (spec 0019)
+docs/commands.md|Spec approval and ship are never automated
+docs/roles/README.md|follow the Approvals rule
+docs/domain.md|every gate stays the human's
+specs/plans/TEMPLATE.md|## Plan check
+specs/backlog.md|Deferred by: <name, or auto>
+.github/pull_request_template.md|by the Approvals rule
+README.md|follow the Approvals rule
+adapters/claude-code/.claude/commands/new-feature.md|Approvals rule in AGENTS.md
+adapters/codex/skills/new-feature/SKILL.md|Approvals rule in AGENTS.md
+adapters/cursor/commands/new-feature.md|Approvals rule in AGENTS.md
+adapters/github-copilot/prompts/new-feature.prompt.md|Approvals rule in AGENTS.md
+adapters/claude-code/.claude/agents/reviewer.md|Triage follows the Approvals rule
+adapters/github-copilot/agents/reviewer.agent.md|Triage follows the Approvals rule
+adapters/claude-code/.claude/commands/plan.md|--plan --auto
+adapters/claude-code/README.md|by the Approvals rule
+adapters/generic/README.md|gate approve-plan NNNN --auto
+docs/decisions/anew/ANEW-0013-auto-gates.md|# ANEW-0013
+SCAN
+fi
+
 
 # --- scripts/adopt: from a copy of the core, marked as an unconfigured template (so it runs the
 # same in the template and in a bootstrapped project), with the template's own files beside it ---

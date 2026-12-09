@@ -100,6 +100,84 @@ severity() {
       print "unknown" }'
 }
 
+# --- the Approvals rule (spec 0019). approvals, sensitive, sev and plancheck are copies of
+# scripts/gate's (approvals also in scripts/doctor): selftest keeps the copies the same text.
+# approvals: the rule in AGENTS.md — the first line, outside comments, that starts with
+# "Approvals:" in any case, after formatting only — indent, quote, heading, a bullet or number, bold or
+# italic (review rounds 1 and 2, M-1) — auto or human; the value ends at a dash, "(", ";" or ","; no such line (or no AGENTS.md) reads as auto, any other value as
+# "bad:<value>" (read as human by every caller: fail-closed).
+approvals() {
+  [ -f "$ROOT/AGENTS.md" ] || { echo auto; return 0; }
+  tr -d '\r' < "$ROOT/AGENTS.md" | awk '
+    { line = $0; out = ""
+      while (line != "") {
+        if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
+                     line = substr(line, i + 3); incom = 0; continue }
+        i = index(line, "<!--"); if (!i) { out = out line; break }
+        out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1 }
+      t = tolower(out); sub(/^[ \t>#]*/, "", t); sub(/^([-*+]|[0-9]+[.)])[ \t]+/, "", t)
+      gsub(/[*_]/, "", t); sub(/^[ \t]+/, "", t)
+      if (index(t, "approvals:") == 1) {
+        v = substr(t, 11)
+        n = split("—|–| - |(|;|,", cut, "|")
+        for (k = 1; k <= n; k++) if ((p = index(v, cut[k])) > 0) v = substr(v, 1, p - 1)
+        gsub(/^[ \t]+|[ \t]+$/, "", v)
+        print ((v == "auto" || v == "human") ? v : "bad:" v); found = 1; exit } }
+    END { if (!found) print "auto" }'
+}
+# sensitive <spec>: exit 0 when the spec declares a sensitive area (doctor's reading of the declaration).
+sensitive() {
+  LC_ALL=C awk '{ l = tolower($0)
+         if (l !~ /^[ \t]*([-*+]|[0-9]+[.)])?[ \t]*[*_]*sensitive area/) next
+         r = substr(l, index(l, "sensitive area") + 14)
+         sub(/^(\(s\)|s)/, "", r); sub(/^[*_ \t]*/, "", r)
+         if (r !~ /^(:|—|–|-)/) next
+         sub(/^(:|—|–|-)/, "", r); gsub(/<!--.*-->/, "", r); sub(/^[*_ \t`"'"'"'(\[]*/, "", r)
+         if (r ~ /^(none|n\/a)([^a-z]|$)/) next
+         found = 1 }
+       END { exit found ? 0 : 1 }' "$1"
+}
+# sev <finding>: critical, high (High, Medium), low (Low, Info) or unknown — scripts/status's
+# severity() reading (the id prefix, else the first two words), with Critical kept apart.
+sev() {
+  printf '%s\n' "$1" | awk '{ s = tolower($0); sub(/^[ \t*]+/, "", s) }
+    s ~ /^c-[0-9]/ { print "critical"; exit }
+    s ~ /^(h|m)-[0-9]/ { print "high"; exit }
+    s ~ /^(l|i|info)-[0-9]/ { print "low"; exit }
+    { n = split(s, w, /[^a-z]+/); seen = 0
+      for (i = 1; i <= n && seen < 2; i++) {
+        if (w[i] == "") continue
+        seen++
+        if (w[i] == "critical") { print "critical"; exit }
+        if (w[i] ~ /^(high|medium)$/) { print "high"; exit }
+        if (w[i] ~ /^(low|info)$/) { print "low"; exit } }
+      print "unknown" }'
+}
+# plancheck <plan>: the plan-check record — "<rounds><TAB><cksum of the newest round, or ->", then
+# the finding of each real or investigate row of the newest round. Comments and fences dropped.
+plancheck() {
+  tr -d '\r' < "$1" | awk -F'|' '
+    !incom && /^[ \t]*```/ { fence = !fence; next }
+    fence { next }
+    { line = $0; out = ""
+      while (line != "") {
+        if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
+                     line = substr(line, i + 3); incom = 0; continue }
+        i = index(line, "<!--"); if (!i) { out = out line; break }
+        out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1 }
+      $0 = out }
+    index($0, "## ") == 1 { ins = (index($0, "## Plan check") == 1); next }
+    !ins { next }
+    tolower($0) ~ /^### +plan check round/ { k++; n = 0; row = 0; ck = "-"; c = $0
+      if (sub(/.* plan /, "", c) && c ~ /^[0-9]+[ \t]*$/) { gsub(/[ \t]/, "", c); ck = c }
+      next }
+    k && /^\|/ { if ($0 ~ /^\|[-:| ]+$/) next
+      if (++row == 1) next
+      v = tolower($3); gsub(/^[ \t*]+|[ \t*]+$/, "", v)
+      if (v ~ /^(real|investigate)/) { f = $2; gsub(/^[ \t]+|[ \t]+$/, "", f); r[++n] = f } }
+    END { printf "%d\t%s\n", k, (k ? ck : "-"); for (i = 1; i <= n; i++) print r[i] }'
+}
+
 # evidence_age <plan>: a warning when the last "CHECK GREEN (full, …) @<sha>" line no longer proves
 # the code — files outside specs/ and .anew-dev/ changed since <sha>, committed or not
 # (docs/testing.md, rule 6), or <sha> is not a commit here.
@@ -257,7 +335,7 @@ emit() {  # emit <n> <name> <spec status> <plan status> <stage> <who> <next> <wa
   if [ "$5" = "shipped" ]; then
     printf '%s  %s  shipped\n' "$1" "$2"
   else
-    printf '%s  %s  spec: %s · plan: %s  →  %s%s\n' "$1" "$2" "$3" "$4" "$5" "${6:+ ($6)}"
+    printf '%s  %s  spec: %s · plan: %s  →  %s%s\n' "$1" "$2" "$3" "${pshow:-$4}" "$5" "${6:+ ($6)}"
     [ -n "$7" ] && printf '      next: %s\n' "$7"
   fi
   printf '%s' "$8" | while IFS= read -r w; do [ -n "$w" ] && printf '      WARN  %s\n' "$w"; done
@@ -267,6 +345,23 @@ emit() {  # emit <n> <name> <spec status> <plan status> <stage> <who> <next> <wa
 [ "$has_git" -eq 1 ] || note "no git history: evidence age and changes after approval cannot be checked"
 
 [ "$json" -eq 1 ] || echo "== ANEW status =="
+mode=$(approvals)   # auto, human or bad:<value> (read as human)
+# plan_human <plan>: why the plan approval stays the human's under the rule — the newest plan-check
+# round holds a real or investigate finding that reads Critical or unknown, or 3 rounds are used and
+# it holds one of Medium or higher (gate's --auto refuses the same cases); empty when the rule decides.
+plan_human() {
+  pc=$(plancheck "$1"); pk=$(printf '%s\n' "$pc" | head -n 1 | cut -f1); why=""
+  while IFS= read -r ft; do
+    [ -n "$ft" ] || continue
+    case $(sev "$ft") in
+      critical|unknown) why="plan check round $pk: '$ft' needs the human" ;;
+      high) [ "$pk" -lt 3 ] || why="plan check round $pk with an open Medium or higher finding — R-06, the human decides" ;;
+    esac
+  done <<PC
+$(printf '%s\n' "$pc" | sed 1d)
+PC
+  printf '%s' "$why"
+}
 for spec in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
   [ -f "$spec" ] || continue
   b=$(basename "$spec" .md)
@@ -284,7 +379,15 @@ for spec in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
     appr=$(field "$plan" "Approved by / on")
     case "$appr" in ""|"-"|"—") approved=0 ;; *) approved=1 ;; esac
   else
-    pst="—"; approved=0
+    pst="—"; approved=0; appr=""
+  fi
+  # The rule decides plan approval and triage here (spec 0019): Approvals auto, no sensitive area.
+  rule=0; [ "$mode" = "auto" ] && ! sensitive "$spec" && rule=1
+  pshow=$pst; case "$appr" in auto,*) pshow="$pst (auto)" ;; esac
+  if [ "$rule" -eq 1 ]; then
+    tri_r="TRIAGE — auto: the reviewer's recommendations, ./scripts/gate triage $n --review --auto (a Critical finding goes to the human)"
+  else
+    tri_r="TRIAGE — human"
   fi
   stage=""; who=""; next=""
   case "$st" in
@@ -292,8 +395,17 @@ for spec in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
       if [ -f "$plan" ]; then stage="unclear: a plan exists but the spec is Draft"
       else stage="ANALYZE"; who="human"; next="approve the spec (end of /analyze)"; fi ;;
     Approved)
-      if [ ! -f "$plan" ]; then stage="PLAN"; who="Developer"; next="/plan — then the human approves the plan"
-      elif [ "$approved" -eq 0 ]; then stage="PLAN"; who="human"; next="approve the plan: Status: Approved + Approved by / on: <name>, <YYYY-MM-DD>"
+      if [ ! -f "$plan" ]; then stage="PLAN"; who="Developer"
+        if [ "$rule" -eq 1 ]; then next="/plan — then the independent plan check and ./scripts/gate approve-plan $n --auto"
+        else next="/plan — then the human approves the plan"; fi
+      elif [ "$approved" -eq 0 ]; then stage="PLAN"
+        ph=""; [ "$rule" -eq 0 ] || ph=$(plan_human "$plan")
+        if [ "$rule" -eq 1 ] && [ -z "$ph" ]; then
+          who="agent (auto)"
+          next="independent plan check (a read-only reviewer, prompts/review.md §Plan check) recorded with ./scripts/gate triage $n --plan --auto; then ./scripts/gate approve-plan $n --auto"
+        else
+          who="human"; next="approve the plan: Status: Approved + Approved by / on: <name>, <YYYY-MM-DD>${ph:+ ($ph)}"
+        fi
       else stage="BUILD"; who="Developer"; next="/build"; fi ;;
     "In progress")
       if [ ! -f "$plan" ]; then stage="unclear: the spec is In progress but has no plan"
@@ -326,7 +438,7 @@ ROUND
         fi
         if [ -z "$round" ]; then
           stage="REVIEW"; who="fresh session / read-only reviewer"
-          next="/review; then TRIAGE — human (a review writes no file: status cannot tell whether it ran)"
+          next="/review; then $tri_r (a review writes no file: status cannot tell whether it ran)"
         elif [ "$kind" = "unknown" ]; then
           stage="unclear: '$head' under ## Triage is neither a review round nor a VERIFY round (### Review round <n> / ### VERIFY round <n>)"
         elif [ -n "$inv" ]; then
@@ -334,14 +446,16 @@ ROUND
         elif [ -n "$open" ]; then
           stage="FIX ROUND"; who="Developer"
           next="fix the open real findings of '$head' ($open): commits labeled [plan $n/fix-k], each finding's Note names its fix-k or commit sha; then a Medium or higher round is re-reviewed, a Low/Info-only one goes on to VERIFY"
+          [ "$rule" -eq 0 ] || next="$next (under auto: a Medium or higher finding open after fix-3 is R-06, the human's; a Low/Info one still reported after fix-2 is deferred)"
         elif [ -n "$high" ]; then
           stage="REVIEW"; who="fresh session / read-only reviewer"
-          next="re-review the fix diff of '$head' (real $high: Medium or higher; a fix round on documents only goes on to VERIFY); then TRIAGE — human (a clean re-review writes no file: status cannot tell whether it ran)"
+          next="re-review the fix diff of '$head' (real $high: Medium or higher; a fix round on documents only goes on to VERIFY); then $tri_r (a clean re-review writes no file: status cannot tell whether it ran)"
         elif [ -n "$unread" ]; then
           stage="unclear: the severity of $unread in '$head' cannot be read — a round with a Medium or higher finding is re-reviewed, a Low/Info-only one goes on to VERIFY"
         elif [ "$kind" = "review" ] || [ "$reals" -gt 0 ]; then
           stage="VERIFY"; who="QA"
           next="/verify in a fresh session (in a sensitive area, docs/domain.md, every fix round is re-reviewed first; a clean VERIFY writes no triage table: status cannot tell whether it ran)"
+          [ "$rule" -eq 0 ] || next="$next; its findings: TRIAGE — auto, ./scripts/gate triage $n --verify --auto (a Critical finding goes to the human)"
         else
           stage="SHIP"; who="human"
           next="DoD, tick the proven criteria, move the spec to specs/done/ with Status: Shipped in the PR, merge; an unprovable criterion is moved out, never waived — R-08"

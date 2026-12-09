@@ -22,8 +22,10 @@ flowchart LR
   G4 --> S([SHIP])
 ```
 
-The hexagons are the four human gates. `/new-feature` is the chainer: in lite it runs the whole
-row above, asking at each gate; in strict it refuses and each role runs its own segment command.
+The hexagons are the four gates. Spec approval and ship are always the human's; plan approval
+and triage are decided by the Approvals rule (`AGENTS.md`, ANEW-0013): under `Approvals: auto`
+the independent reviewer's recommendation, recorded as `auto`; else the human. `/new-feature` is
+the chainer: in lite it runs the whole row above, asking at each human gate; in strict it refuses and each role runs its own segment command.
 
 Always available, outside the loop:
 
@@ -232,10 +234,20 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
     `specs/active/`; any move in a sensitive-area spec), or a plan whose `Spec:` line does not
     name the spec, refuses. The scorecard, the PR, the
     merge and the tag stay with you.
-- **When to use it:** at a human gate, after reading the file it decides on — instead of the hand
-  edit, never on top of one. It records a human's decision: an agent never runs it on its own,
-  and nothing tells the two apart (`docs/roles/README.md`). Git identity is not a role check:
-  with agents every commit carries the human's name.
+- **`--auto` (spec 0019):** `approve-plan NNNN --auto` and `triage NNNN --review|--verify|--plan
+  --auto` record the Approvals rule's decision under the name `auto` (`Approved by / on: auto,
+  <date>`, `### … round <n> — auto, <date>`). `triage --plan` writes an independent plan check
+  round to the plan's `## Plan check` (heading with `· plan <cksum>` of the checked sections);
+  `approve-plan --auto` needs its newest round clean of real/investigate Medium-or-higher
+  findings and its cksum equal to the plan's. Refused (exit 1, nothing written): `Approvals:
+  human` or an unreadable value; a sensitive-area spec; a Critical finding or one whose severity
+  cannot be read; a re-approval; a fourth plan-check round; a real/investigate Medium or higher
+  after fix-3 (R-06) or a real Low/Info after fix-2 (defer it); at PLAN, status's `who` not
+  `agent (auto)`. `approve-spec` and `ship` take no `--auto`.
+- **When to use it:** at a gate, after reading the file it decides on — instead of the hand
+  edit, never on top of one. Without `--auto` it records a human's decision: an agent runs it on
+  its own only with `--auto`, so the record says who decided (`docs/roles/README.md`). Git
+  identity is not a role check: with agents every commit carries the human's name.
 - **Reads / writes:** reads `specs/`, git and `scripts/status --json`; writes the spec, the plan
   (and the move to `specs/done/`), then commits.
 - **Stops at:** `<gate> NNNN: <what> — <file> @<sha>`; refusals name the stage found and the one
@@ -351,7 +363,10 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   Rule: **Segments always stop; /new-feature flows only as far as the mode allows.**
 - **When to use it:** lite — every new feature starts here.
 - **Reads / writes:** `AGENTS.md`, `workflows/segments.md`; then whatever each segment reads and writes.
-- **Stops at:** spec approval · plan approval · triage · ship, continuing only on explicit approval.
+- **Stops at:** spec approval · ship, continuing only on explicit approval; plan approval and
+  triage too where the Approvals rule leaves them to the human (`Approvals: human`, a sensitive
+  area, a Critical finding, R-06) — under `Approvals: auto` it records them with
+  `./scripts/gate … --auto` and goes on.
   A matching spec in `specs/active/` is resumed from its next gate, never twinned.
   One-pass review: outside a sensitive area and with no criterion that needs the code broken on
   purpose, a clean `/review` carries `/verify` in the same independent session; the gates stay
@@ -384,11 +399,13 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
 - **Common mistake:** asking it for a plan — it never produces one.
 
 ### `/plan`
-- **What it does:** a plan from the Approved spec, then plan approval recorded in the plan.
+- **What it does:** a plan from the Approved spec, then plan approval recorded in the plan — under
+  `Approvals: auto` after an independent plan check (`prompts/review.md` §Plan check).
 - **When to use it:** after spec approval; again to revise a plan.
 - **Reads / writes:** reads `specs/active/NNNN-*.md`, `prompts/plan.md`; writes
   `specs/plans/NNNN-plan.md` with `Approved by / on: <name>, <YYYY-MM-DD>`.
-- **Stops at:** plan approval · `Next: BUILD — Developer`. It writes no code.
+- **Stops at:** plan approval (the human's, or `auto` by the rule) · `Next: BUILD — Developer`.
+  It writes no code.
 - **Lite / Strict:** no difference in checks or gate; in strict, the Developer runs it in a new session.
 - **Refusal:** "Spec not approved — run ANALYZE or get approval first." · A spec with a marker:
   "Spec has open questions — [NEEDS CLARIFICATION] at <lines>; resolve them in ANALYZE first."
@@ -412,13 +429,15 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
   (in a sensitive area: every fix diff) — never on a fix diff that touches documentation only.
 - **Reads / writes:** reads the diff, the spec in `specs/active/`, its plan in `specs/plans/`
   (file list, criterion ↔ test map), `prompts/review.md`; writes nothing.
-- **Stops at:** the findings report, verbatim · `Next: TRIAGE — human (real / noise / defer / investigate); then Developer fix rounds, then VERIFY`.
+- **Stops at:** the findings report, verbatim, each finding with its severity first and a verdict
+  recommendation · `Next: TRIAGE — auto or human, by the Approvals rule (real / noise / defer / investigate); then Developer fix rounds, then VERIFY`.
   A clean one-pass review (lite, `workflows/segments.md`) also carries the evidence table ·
   `Next: TRIAGE — human (confirm the clean verdict and the evidence table); then SHIP`.
 - **Lite / Strict:** no difference — independent review is never optional, in any mode: a
   read-only reviewer (the `reviewer` subagent in Claude Code) or a fresh session.
 - **Refusal:** none — a soft check: without a branch/diff and a spec `In progress`, it says so and asks.
-- **Common mistake:** fixing findings in the same step — triage comes first, and it is the human's.
+- **Common mistake:** fixing findings in the same step — triage comes first (the human's, or
+  `auto` by the rule; never the builder's own judgment).
 
 ### `/verify`
 - **What it does:** QA — maps every acceptance criterion to evidence (`docs/testing.md`,
@@ -457,7 +476,7 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
 - **Reads / writes:** reads the report and `workflows/bug-fix.md`; writes the reproduction test
   (permanent) and the fix.
 - **Stops at:** the reproduction (or a reasoned close) · triage of the fix review.
-- **Lite / Strict:** no difference — triage is a human gate in every mode.
+- **Lite / Strict:** no difference — triage follows the Approvals rule in every mode.
 - **Refusal:** none — but no fix is written before the reproduction test is red.
 - **Common mistake:** a fix that changes behavior — that is the CHANGE lane, mini-spec first.
 
@@ -605,8 +624,9 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 
 1. **Segments always stop.** Every segment ends at its handoff; only `/new-feature` (lite) moves on,
    and only after you approve.
-2. **The four human gates — spec approval, plan approval, triage, ship — are never automated, in
-   any mode.**
+2. **Spec approval and ship are never automated, in any mode.** Plan approval and triage follow
+   the Approvals rule (`AGENTS.md`, ANEW-0013): `auto` records the independent reviewer's
+   recommendation; `human`, a sensitive area, a Critical finding and R-06 keep them the human's.
 
 The same commands exist in Claude Code, Cursor, GitHub Copilot and Codex (`./scripts/init <tool>`;
 in Codex they are skills, typed `$analyze` instead of `/analyze`); any other tool uses the generic

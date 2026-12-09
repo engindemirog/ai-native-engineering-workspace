@@ -3,7 +3,8 @@
 
 - Spec: `specs/active/NNNN-<name>.md`
 - Status: Awaiting approval | Approved | Superseded
-- Approved by / on: — <!-- This line IS the plan gate record: "<name>, <YYYY-MM-DD>", written
+- Approved by / on: — <!-- This line IS the plan gate record: "<name>, <YYYY-MM-DD>" (or "auto, <YYYY-MM-DD>"
+  under Approvals: auto, after a clean ## Plan check round: ./scripts/gate approve-plan NNNN --auto), written
   at the end of /plan on human approval (by hand, or ./scripts/gate approve-plan NNNN).
   While it is empty ("—"), /build refuses to start. -->
 
@@ -27,6 +28,12 @@
 |---|---|---|
 | AC-1 | | |
 | AC-2 | | |
+
+## Plan check
+<!-- Under Approvals: auto (AGENTS.md): the independent plan check rounds (prompts/review.md
+     §Plan check), written by ./scripts/gate triage NNNN --plan --auto. Not a triage record.
+     ### Plan check round <n> — <name or auto>, <YYYY-MM-DD> · plan <cksum>
+     | Finding | Verdict (real / noise / defer / investigate) | Note (fix commit, rationale, B-<n>, A-<n>) | -->
 
 ## Build evidence
 <!-- Written by BUILD, read by REVIEW and VERIFY: pointer lines, never saved output

@@ -17,14 +17,15 @@ BASELINE → SPEC & PLAN → [APPROVAL] → REFACTOR → PROVE UNCHANGED → REV
    `[NEEDS CLARIFICATION: …]` marker is left in it. Then `prompts/plan.md`
    with explicit boundaries: what improves, what is untouched. Mixed refactor+feature work is
    forbidden — split it.
-3. **APPROVAL.** **[GATE: human]** Especially: is the blast radius worth the payoff?
+3. **APPROVAL.** **[GATE: approvals]** (an independent plan check under `Approvals: auto`,
+   `feature-development.md` step 4). Especially: is the blast radius worth the payoff?
 4. **REFACTOR.** Small, committable steps; `./scripts/check --fast` green after each step
    (drift → R-07). BASELINE and PROVE UNCHANGED run the full profile (`docs/testing.md`).
 5. **PROVE UNCHANGED.** Same tests green in the full profile, zero test edits (a needed test edit
    means behavior changed — stop, that's a feature). Performance-sensitive paths: measure
    before/after (R-12).
 6. **REVIEW** — fresh session. Extra lens: did semantics sneak in? Are names/layers now *more*
-   aligned with `docs/architecture.md`? **[GATE: human]** triage (real / noise / defer /
+   aligned with `docs/architecture.md`? **[GATE: approvals]** triage (real / noise / defer /
    investigate).
 7. **SHIP.** Tick each criterion the proof covers (`[x]`); one that cannot be proven is moved out,
    never waived (R-08, `feature-development.md` step 10) → the mini-spec moves to `specs/done/`

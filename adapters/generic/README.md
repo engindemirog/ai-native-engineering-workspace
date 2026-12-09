@@ -19,9 +19,9 @@ slash commands you *are* the chainer — and the rule still holds: segments alwa
 | Segment | Open a session as | Paste | Before you paste, check | Stop when |
 |---|---|---|---|---|
 | ANALYZE | Analyst | `prompts/clarify.md`, then `prompts/spec.md` | no matching spec in `specs/active/` | you approved the spec and set `Status: Approved` |
-| PLAN | Developer (new session) | `prompts/plan.md` | spec says `Status: Approved` | you filled `Approved by / on` in the plan |
+| PLAN | Developer (new session) | `prompts/plan.md` | spec says `Status: Approved` | you filled `Approved by / on` in the plan — under `Approvals: auto`, a clean independent plan check (a fresh session, `prompts/review.md` §Plan check) and `./scripts/gate approve-plan NNNN --auto` |
 | BUILD | Developer | `prompts/build.md` | plan's `Approved by / on` is filled; set spec `In progress` | `./scripts/check` output is green and shown |
-| REVIEW | Reviewer (fresh session, diff + spec only) | `prompts/review.md` | a branch/diff exists | you have the findings report — then triage |
+| REVIEW | Reviewer (fresh session, diff + spec only) | `prompts/review.md` | a branch/diff exists | you have the findings report — then triage (by the Approvals rule: `auto` records the reviewer's recommendations) |
 | VERIFY | QA (fresh session) | `prompts/verify.md` | triage is complete (or a clean one-pass review, `workflows/segments.md`) | the criterion ↔ evidence table is complete — then ship |
 | CHANGE (existing behavior) | Analyst | the triage rubric in `workflows/change-request.md`, then ANALYZE with `specs/TEMPLATE-mini.md` | no open spec with the same `Source:` | verdict confirmed; then the lane's gates as above |
 

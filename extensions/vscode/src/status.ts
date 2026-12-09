@@ -77,8 +77,10 @@ export function waiting(status: Status): number {
 }
 
 export function writeFor(row: Row): Write {
+  // spec 0019: under Approvals auto the plan approval is the rule's (who: agent (auto)); a human may
+  // still approve it by hand, so the screen keeps offering it.
+  if (row.stage === 'PLAN' && (row.who === 'human' || row.who === 'agent (auto)')) return 'approve-plan';
   if (row.who !== 'human') return null;
   if (row.stage === 'ANALYZE') return 'approve-spec';
-  if (row.stage === 'PLAN') return 'approve-plan';
   return null;
 }

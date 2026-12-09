@@ -298,7 +298,10 @@ async function screenAdopt(target: string): Promise<void> {
   execFileSync('git', cloneArgs(pathToFileURL(fixtureRelease()).href, 'v9.9.9', path.join(t, 'template')), { cwd: t, stdio: 'pipe' });
   const r = await runScript(shell as string, path.join(t, 'template'), 'adopt', adoptArgs(target));
   assert.equal(r.code, 0, r.stderr);
-  assert.match(r.stdout, /^Adopted ANEW v1\.\d+(\.\d+)* into /m);
+  // the exact release adopted: this repo's .anew-version (spec 0019 moved it to v2.0.0; the old
+  // pattern accepted only v1.x)
+  const v = fs.readFileSync(path.join(repo, '.anew-version'), 'utf8').split(/\r?\n/)[0];
+  assert.ok(r.stdout.split('\n').some((l) => l.startsWith(`Adopted ANEW ${v} into `)), r.stdout);
   fs.rmSync(t, { recursive: true, force: true });
 }
 

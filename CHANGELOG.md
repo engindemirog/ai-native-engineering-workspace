@@ -38,6 +38,62 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.0.0 — The gates after the spec decide themselves
+
+A current release (not in `1.24.x`). **A change to the invariant rules** (2 and 6) and to golden
+rule 2 of `docs/commands.md`: ANEW-0013.
+
+- **The rule:** `AGENTS.md` carries `**Approvals: auto**` (the default) or `**Approvals: human**`.
+  Under `auto`, after the human approves the spec, **plan approval** and **triage** are recorded
+  as the independent reviewer's recommendation, under the name `auto`; spec approval and ship
+  stay the human's. A normal feature asks the human twice: spec and ship.
+- **Plan approval** follows an independent plan check (`prompts/review.md` §Plan check), recorded
+  with `./scripts/gate triage NNNN --plan --auto` in the plan's new `## Plan check` section; Medium
+  or higher findings are fixed in the plan and checked again (at most 3 rounds, then R-06); a clean
+  round → `./scripts/gate approve-plan NNNN --auto` → `Approved by / on: auto, <date>`.
+- **Triage:** each verdict is the reviewer's (or QA's) own recommendation, written with
+  `./scripts/gate triage NNNN --review|--verify --auto`. Medium and High: at most 3 fix rounds,
+  then R-06. Low and Info: two fix rounds; one still reported after fix-2 is deferred.
+- **Still the human's:** a round with a Critical finding, every gate in a sensitive area, R-06, a
+  re-approval, and everything under `Approvals: human`.
+
+### Upgrading
+
+- **Read this first:** with no Approvals line your project reads as `auto` after upgrading. To
+  keep four human gates, add `**Approvals: human**` to the Operating mode section of `AGENTS.md`.
+- `AGENTS.md`: intent: rules 2 and 6 allow the recorded `auto` decision; the Approvals line in
+  Operating mode ("asks at each human gate").
+- `scripts/gate`: behavior: + `--auto` for `approve-plan` and `triage` (the name `auto`; refused,
+  nothing written, for `Approvals: human` or an unreadable value, a sensitive-area spec, a
+  Critical or unreadable severity, a re-approval, a fourth plan-check round, a Medium-or-higher
+  finding after fix-3, a real Low/Info after fix-2, and at PLAN unless status says `agent
+  (auto)`); + `triage --plan` (a `## Plan check` round, heading with `· plan <cksum>`);
+  `approve-spec --auto` and `ship --auto` are usage errors; `approve-plan` accepts status's `who`
+  `agent (auto)`. Without `--auto`, unchanged.
+- `scripts/status`: behavior: PLAN's `who` is `agent (auto)` where the rule decides, `human` where
+  it does not (`Approvals: human`, a sensitive area, a Critical or unreadable plan-check finding,
+  3 plan-check rounds with one open); REVIEW/VERIFY/FIX ROUND `next` names TRIAGE — auto or
+  human; the text row shows `plan: Approved (auto)`. JSON keys unchanged.
+- `scripts/doctor`: behavior: + `ok approvals: auto …` / `ok approvals: human …`; WARN on an
+  Approvals value that is neither (read as human).
+- `scripts/selftest`: the fixture runs under `Approvals: human`; the "auto gates" cases.
+- `specs/plans/TEMPLATE.md`: intent: `auto` on the approval line; a `## Plan check` section.
+  `specs/backlog.md`: intent: `Deferred by: <name, or auto>`.
+- `workflows/README.md` (the new **[GATE: approvals]**), `workflows/feature-development.md`,
+  `workflows/segments.md`, `workflows/bug-fix.md`, `workflows/refactor.md`,
+  `workflows/change-request.md`, `workflows/bootstrap.md`, `prompts/bootstrap.md`: intent: plan
+  approval and triage follow the Approvals rule; bootstrap sets the line.
+- `prompts/review.md`: intent: severity first and a verdict recommendation on every finding; the
+  §Plan check. `prompts/plan.md`: intent: the plan stops for the human's or the plan check's
+  approval, never its own.
+- `docs/commands.md`, `docs/roles/`, `docs/domain.md`, `README.md`,
+  `.github/pull_request_template.md`, the adapters: intent: the same, in each place that named the
+  four human gates.
+- `docs/decisions/anew/ANEW-0013-auto-gates.md`: new.
+- VS Code extension: the plan approval still offers Approve to a human when status says
+  `agent (auto)`.
+- Full diff: `/compare/v1.35...v2.0.0`.
+
 ## v1.35 — Open questions that cannot stay invisible
 
 A current release (not in `1.24.x`). A new spec rule and the gates that hold it.

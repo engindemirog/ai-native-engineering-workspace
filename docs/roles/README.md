@@ -37,11 +37,14 @@ Start only after my confirmation.
 ## The human's gates
 
 Roles produce and verify; the human decides. These are never delegated to an agent, in any mode:
-spec approval (light in lite) · plan approval, recorded in the plan file · finding triage
-(real / noise / defer / investigate) · ship · the change-request triage verdict · the
-trivial-change policy and the operating mode (set at bootstrap).
-`scripts/gate` writes the first four in the hand edit's form; it records a human's decision, and
-an agent never runs it on its own — nothing in the files tells the two apart.
+spec approval (light in lite) · ship · the change-request triage verdict · the trivial-change
+policy, the operating mode and the Approvals rule (set at bootstrap).
+Plan approval and finding triage (real / noise / defer / investigate) follow the Approvals rule
+(`AGENTS.md`, ANEW-0013): under `auto` the agent records the independent reviewer's
+recommendation — never its own judgment of its own work — with `./scripts/gate … --auto`, under
+the name `auto`; under `human`, in a sensitive area, for a Critical finding and at R-06 they are
+the human's. Without `--auto`, `scripts/gate` records a human's decision; the name in the record
+tells the two apart.
 
 ## Shared rules (all roles)
 

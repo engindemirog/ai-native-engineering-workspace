@@ -64,7 +64,7 @@ Every file in ANEW connects to one of these channels — plus one more thing pro
 
 # 5. Start your first feature (Claude Code, Cursor, Copilot and Codex share the same commands;
 #    in Codex they are skills, typed with $ instead of /: $new-feature, $analyze, ...)
-#    lite mode:     /new-feature "short description"    # chains the segments, asks at each gate
+#    lite mode:     /new-feature "short description"    # chains the segments, asks at each human gate
 #    strict mode:   /analyze "short description"        # one segment per role, one role per session
 #    existing behavior must change:  /change "<request> <work item>"
 #    any other tool: adapters/generic/README.md (paste the prompts by hand)
@@ -78,13 +78,16 @@ and adapts the rules to what's already there).
 Every piece of work runs through a workflow, and every workflow follows the same spine:
 
 ```
-INTENT → CLARIFY → SPEC → PLAN → [HUMAN APPROVAL] → BUILD
-       → INDEPENDENT REVIEW → [HUMAN TRIAGE] → VERIFY → SHIP
+INTENT → CLARIFY → SPEC → [HUMAN APPROVAL] → PLAN → [APPROVAL: rule] → BUILD
+       → INDEPENDENT REVIEW → [TRIAGE: rule] → VERIFY → [HUMAN SHIP]
 ```
 
-Two human checkpoints are never automated: **plan approval** and **finding triage**. Spec approval
-is always asked as well — in lite mode a quick yes/no, never skipped, because it is PLAN's entry
-condition.
+Two human checkpoints are never automated: **spec approval** (in lite mode a quick yes/no, never
+skipped, because it is PLAN's entry condition) and **ship**. **Plan approval** and **finding
+triage** follow the Approvals rule (`AGENTS.md`, ANEW-0013): under `Approvals: auto`, the default,
+the independent reviewer's recommendation is recorded as `auto` — after an independent plan
+check for the plan; under `Approvals: human`, in a sensitive area, for a Critical finding and
+past a round limit they are the human's.
 
 Each stage is a *segment* with an entry condition and a handoff written to files (the spec's
 `Status`, the plan's `Approved by / on` line). The rule:
@@ -98,7 +101,7 @@ Each stage is a *segment* with an entry condition and a handoff written to files
 | `/analyze "<feature>"` | Intent → clarify → spec (+ self-critique); refuses to open a twin spec | Spec `Status: Approved` → "Next: /plan" |
 | `/plan <NNNN>` | Plan from the spec; **refuses unless the spec is Approved** | Approval recorded in the plan → "Next: /build" |
 | `/build <NNNN>` | Implements the plan; **refuses unless `Approved by / on` is filled**; sets `In progress` | `scripts/check` green with output → "Next: /review" |
-| `/review <NNNN>` | Independent review — read-only where the tool supports it (see "How strongly is each rule held?") | Findings report → human triage |
+| `/review <NNNN>` | Independent review — read-only where the tool supports it (see "How strongly is each rule held?") | Findings report → triage (auto or human, by the Approvals rule) |
 | `/verify <NNNN>` | QA: criterion ↔ evidence table | Table → human ship |
 | `/change "<request> <work item>"` | Change an existing behavior: triage rubric (bug → `/fix-bug` · trivial → one commit per `docs/git.md` policy · change → mini-spec lane), then the lane by mode (`workflows/change-request.md`) | Triage verdict; then the lane's gates |
 | `/bootstrap` · `/upgrade` · `/fix-bug` · `/refactor` · `/adr` · `/recover` | Other workflows — same commands in Claude Code, Cursor, Copilot and Codex; any other tool pastes the prompts | Their gates |
@@ -115,7 +118,7 @@ Chosen at bootstrap, recorded in `AGENTS.md`, honored by every workflow:
 | | **Lite** — solo developers, low-risk work | **Strict** — teams, critical systems |
 |---|---|---|
 | Spine | Spec → Plan → Build → Review → Verify | Full spine incl. Intent → Clarify |
-| Human gates | Spec approval (light yes/no) · plan approval; `/new-feature` also asks at triage and ship | Spec approval · plan approval · finding triage · ship decision |
+| Human gates | Spec approval (light yes/no) · ship; plan approval and triage by the Approvals rule | Spec approval · ship decision; plan approval and finding triage by the Approvals rule |
 | Review | Independent (separate session/subagent) | Independent + one role per session (Documented; see the table below) |
 | Ceremony | Minimum viable | Full evidence trail |
 
@@ -168,7 +171,7 @@ branch protection setting makes "no force-push" Enforced for every tool.
 | `scripts/doctor` | Workspace health: structure, configuration state, adapter presence, spec/plan gate consistency (`--strict` in CI), evidence hygiene warnings. |
 | `scripts/residue` | The residue test (`docs/testing.md`, Resource hygiene): runs check twice and names every process check left running, judged by its parent chain (what others start meanwhile never counts; memory is reported, not judged). Bootstrap runs it for both profiles; BUILD reruns it whenever check.conf changes. |
 | `scripts/status` | Where every piece of work stands: one row per spec with its stage, who acts next and the next step, read from the files. Warns when the build evidence is older than the code, or approved content changed after approval. Read-only; `--json` for tools. |
-| `scripts/gate` | Writes a human gate decision (approve-spec, approve-plan, triage, ship) in the form a hand edit takes, checks it, and commits it. Only at its stage, read from `scripts/status`. |
+| `scripts/gate` | Writes a gate decision (approve-spec, approve-plan, triage, ship) — a human's, or with `--auto` the Approvals rule's for approve-plan and triage — in the form a hand edit takes, checks it, and commits it. Only at its stage, read from `scripts/status`. |
 | `scripts/number` | The next spec or ADR number, reserved on the shared git remote as the tag `spec/NNNN` or `adr/NNNN` (any git host): two people starting work at the same time never get the same number. Every new spec and `/adr` run it. |
 | `scripts/selftest` | Proves `scripts/check`, `scripts/doctor`, `scripts/residue`, `scripts/status`, `scripts/gate`, `scripts/adopt`, `scripts/upgrade` and `scripts/number` behave as documented: every scenario in a throwaway copy outside the repo. Runs in CI. |
 | `scripts/init` | Installs an adapter; keeps existing files unless `--force`. |

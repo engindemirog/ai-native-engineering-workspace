@@ -68,3 +68,10 @@ test('a row without a stage is refused, not guessed', () => {
 test('groupOf reads shipped before who', () => {
   assert.equal(groupOf(row('0001', 'shipped', 'human')), 'shipped');
 });
+
+test('spec 0019: an automatic plan approval still offers approve-plan to the human, and is not "your turn"', () => {
+  const r = row('0011', 'PLAN', 'agent (auto)', { spec_status: 'Approved', plan_status: 'Awaiting approval' });
+  assert.equal(writeFor(r), 'approve-plan');
+  assert.equal(groupOf(r), 'in progress');
+  assert.equal(writeFor(row('0012', 'REVIEW', 'agent (auto)')), null); // only the plan approval
+});
