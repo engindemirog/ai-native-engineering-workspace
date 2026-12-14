@@ -192,8 +192,8 @@ docfile() {
 # ft_res to "docs" only when at least one file was found and every one is documentation, else
 # "code"; ft_why to the first file read as code, or "" when the files could not be read. Files:
 # (a) the commits the real findings' Notes name, read as closed() reads them; (b) every workspace
-# change since the anchor — the oldest, by ancestry, of the commit that added the round's heading
-# and the parents of the (a) commits — committed or not. Every git call runs alone; a failure is
+# change since the anchor — the oldest, by ancestry, of the parents of the commit that added the
+# round's heading and of the (a) commits — committed or not. Every git call runs alone; a failure is
 # "code". Paths lose the workspace's prefix; one outside it is code.
 fixtouch() {
   ft_res=code; ft_why=""
@@ -223,7 +223,9 @@ $f"
   done
   if git -C "$ROOT" cat-file -e "HEAD:./$planrel" 2>/dev/null; then
     hc=$(git -C "$ROOT" log -1 --format=%H -S"$1" -- "$planrel" 2>/dev/null) || return 0
-    if [ -n "$hc" ]; then cands="$cands $hc"
+    if [ -n "$hc" ]; then
+      # its parent: the table commit's own changes belong to the round (review round 1, L-1)
+      if p=$(git -C "$ROOT" rev-parse --verify -q "$hc^" 2>/dev/null); then cands="$cands $p"; else root=1; fi
     elif git -C "$ROOT" show "HEAD:./$planrel" 2>/dev/null | tr -d '\r' | grep -qF "$1"; then return 0; fi
   fi
   anchor=""

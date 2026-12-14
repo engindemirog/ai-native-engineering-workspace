@@ -1482,6 +1482,9 @@ has "→  REVIEW (fresh session" "fix rounds: an unlabeled code commit after the
 sfx "$SENS"; put docs/x.md fixed; commit "fix: l-1 [plan 0001/fix-1]"; put app.txt later; commit "tidy, no label"
 round1 "| L-1 Low | real | fix-1 |"; commit "triage, after the fixes"; status
 has "→  REVIEW (fresh session" "fix rounds: an unlabeled code commit before a table committed later is seen"
+sfx "$SENS"; round1 "| L-1 Low | real | fix-1 |"; put app.txt fixed; commit "triage and an unlabeled change together"
+put docs/x.md fixed; commit "fix: l-1 [plan 0001/fix-1]"; status
+has "→  REVIEW (fresh session" "fix rounds: an unlabeled code change committed with the table is seen";  has "read as code: app.txt" "… and named"
 sfx "$SENS"; round1 "| L-1 Low | real | fix-1 |"; commit "triage"; put docs/x.md fixed; commit "fix: l-1 [plan 0001/fix-1]"
 git -C "$W" mv docs/x.md app.sh; status
 has "→  REVIEW (fresh session" "fix rounds: a staged rename out of docs/ is code"
