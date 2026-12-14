@@ -1,9 +1,9 @@
 # Spec 0020 — The tools follow the fix-round rule and show the clean VERIFY record
 
-- Status: Draft
+- Status: Approved
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0020-plan.md`
-- Self-critique: pending (gaps G-1–G-7 below wait for the human's answers)
+- Self-critique: done (G-1–G-7 and Size accepted as recommended, Engin Demiroğ, 2026-12-14)
 - Source: a field report by email, 2026-12-14, from a team running ANEW v1.35 in lite mode (still
   present on `main` at v2.0.0): (1) after a fix round with Low/Info findings only, in a sensitive
   area, `scripts/status` moves straight to VERIFY and `scripts/gate triage NNNN --review` refuses
@@ -102,7 +102,7 @@ step), `scripts/gate`'s refusals, `prompts/verify.md` and the mini-spec template
 - [ ] Docs / ADRs updated if behavior or architecture changed; CHANGELOG entry
 - [ ] Spec moved to `.anew-dev/done/` (it becomes immutable there)
 
-## Self-critique (Analyst, hostile reader) — awaiting the human
+## Self-critique (Analyst, hostile reader) — accepted as recommended, 2026-12-14
 - **G-1 — Req. 2 widens the shortcut.** Today a Medium round on documents only is re-reviewed
   (status is stricter than the rule). Req. 2 lets it go to VERIFY as the rule says.
   *Recommendation:* keep Req. 2 — the rule is explicit and VERIFY reads that diff; the
