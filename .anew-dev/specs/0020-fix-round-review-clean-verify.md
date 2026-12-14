@@ -1,6 +1,6 @@
 # Spec 0020 — The tools follow the fix-round rule and show the clean VERIFY record
 
-- Status: Approved
+- Status: In progress
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0020-plan.md`
 - Self-critique: done (G-1–G-7 and Size accepted as recommended, Engin Demiroğ, 2026-12-14)
