@@ -38,6 +38,39 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.0.1 — The tools follow the fix-round rule and show the clean VERIFY record
+
+A current release (not in `1.24.x`, which has neither `scripts/status` nor `scripts/gate`). A fix:
+the rule in `workflows/segments.md` does not change — the tools now do what it says. Reported from
+the field (spec 0020).
+
+- **A sensitive area re-reviews every fix round that touches code.** After a closed round,
+  `scripts/status` reads what the fix touched: the commits the Notes name, and every workspace
+  change since the round was recorded. In a sensitive area a round that touched more than
+  documentation is REVIEW, also with Low/Info findings only; `scripts/gate triage NNNN --review`
+  records it (gate takes its stage from status).
+- **A fix on documentation only goes on to VERIFY** in any area and at any severity, as the rule
+  says. Documentation: files under `docs/`, `specs/`, `.anew-dev/` or a top-level `*.md`;
+  anything else, an empty fix or a git error reads as code.
+- **The clean VERIFY record is visible:** status's VERIFY step, `prompts/verify.md` and `gate ship`
+  (refusing at VERIFY) name `./scripts/gate triage NNNN --verify` with no finding — the record
+  SHIP reads.
+
+### Upgrading
+
+- `scripts/status`: behavior: a closed review or VERIFY round with real findings → VERIFY when its
+  fix touched documentation only; else REVIEW for a Medium-or-higher finding or a sensitive-area
+  spec (`next` names the file read as code, or that the files could not be read); unread severity
+  → unclear; else VERIFY. VERIFY's `next` names the clean-VERIFY record. Reads git with
+  `--no-optional-locks`: still writes nothing. JSON keys unchanged.
+- `scripts/gate`: behavior: `ship` at VERIFY refuses with the clean-VERIFY command. Otherwise
+  unchanged.
+- `scripts/selftest`: the "fix rounds (spec 0020)" cases.
+- `specs/TEMPLATE-mini.md`: intent: a `- Sensitive area: none` header line.
+- `prompts/verify.md`, `prompts/build.md`, `workflows/segments.md`,
+  `workflows/feature-development.md`, `docs/commands.md`, `docs/roles/qa.md`, `docs/domain.md`:
+  intent: what counts as documentation; label every fix commit; the clean-VERIFY record.
+
 ## v2.0.0 — The gates after the spec decide themselves
 
 A current release (not in `1.24.x`). **A change to the invariant rules** (2 and 6) and to golden
