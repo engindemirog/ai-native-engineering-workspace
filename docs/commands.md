@@ -206,10 +206,12 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Lite / Strict:** no difference.
 - **Refusal:** an unknown argument prints `usage: scripts/status [--json]` (exit 2).
 - **Common mistake:** reading `REVIEW` or `VERIFY` as "it has not run" — a clean review,
-  re-review or VERIFY writes no table, so status cannot tell, and the row stays at REVIEW or
-  VERIFY until the next record. To move it on, record the clean round as its heading with no rows
-  (`### Review round 2 — <name>, <date> (clean)`); a clean review round reads VERIFY, a clean
-  VERIFY round reads SHIP.
+  re-review or VERIFY writes no table by itself, so the row stays at REVIEW or VERIFY until the
+  round is recorded. Record it with no finding: `./scripts/gate triage NNNN --review` (a clean
+  review reads VERIFY) or `./scripts/gate triage NNNN --verify` (a clean VERIFY reads SHIP) —
+  `--auto` under the Approvals rule; status's next step names the command, and `gate ship` at
+  VERIFY does too. A fix diff merged with other work after triage reads as code (one more
+  review, never a skipped one).
 
 ### `scripts/gate`
 - **What it does:** writes a human's decision in the form a hand edit takes, checks it first, and
