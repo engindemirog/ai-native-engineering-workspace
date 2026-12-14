@@ -210,8 +210,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   re-review or VERIFY writes no table by itself, so the row stays at REVIEW or VERIFY until the
   round is recorded. Record it with no finding: `./scripts/gate triage NNNN --review` (a clean
   review reads VERIFY) or `./scripts/gate triage NNNN --verify` (a clean VERIFY reads SHIP) —
-  `--auto` under the Approvals rule; status's next step names the command, and `gate ship` at
-  VERIFY does too. A fix diff merged with other work after triage reads as code (one more
+  `--auto` under the Approvals rule. At VERIFY status's next step names the command (at REVIEW
+  only under `auto`), and `gate ship` at VERIFY does too. A fix diff merged with other work after triage reads as code (one more
   review, never a skipped one).
 
 ### `scripts/gate`
@@ -442,7 +442,9 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
 - **Stops at:** the findings report, verbatim, each finding with its severity first and a verdict
   recommendation · `Next: TRIAGE — auto or human, by the Approvals rule (real / noise / defer / investigate); then Developer fix rounds, then VERIFY`.
   A clean one-pass review (lite, `workflows/segments.md`) also carries the evidence table ·
-  `Next: TRIAGE — human (confirm the clean verdict and the evidence table); then SHIP`.
+  `Next: TRIAGE — human (confirm the clean verdict and the evidence table; record the review
+  round, then the VERIFY round: ./scripts/gate triage NNNN --review, then --verify, each with no
+  finding); then SHIP`.
 - **Lite / Strict:** no difference — independent review is never optional, in any mode: a
   read-only reviewer (the `reviewer` subagent in Claude Code) or a fresh session.
 - **Refusal:** none — a soft check: without a branch/diff and a spec `In progress`, it says so and asks.
