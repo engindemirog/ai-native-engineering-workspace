@@ -78,9 +78,11 @@ the stage).
   the repo, and the table lists them for the SHIP gallery. Any review finding ends the pass at
   the review —
   triage, fix rounds and a separate VERIFY follow as usual; gaps in the table go to triage the
-  same way. Handoff: `Next: TRIAGE — human (confirm the clean verdict and the evidence table);
-  then SHIP`. The triage and ship gates stay. It saves a session and a handoff, never a gate;
-  the producer still never verifies its own work. Segment commands still stop (ANEW-0002).
+  same way. Handoff: `Next: TRIAGE — human (confirm the clean verdict and the evidence table;
+  record the review round, then the VERIFY round: ./scripts/gate triage NNNN --review, then
+  --verify, each with no finding); then SHIP` — status reads SHIP only after the VERIFY record.
+  The triage and ship gates stay. It saves a session and a handoff, never a gate; the producer
+  still never verifies its own work. Segment commands still stop (ANEW-0002).
 - **unset** — stop; bootstrap has not run.
 
 ## Enforcement outside the agent
