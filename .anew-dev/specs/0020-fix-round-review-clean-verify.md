@@ -4,6 +4,8 @@
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0020-plan.md`
 - Self-critique: done (G-1–G-7 and Size accepted as recommended, Engin Demiroğ, 2026-12-14)
+- Revised after approval (R-08): AC-3 "→ FIX ROUND or REVIEW … never VERIFY" and Req. 3 to match; AC-4 "(or the line
+  left empty)" removed — an empty value stays sensitive (fail closed) — Engin Demiroğ, 2026-12-14
 - Source: a field report by email, 2026-12-14, from a team running ANEW v1.35 in lite mode (still
   present on `main` at v2.0.0): (1) after a fix round with Low/Info findings only, in a sensitive
   area, `scripts/status` moves straight to VERIFY and `scripts/gate triage NNNN --review` refuses
@@ -40,8 +42,9 @@ Deliberately not done:
    and also in a sensitive area.
 3. **Fail-safe reading.** What counts as documentation is fixed and written in one place (G-2).
    A file that is not clearly documentation counts as code. When status cannot find the round's
-   fix diff (no git history, fix commits not found), it treats the round as touching code: in a
-   sensitive area, or with a Medium or higher finding, that is REVIEW. It says why in its output.
+   fix diff (no git history, fix commits not found), the round never goes on to VERIFY: a finding whose fix
+   commit is not found stays open (FIX ROUND), and a fix whose files cannot be read counts as
+   code (REVIEW in a sensitive area or with a Medium or higher finding). It says why in its output.
 4. **Gate follows status.** Where status shows REVIEW under Req. 1, `scripts/gate triage NNNN
    --review` records the round; where status shows VERIFY under Req. 2, `--review` refuses and
    `--verify` records. No hand edit of the plan is needed in either case.
@@ -80,10 +83,11 @@ step), `scripts/gate`'s refusals, `prompts/verify.md` and the mini-spec template
   shows VERIFY, in a sensitive area and outside one; `gate triage --verify` records, `--review`
   refuses.
 - [ ] AC-3 — Fail-safe: a sensitive-area fix round whose fix commits cannot be found (no git; no
-  `[plan NNNN/fix-k]` commit or named sha) → REVIEW, with the reason in the output; a commit
+  `[plan NNNN/fix-k]` commit or named sha) → FIX ROUND or REVIEW, with the reason in the output,
+  never VERIFY; a commit
   touching one documentation file and one other file counts as code.
 - [ ] AC-4 — A mini-spec with `- Sensitive area: <name>` behaves as AC-1; with `- Sensitive area:
-  none` (or the line left empty) it behaves as outside a sensitive area.
+  none` it behaves as outside a sensitive area.
 - [ ] AC-5 — At VERIFY, status's next step (text and `--json` `next`) names
   `./scripts/gate triage NNNN --verify` for a clean VERIFY; after that command records "VERIFY
   round <k>, 0 finding(s)", status shows SHIP and `gate ship` proceeds.
