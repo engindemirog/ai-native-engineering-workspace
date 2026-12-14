@@ -1,6 +1,6 @@
 # Spec 0020 — The tools follow the fix-round rule and show the clean VERIFY record
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0020-plan.md`
 - Self-critique: done (G-1–G-7 and Size accepted as recommended, Engin Demiroğ, 2026-12-14)
@@ -76,35 +76,43 @@ step), `scripts/gate`'s refusals, `prompts/verify.md` and the mini-spec template
 - Release: a patch, v2.0.1 (G-7).
 
 ## Acceptance criteria
-- [ ] AC-1 — Sensitive area, a fix round with Low/Info findings only, fix commit touching a script
+- [x] AC-1 — Sensitive area, a fix round with Low/Info findings only, fix commit touching a script
   or source file → status shows REVIEW; `gate triage NNNN --review` records "Review round <k+1>";
   without the sensitive-area line the same plan shows VERIFY and `--review` refuses.
-- [ ] AC-2 — A fix round with a Medium finding whose fix commits touch documentation only → status
+- [x] AC-2 — A fix round with a Medium finding whose fix commits touch documentation only → status
   shows VERIFY, in a sensitive area and outside one; `gate triage --verify` records, `--review`
   refuses.
-- [ ] AC-3 — Fail-safe: a sensitive-area fix round whose fix commits cannot be found (no git; no
+- [x] AC-3 — Fail-safe: a sensitive-area fix round whose fix commits cannot be found (no git; no
   `[plan NNNN/fix-k]` commit or named sha) → FIX ROUND or REVIEW, with the reason in the output,
   never VERIFY; a commit
   touching one documentation file and one other file counts as code.
-- [ ] AC-4 — A mini-spec with `- Sensitive area: <name>` behaves as AC-1; with `- Sensitive area:
+- [x] AC-4 — A mini-spec with `- Sensitive area: <name>` behaves as AC-1; with `- Sensitive area:
   none` it behaves as outside a sensitive area.
-- [ ] AC-5 — At VERIFY, status's next step (text and `--json` `next`) names
+- [x] AC-5 — At VERIFY, status's next step (text and `--json` `next`) names
   `./scripts/gate triage NNNN --verify` for a clean VERIFY; after that command records "VERIFY
   round <k>, 0 finding(s)", status shows SHIP and `gate ship` proceeds.
-- [ ] AC-6 — `gate ship` at VERIFY refuses, writes nothing, and its message names
+- [x] AC-6 — `gate ship` at VERIFY refuses, writes nothing, and its message names
   `./scripts/gate triage NNNN --verify`.
-- [ ] AC-7 — `prompts/verify.md` (and every adapter copy of it) asks for the 0-finding record at a
+- [x] AC-7 — `prompts/verify.md` (and every adapter copy of it) asks for the 0-finding record at a
   clean verdict; the rule statements listed in Req. 7 agree with status (a review reads them
   side by side).
-- [ ] AC-8 — No regression: `scripts/selftest` and `./scripts/check` green; status's `--json`
+- [x] AC-8 — No regression: `scripts/selftest` and `./scripts/check` green; status's `--json`
   shape unchanged.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed; CHANGELOG entry
-- [ ] Spec moved to `.anew-dev/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed; CHANGELOG entry
+- [x] Spec moved to `.anew-dev/done/` (it becomes immutable there)
+
+## Gate records (copied from `.anew-dev/plans/0020-plan.md`)
+- Spec approval: Engin Demiroğ, 2026-12-14 (G-1–G-7 as recommended); revised after approval (R-08), AC-3 and AC-4, same day.
+- Plan: three auto plan-check rounds (round 3 clean at Medium and above); approved auto, 2026-12-14; A-1–A-3 from round 3.
+- Review round 1 (auto): M-1, L-1, L-2 real → fix-1 (661ef56, fabc804, a1487a3, 52bf18e); I-1, I-2 noise; I-3 deferred (B-44).
+- Review round 2 (auto): L-3, I-2 real → fix-2 (91e98dc, documentation only → VERIFY); I-1 deferred (B-45).
+- VERIFY round 1 (auto): AC-1–AC-8 PASS; nine deliberate breaks each turned their tests red; I-1, I-2 deferred (B-46, B-47).
+- Ship (human): Engin Demiroğ, 2026-12-14.
 
 ## Self-critique (Analyst, hostile reader) — accepted as recommended, 2026-12-14
 - **G-1 — Req. 2 widens the shortcut.** Today a Medium round on documents only is re-reviewed
@@ -134,8 +142,8 @@ step), `scripts/gate`'s refusals, `prompts/verify.md` and the mini-spec template
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 (R-08: AC-3, AC-4 wording, Req. 3 to match) |
+| Fix rounds | 2 (fix-1: M-1, L-1, L-2; fix-2: L-3, I-2 — documentation only) |
+| Review findings: real / noise / deferred | review 5 / 2 / 2 (B-44, B-45); VERIFY 0 / 0 / 2 (B-46, B-47); plan check 20 / 2 / 0 over 3 rounds |
+| Regressions introduced | 0 shipped; 2 caught by selftest during build (a shadowed `notes`; the L-1 anchor counting the plan) |
+| Bugs escaped to production | — (at ship) |
