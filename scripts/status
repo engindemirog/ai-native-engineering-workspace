@@ -189,8 +189,9 @@ docfile() {
   return 1
 }
 # fixtouch <heading line> <notes>: what the fix of the newest round touched (spec 0020). Sets
-# ft_res to "docs" only when at least one file was found and every one is documentation, else
-# "code"; ft_why to the first file read as code, or "" when the files could not be read. Files:
+# ft_res to "docs" only when at least one file besides the plan (the triage record) was found
+# and every one is documentation, else "code"; ft_why to the first file read as code, or "" when
+# the files could not be read. Files:
 # (a) the commits the real findings' Notes name, read as closed() reads them; (b) every workspace
 # change since the anchor — the oldest, by ancestry, of the parents of the commit that added the
 # round's heading and of the (a) commits — committed or not. Every git call runs alone; a failure is
@@ -249,8 +250,10 @@ $(printf '%s\n' "$f" | cut -c4-)"
   seen=0
   while IFS= read -r f; do
     [ -n "$f" ] || continue
-    seen=1
     case "$f" in "$pfx"*) f=${f#"$pfx"} ;; *) ft_why=$f; return 0 ;; esac
+    # The plan holds the triage record, not the fix: it never makes a fix "documentation only".
+    [ "$f" = "$planrel" ] && continue
+    seen=1
     docfile "$f" || { ft_why=$f; return 0; }
   done <<FILES
 $files

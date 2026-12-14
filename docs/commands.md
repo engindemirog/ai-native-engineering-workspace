@@ -163,7 +163,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   open, and the order of the commits does not matter. Every real finding closed: the round's fix
   decides (spec 0020) — the files of the commits the Notes name, and every workspace change since
   the round was recorded (committed or not). Documentation only (files under `docs/`, `specs/`,
-  `.anew-dev/` or a top-level `*.md`, at least one) → VERIFY, in any area and at any severity;
+  `.anew-dev/` or a top-level `*.md`, at least one besides the plan, which holds the triage record)
+  → VERIFY, in any area and at any severity;
   otherwise one finding Medium or higher (a `C-`/`H-`/`M-` id, or a severity word among the first
   two words of the Finding cell), or a spec that declares a sensitive area → REVIEW again on the
   fix diff, naming the file read as code (or that the files could not be read, which reads as
