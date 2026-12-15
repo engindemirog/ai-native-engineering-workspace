@@ -1,6 +1,6 @@
 # Spec 0021 — The same verification on every git host, and with none
 
-- Status: Approved
+- Status: In progress
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0021-plan.md`
 - Self-critique: done (G-1–G-8 accepted as recommended, one spec, Engin Demiroğ, 2026-12-15)
