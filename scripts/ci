@@ -59,4 +59,4 @@ $line"
 done
 printf '%s\n' "$summary" | sed '/^$/d'
 if [ -n "$failed" ]; then echo "ci: FAIL —$failed"; exit 1; fi
-echo "ci: green ($n steps)"
+if [ "$n" -eq 1 ]; then echo "ci: green (1 step)"; else echo "ci: green ($n steps)"; fi
