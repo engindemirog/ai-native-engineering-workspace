@@ -3,7 +3,7 @@
 # Usage: ./scripts/adopt <target>
 # Files that exist in the target are kept (never overwritten); a kept AGENTS.md, .gitattributes or
 # .gitignore gets the template's beside it as <name>.anew, to merge by hand. Nothing is committed.
-# The template's own files (.anew-dev/, extensions/, its README, CHANGELOG.md, LICENSE, .claude/)
+# The template's own files (.anew-dev/, extensions/, cli/, install.sh, its README, CHANGELOG.md, LICENSE, .claude/)
 # are never copied.
 set -e
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

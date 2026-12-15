@@ -1752,7 +1752,7 @@ done
 listed() { ( cd "$1" && find . -path ./.git -prune -o -type f -print | sed 's|^\./||' | LC_ALL=C sort ); }
 expected=$( { listed "$A"; echo README.md; } | LC_ALL=C sort)
 # the template's own files: never copied
-for f in .anew-dev/plans/0001-plan.md extensions/vscode/package.json CHANGELOG.md LICENSE .claude/settings.local.json README.md; do
+for f in .anew-dev/plans/0001-plan.md extensions/vscode/package.json cli/package.json install.sh CHANGELOG.md LICENSE .claude/settings.local.json README.md; do
   mkdir -p "$(dirname "$A/$f")"; printf 'own:%s\n' "$f" > "$A/$f"
 done
 E="$TMP/adopt-empty"; mkdir -p "$E"
@@ -1760,7 +1760,7 @@ run sh "$A/scripts/adopt" "$E"
 exits 0 "adopt: into an empty folder"
 [ "$(listed "$E")" = "$expected" ]; report $? "adopt: exactly the core list, and a README.md"
 grep -q '^Built with ANEW ' "$E/README.md"; report $? "adopt: the README is the project's three lines, not the template's"
-! grep -rqE '^own:' "$E"; report $? "adopt: the template's own files (.anew-dev, extensions, CHANGELOG, LICENSE, .claude, README) are never written"
+! grep -rqE '^own:' "$E"; report $? "adopt: the template's own files (.anew-dev, extensions, cli, install.sh, CHANGELOG, LICENSE, .claude, README) are never written"
 [ ! -e "$E/.git" ]; report $? "adopt: no git state is written"
 chmodline=$(printf '%s\n' "$out" | grep '^  git add --chmod=+x ')
 for s in adopt check doctor gate status; do case " $chmodline " in *" scripts/$s "*) ;; *) chmodline="" ;; esac; done
@@ -1814,6 +1814,12 @@ exits 1 "adopt: refused from a configured project";  has "is not an unconfigured
 if grep -q '^  extension:' "$ROOT/.github/workflows/check.yml" 2>/dev/null; then
   out=$(awk '/^  [a-z]+:$/ { job = $1 } job == "extension:" && /^      - / && !/actions\/checkout/ { steps++ } job == "extension:" && /^        if: hashFiles\('"'"'extensions\/vscode\/package\.json'"'"'\) != '"''"'$/ { guards++ } END { print steps + 0, guards + 0 }' "$ROOT/.github/workflows/check.yml")
   [ "${out% *}" -gt 0 ] && [ "${out% *}" = "${out#* }" ]; report $? "check.yml: each step of the extension job after the checkout is guarded by extensions/vscode/"
+fi
+# the CLI's job (spec 0022): every step after the checkout runs only in the template — cli/ and
+# .anew-dev/ both there — never on a project's own cli/
+if grep -q '^  cli:' "$ROOT/.github/workflows/check.yml" 2>/dev/null; then
+  out=$(awk '/^  [a-z]+:$/ { job = $1 } job == "cli:" && /^      - / && !/actions\/checkout/ { steps++ } job == "cli:" && index($0, "        if: hashFiles(\047cli/src/anew.ts\047) != \047\047 && hashFiles(\047.anew-dev/README.md\047) != \047\047") == 1 { guards++ } END { print steps + 0, guards + 0 }' "$ROOT/.github/workflows/check.yml")
+  [ "${out% *}" -gt 0 ] && [ "${out% *}" = "${out#* }" ]; report $? "check.yml: each step of the cli job after the checkout is guarded by cli/ and .anew-dev/"
 fi
 
 # --- scripts/upgrade: a base and a new release built from the core (spec 0015), a project adopted

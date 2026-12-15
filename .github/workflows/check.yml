@@ -51,3 +51,25 @@ jobs:
       - name: Package the .vsix
         if: hashFiles('extensions/vscode/package.json') != ''
         run: npm run package
+
+  cli:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v4
+      # only the template has both: a project's own cli/ never runs this job (spec 0022, round 1 M-2)
+      - uses: actions/setup-node@v4
+        if: hashFiles('cli/src/anew.ts') != '' && hashFiles('.anew-dev/README.md') != ''
+        with:
+          node-version: 24
+      - name: Install (dev dependencies only)
+        if: hashFiles('cli/src/anew.ts') != '' && hashFiles('.anew-dev/README.md') != ''
+        run: npm ci
+      - name: Typecheck and tests (anew init, upgrade and install.sh against a local release source)
+        if: hashFiles('cli/src/anew.ts') != '' && hashFiles('.anew-dev/README.md') != ''
+        run: npm test
+      - name: Pack the npm tarball (create-anew)
+        if: hashFiles('cli/src/anew.ts') != '' && hashFiles('.anew-dev/README.md') != ''
+        run: npm run pack

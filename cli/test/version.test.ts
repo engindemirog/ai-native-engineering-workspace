@@ -17,3 +17,15 @@ test('cli/package.json version = .anew-version', () => {
 test('the help text never says the foreign package name', () => {
   assert.doesNotMatch(HELP, FOREIGN);
 });
+
+test('AC-10: README leads with npx create-anew init, then install.sh, then the manual clone; no foreign name anywhere', () => {
+  const readme = readFileSync(path.join(REPO, 'README.md'), 'utf8');
+  const q = readme.slice(readme.indexOf('## Quickstart'));
+  const at = (s: string) => q.indexOf(s);
+  assert.ok(at('npx create-anew init') > 0 && at('npx create-anew init') < at('install.sh') && at('install.sh') < at('git clone --branch'));
+  const cmds = readFileSync(path.join(REPO, 'docs', 'commands.md'), 'utf8');
+  assert.match(cmds, /## G — The ANEW CLI/);
+  for (const f of ['README.md', 'docs/commands.md', 'cli/README.md', 'CHANGELOG.md', 'install.sh']) {
+    assert.doesNotMatch(readFileSync(path.join(REPO, f), 'utf8'), FOREIGN, f);
+  }
+});
