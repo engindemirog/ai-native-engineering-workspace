@@ -28,9 +28,12 @@ case "$tag" in v[0-9]*.[0-9]*) ;; *) die "not a release tag: $tag (e.g. v2.2.0)"
 command -v git >/dev/null 2>&1 || die "git not found — install git (Windows: Git for Windows, https://git-scm.com/download/win)"
 
 # a terminal to ask in: stdin is this script when piped from curl, so the answer comes from /dev/tty
-tty_ok=0; { : </dev/tty; } 2>/dev/null && tty_ok=1
+# (ANEW_TTY: another terminal device, for tests). Probed in a subshell: a failed redirection on
+# the special built-in `:` would exit a POSIX sh (review round 1, H-1).
+TTY=${ANEW_TTY:-/dev/tty}
+tty_ok=0; ( : <"$TTY" ) 2>/dev/null && tty_ok=1
 [ "$yes" -eq 1 ] || [ "$tty_ok" -eq 1 ] || die "no terminal to ask in — run with --yes"
-ask() { printf '%s' "$1" >/dev/tty; read -r a </dev/tty || a=''; case "$a" in y|Y|yes|Yes|e|E|evet|Evet) return 0 ;; esac; return 1; }
+ask() { printf '%s' "$1" >"$TTY"; read -r a <"$TTY" || a=''; case "$a" in y|Y|yes|Yes|e|E|evet|Evet) return 0 ;; esac; return 1; }
 
 given=${folder:-.}
 target=$given
@@ -50,7 +53,11 @@ GIT_TERMINAL_PROMPT=0 git -c core.autocrlf=false clone -q --depth 1 --branch "$t
 commit=$(git -C "$tmp/release" rev-parse --short HEAD)
 
 how=''
-if [ ! -d "$target" ]; then how=' — a new folder, then git init'
+if [ ! -d "$target" ]; then
+  # the nearest existing folder decides: inside a work tree no git init follows (review round 1, L-1)
+  anc=$target; while [ ! -d "$anc" ]; do anc=$(dirname -- "$anc"); done
+  if top=$(git -C "$anc" rev-parse --show-toplevel 2>/dev/null); then how=" — a new folder inside the repository $top (no git init)"
+  else how=' — a new folder, then git init'; fi
 elif ! git -C "$target" rev-parse --git-dir >/dev/null 2>&1; then how=' — git init here'; fi
 echo "ANEW $tag (commit $commit) from $SRC"
 echo "into $target$how"

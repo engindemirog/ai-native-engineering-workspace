@@ -690,7 +690,7 @@ once installed globally: `npm i -g create-anew`).
 - **What it does:** `npx create-anew init` with sh and git only (Git Bash, macOS, Linux):
   `curl -fsSL https://raw.githubusercontent.com/engindemirog/ai-native-engineering-workspace/<tag>/install.sh | sh -s -- <tag> [<folder>] [--yes] [--tool <name>] [--from <git url>]`
   — the same steps, the same files, the confirmation read from the terminal (`/dev/tty`).
-- **Refusal:** the same as `init`'s.
+- **Refusal:** like `init`'s, except: a missing tag is `cannot fetch <tag> from <source>` (no nearest tags named); where ANEW already is it refuses and points at `./scripts/init <tool>` (no tool argument; `--tool` only before adopt).
 
 ## Recovery ramps
 

@@ -119,7 +119,10 @@ export async function init(args: string[], c: Ctx): Promise<number> {
       return 1;
     }
     const detected = detect(target);
-    const fresh = !existsSync(target) ? 'a new folder, then git init' : top === null ? 'git init here' : '';
+    // a new folder: the nearest existing folder's work tree decides whether git init follows (review round 1, L-1)
+    let anc = target; while (!existsSync(anc) && path.dirname(anc) !== anc) anc = path.dirname(anc);
+    const outer = existsSync(target) ? null : topOf(anc);
+    const fresh = !existsSync(target) ? (outer ? `a new folder inside the repository ${outer} (no git init)` : 'a new folder, then git init') : top === null ? 'git init here' : '';
     c.io.out(`ANEW ${tag} (commit ${cl.commit}) from ${o.from}`);
     c.io.out(`into ${target}${fresh ? ` — ${fresh}` : ''}${top && top !== given ? ` (the repository's top, not ${given})` : ''}`);
     c.io.out('The ANEW core is copied by the release\'s own scripts/adopt; existing files are kept. Nothing is committed.');

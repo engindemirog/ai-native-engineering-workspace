@@ -8,6 +8,7 @@ import { tmp, cli, git, makeSource, files, put } from './helpers.ts';
 import { init, detect, nextLine } from '../src/init.ts';
 import { pick } from '../src/fetch.ts';
 import { preflight, fromProcess } from '../src/env.ts';
+import { Cancelled } from '../src/ask.ts';
 
 let T: { dir: string; done: () => void };
 let SRC = '';
@@ -141,4 +142,24 @@ test('A-3 / I-4: a release without scripts/adopt is refused after the clone; tem
   const r = cli(['init', '--yes', '--from', SRC, '--to', 'v9.7.0'], a, t.env);
   assert.equal(r.code, 1); assert.match(r.err, /has no scripts\/adopt/);
   assert.deepEqual(files(a), []); assert.deepEqual(readdirSync(t.dir), []);
+});
+
+test('L-1 (review round 1): a new folder inside a repository is said as such — no git init promised, none made', () => {
+  const p = fresh('outer');
+  const r = cli(['init', '--yes', '--from', SRC, '--to', 'v9.9.0', 'newsvc'], p);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /a new folder inside the repository .* \(no git init\)/);
+  assert.doesNotMatch(r.out, /then git init/);
+  assert.equal(existsSync(path.join(p, 'newsvc', '.git')), false);
+  assert.ok(existsSync(path.join(p, 'newsvc', 'AGENTS.md')));
+});
+
+test('M-1 (review round 1): a cancelled question at "Continue?" — rejects Cancelled, nothing written, the temp folder gone', async () => {
+  const t = tmpEnv(); const saved = { ...process.env }; Object.assign(process.env, t.env);
+  const target = path.join(T.dir, `cancelled-${++n}`);
+  try {
+    await assert.rejects(init(['--from', SRC, '--to', 'v9.9.0', target], { io: { out: () => {}, err: () => {} }, cwd: T.dir, shell: shell(), version: '9.9.0', tty: true, ask: async () => { throw new Cancelled(); } }), Cancelled);
+  } finally { process.env = saved; }
+  assert.equal(existsSync(target), false);
+  assert.deepEqual(readdirSync(t.dir), []);
 });

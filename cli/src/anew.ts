@@ -4,6 +4,7 @@
 import pkg from '../package.json' with { type: 'json' };
 import { preflight, fromProcess } from './env.ts';
 import { resolvePass, runPass } from './pass.ts';
+import { Cancelled } from './ask.ts';
 import { init } from './init.ts';
 import { upgrade } from './upgrade.ts';
 
@@ -51,6 +52,7 @@ export async function main(argv: string[], io: Io = stdio, cwd = process.cwd()):
 const self = process.argv[1] ?? '';
 if (/(?:anew\.(?:c?js|ts)|create-anew|[\\/]anew)$/.test(self)) {
   main(process.argv.slice(2)).then((c) => { process.exitCode = c; }, (e: unknown) => {
+    if (e instanceof Cancelled) { process.stderr.write('anew: cancelled — nothing more written\n'); process.exitCode = 130; return; }
     process.stderr.write(`anew: ${e instanceof Error ? e.message : String(e)}\n`); process.exitCode = 1;
   });
 }
