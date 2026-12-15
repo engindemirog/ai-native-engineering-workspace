@@ -35,7 +35,7 @@ release's own `scripts/adopt`, `scripts/upgrade` and `scripts/init`: nothing is 
 
 `npm ci && npm test` — the tests run against a local release source built from this repository
 (no network). `npm run pack` builds `dist/anew.cjs` and the tarball; try it with
-`npx ./create-anew-<v>.tgz init --yes --from <repo path>` in an empty repository.
+`npx --package ./create-anew-<v>.tgz create-anew init --yes --from <repo path>` (npx runs a bare tarball path as a file, not as a package) in an empty repository.
 
 Publishing is by hand, one npm version per ANEW release tag (the version in `package.json` equals
 `.anew-version`): `npm login`, `npm run pack`, look into the tarball (`tar -tzf create-anew-<v>.tgz`:
