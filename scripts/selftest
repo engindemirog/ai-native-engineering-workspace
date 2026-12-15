@@ -950,6 +950,13 @@ cp "$ROOT/docs/ci/pre-push" "$Q/.git/hooks/pre-push"; chmod +x "$Q/.git/hooks/pr
 git -C "$Q" checkout -q -b sub; stub_selftest "$Q/ws"
 run git -C "$Q" push origin sub
 exits 0 "pre-push: a workspace in a subfolder of the repository is found"; has "ci: green" "… and judged"
+mkdir -p "$Q/0/scripts" "$Q/a/myscripts"; printf '#!/bin/sh\necho decoy-ran\n' > "$Q/0/scripts/ci"; cp "$Q/0/scripts/ci" "$Q/a/myscripts/ci"
+git -C "$Q" add -A 0 a; git -C "$Q" commit -qm decoys
+run git -C "$Q" push origin sub
+exits 0 "pre-push: another project's scripts/ci sorting first is not taken"; hasnt "decoy-ran" "… never run"
+mkdir -p "$Q/ws2"; ( cd "$Q/ws" && tar -cf - . ) | ( cd "$Q/ws2" && tar -xf - ); git -C "$Q" add -A ws2; git -C "$Q" commit -qm two
+run git -C "$Q" push origin sub
+[ "$rc" -ne 0 ]; report $? "pre-push: two ANEW workspaces → refused"; has "several ANEW workspaces" "… naming them"
 
 echo "== scripts/status =="
 reset; status
@@ -1755,6 +1762,7 @@ report $? "upgrade: every file scripts/init installed, for each adapter, is upgr
 [ "$(ug rev-parse HEAD)" = "$head0" ]; report $? "upgrade: nothing is committed"
 has "git add --chmod=+x" "upgrade: names the chmod line when it wrote a script"
 has " .claude/hooks/new-hook.sh" "upgrade: … and the hooks, run directly too (review round 1, L-4)"
+has " docs/ci/pre-push" "upgrade: … and the pre-push hook example (spec 0021)"
 has "merge    .claude/commands/new-feature.md" "upgrade: a customized adapter file is listed to merge, the adapter still upgraded (N-1)"
 grep -q '^our step$' "$UP/.claude/commands/new-feature.md"; report $? "upgrade: … and left as the project wrote it"
 has "to merge." "upgrade: a summary line"

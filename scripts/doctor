@@ -500,9 +500,9 @@ if [ "$in_git" -eq 1 ]; then
   else
     base=HEAD
   fi
-  if [ -n "$cmp_why" ] && [ -n "${ANEW_BASE_REF:-}" ]; then
+  if [ -n "$cmp_why" ] && [ -n "${ANEW_BASE_REF:-}" ] && [ "$has_remote" -eq 1 ]; then
     cmp_gate "number check skipped — no comparison branch: $cmp_why — set ANEW_TARGET_REF, or run ./scripts/ci --base <ref>"
-  elif [ -n "$cmp_why" ]; then cmp_gate "no comparison branch: $cmp_why — set ANEW_BASE_REF and ANEW_TARGET_REF, or run ./scripts/ci --base <ref>; compared with HEAD only (uncommitted changes)"; fi
+  elif [ -n "$cmp_why" ] && [ -z "${ANEW_BASE_REF:-}" ]; then cmp_gate "no comparison branch: $cmp_why — set ANEW_BASE_REF and ANEW_TARGET_REF, or run ./scripts/ci --base <ref>; compared with HEAD only (uncommitted changes)"; fi
 fi
 
 # --- numbers against the target (spec 0017, A-2): a spec or ADR number this tree uses under another

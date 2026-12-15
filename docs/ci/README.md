@@ -43,12 +43,13 @@ Examples: GitHub — `.github/workflows/check.yml`; GitLab — [`gitlab-ci.yml`]
 ## No CI at all: a pre-push hook, or by hand
 
 ```sh
-cp docs/ci/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+h=$(git rev-parse --git-path hooks) && cp docs/ci/pre-push "$h/pre-push" && chmod +x "$h/pre-push"
 ```
 
 Every `git push` then runs `./scripts/ci` first and is refused when it is red. It judges the
 checked-out tree, not the branch being pushed: push from the branch you mean. A workspace in a
-subfolder of the repository is found (the folder whose `scripts/ci` git tracks). Lighter: edit the
+subfolder of the repository is found (the one folder whose tracked `scripts/ci` sits next to
+`scripts/doctor` and `AGENTS.md`; none or several: the hook refuses and names them). Lighter: edit the
 hook's last line to `./scripts/ci doctor` (selftest is for changes to ANEW's scripts). The first
 push of a new repository has no remote-tracking branch yet: push once before installing the hook,
 or run `./scripts/ci --base <ref>` by hand. In a linked worktree git hands hooks `GIT_DIR`; the

@@ -5,12 +5,17 @@
 # below finds its own repository. It judges the checked-out tree, not the refs being pushed.
 for v in $(git rev-parse --local-env-vars 2>/dev/null) GIT_WORK_TREE; do unset "$v"; done
 top=$(git rev-parse --show-toplevel) || exit 1
-# The ANEW workspace: the repository root, else the one folder below it that holds scripts/ci.
-WS=$top
-if [ ! -f "$WS/scripts/ci" ]; then
-  ci=$(git -C "$top" ls-files -- '*scripts/ci' | head -n 1)
-  [ -n "$ci" ] || { echo "pre-push: no scripts/ci in this repository" >&2; exit 1; }
-  WS="$top/${ci%scripts/ci}"
-fi
-cd "$WS" || exit 1
+# The ANEW workspace: the one folder (the root or below) whose tracked scripts/ci sits next to
+# scripts/doctor and AGENTS.md. None, or several: refuse, naming them — never guess.
+ws=$(git -C "$top" -c core.quotePath=false ls-files -- ':(glob)scripts/ci' ':(glob)**/scripts/ci' \
+  | while IFS= read -r c; do
+      d=${c%scripts/ci}
+      [ -f "$top/${d}scripts/doctor" ] && [ -f "$top/${d}AGENTS.md" ] && printf '%s\n' "${d:-.}"
+    done)
+case "$ws" in
+  "") echo "pre-push: no ANEW workspace here (a tracked scripts/ci next to scripts/doctor and AGENTS.md)" >&2; exit 1 ;;
+  *"
+"*) echo "pre-push: several ANEW workspaces — edit the hook to name one:" $ws >&2; exit 1 ;;
+esac
+cd "$top/$ws" || exit 1
 exec ./scripts/ci
