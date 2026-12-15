@@ -4,6 +4,7 @@
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0022-plan.md`
 - Self-critique: done (G-1–G-9 accepted as recommended — package `create-anew`, one spec — Engin Demiroğ, 2026-12-15)
+- Revised after approval (Engin Demiroğ, 2026-12-15): the story, Requirement 3, AC-5, AC-6 and AC-10 name `create-anew`, the package G-1 chose (`anew` on npm is another project's) — plan check round 1 L-8
 - Source: the human, 2026-12-15: "Adding ANEW to a project quickly, and taking updates." Chosen:
   a CLI run with `npx` as the primary way, a `curl | sh` installer as the fallback.
 
@@ -18,12 +19,12 @@ This spec gives a first-time user one command to add ANEW to a project, and one 
 any terminal — PowerShell included — without learning ANEW's layout first.
 
 The user story (a first-time user, Ayşe, a Java project, Claude Code):
-1. `npx anew@2.2.0 init` in the project: the release and its commit are shown, she confirms;
+1. `npx create-anew@2.2.0 init` in the project: the release and its commit are shown, she confirms;
    ANEW's core is added (nothing committed, nothing of hers overwritten); her tool is detected
    (`.claude/` → "Claude Code — connect it?") and connected; the next step reads "type
    /bootstrap in Claude Code".
 2. `/bootstrap` and `/new-feature` — unchanged.
-3. Months later, `npx anew@latest upgrade`: "v2.2.0 → v2.4.0", confirmed; files she never changed
+3. Months later, `npx create-anew@latest upgrade`: "v2.2.0 → v2.4.0", confirmed; files she never changed
    are replaced, files she changed are kept or listed for merging; the CHANGELOG sections to read
    are named; nothing is committed.
 
@@ -51,8 +52,8 @@ Deliberately not done:
    asks once; runs the target's `scripts/upgrade <base> <project>` on a new branch
    `chore/anew-<tag>` (the extension's flow); prints its replaced / added / kept / merge lists and
    the CHANGELOG headings between the two; nothing is committed.
-3. **Versions are explicit.** The version is the CLI package's own (`npx anew@2.2.0` fetches
-   v2.2.0); `anew@latest` is the newest release tag of the source; `--to <tag>` and `--from <git
+3. **Versions are explicit.** The version is the CLI package's own (`npx create-anew@2.2.0` fetches
+   v2.2.0); `create-anew@latest` is the newest release tag of the source; `--to <tag>` and `--from <git
    url>` (a mirror, a GitLab copy) override. A tag that does not exist is refused, naming the
    nearest ones.
 4. **Every terminal.** The same command works in PowerShell, cmd, Git Bash, macOS and Linux. The
@@ -90,9 +91,9 @@ so the two read alike.
 - [ ] AC-4 — `anew upgrade` from a project on v<base> runs the target's `scripts/upgrade` on
   `chore/anew-<tag>`: a file the project changed is never overwritten (kept or listed merge), the
   CHANGELOG headings between base and target are printed, nothing is committed.
-- [ ] AC-5 — `anew@<v>` fetches tag v<v>; `--to` and `--from` override; a missing tag is refused
+- [ ] AC-5 — `create-anew@<v>` fetches tag v<v>; `--to` and `--from` override; a missing tag is refused
   with the nearest tags named; `latest` is the highest release tag of the source.
-- [ ] AC-6 — On Windows the same `npx anew init` works from PowerShell with Git for Windows
+- [ ] AC-6 — On Windows the same `npx create-anew init` works from PowerShell with Git for Windows
   installed, and without a POSIX shell or git it stops with a message naming what to install.
 - [ ] AC-7 — `anew status` (and the other scripts) runs `./scripts/status` of the project in the
   current folder or its parents, with its exit code.
@@ -100,7 +101,7 @@ so the two read alike.
   (compared by the test).
 - [ ] AC-9 — The extension and the CLI use one copy of the shared pure functions (tags, offer,
   headings, shell lookup); the extension's tests still pass.
-- [ ] AC-10 — README's start section leads with `npx anew init`, then `install.sh`, then the
+- [ ] AC-10 — README's start section leads with `npx create-anew init`, then `install.sh`, then the
   manual clone; `docs/commands.md` documents the CLI.
 
 ## Definition of Done
