@@ -1,0 +1,22 @@
+# ANEW verification on GitLab — copy to .gitlab-ci.yml (or include it). docs/ci/README.md
+# Merge request pipelines compare with the MR's target (CI_MERGE_REQUEST_TARGET_BRANCH_NAME);
+# default-branch pipelines with the default branch's previous commit.
+anew-ci:
+  image: node:24   # any image with sh and git; add the project's toolchain for scripts/check
+  variables:
+    GIT_DEPTH: 0   # full history: doctor needs the merge-base
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never   # spec/** and adr/** tags are number reservations, not releases
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      variables:
+        ANEW_TARGET_REF: origin/$CI_DEFAULT_BRANCH   # only here: set globally it would outrank the MR target
+  script:
+    - |
+      T="$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+      if [ -n "$T" ]; then git fetch -q origin "+refs/heads/$T:refs/remotes/origin/$T"; fi
+      if [ -n "$CI_DEFAULT_BRANCH" ]; then git fetch -q origin "+refs/heads/$CI_DEFAULT_BRANCH:refs/remotes/origin/$CI_DEFAULT_BRANCH"; fi
+    # the description (GitLab may truncate it) as a file outside the work tree
+    - printf '%s\n' "${CI_MERGE_REQUEST_DESCRIPTION:-}" > /tmp/anew-description.txt
+    - ./scripts/ci --description /tmp/anew-description.txt

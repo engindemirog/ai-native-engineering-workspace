@@ -1,0 +1,8 @@
+#!/bin/sh
+# ANEW pre-push hook: the push is refused unless ./scripts/ci is green (docs/ci/README.md).
+# Install: cp docs/ci/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+# In a linked worktree git exports GIT_DIR and friends to hooks: cleared, so every git command
+# below finds its own repository.
+for v in $(git rev-parse --local-env-vars 2>/dev/null) GIT_WORK_TREE; do unset "$v"; done
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec ./scripts/ci
