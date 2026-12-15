@@ -464,6 +464,7 @@ OPEN
     commit "gate: triage $n — $label round $k ($nf finding(s))${msfx:-}" "$planrel"
     what="$label round $k, $nf finding(s)"; file=$planrel ;;
   ship)
+    [ "$stage" != "VERIFY" ] || refuse "$n is at VERIFY${who:+ ($who)}; $cmd decides SHIP — a clean VERIFY is recorded with ./scripts/gate triage $n --verify (no --finding)"
     [ "$stage" = "SHIP" ] || at "SHIP"
     [ "$warned" -eq 0 ] || refuse "$n has a status warning — clear it first (scripts/status)"
     [ "$uncommitted" -eq 0 ] || refuse "$n: the plan approval is not committed yet"

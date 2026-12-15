@@ -160,13 +160,20 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   `real` finding whose Note cell names no fix → FIX ROUND. A finding is closed by its own Note: a
   `fix-<k>` with a `[plan NNNN/fix-k]` commit anywhere in the history, or the sha of a commit
   labeled `[plan NNNN/fix-…]` (a sha cited as background closes nothing); other words read as
-  open, and the order of the commits does not matter. Every real finding closed: one of them
-  Medium or higher (a `C-`/`H-`/`M-` id, or a severity word among the first two words of the
-  Finding cell) → REVIEW again on the fix diff; Low/Info only → VERIFY; a severity it cannot read
-  → unclear. A newest round holding an `investigate` verdict → `unclear: investigate open` (R-05:
+  open, and the order of the commits does not matter. Every real finding closed: the round's fix
+  decides (spec 0020) — the files of the commits the Notes name, and every workspace change since
+  the round was recorded (committed or not). Documentation only (files under `docs/`, `specs/`,
+  `.anew-dev/` or a top-level `*.md`, at least one besides the plan, which holds the triage record)
+  → VERIFY, in any area and at any severity;
+  otherwise one finding Medium or higher (a `C-`/`H-`/`M-` id, or a severity word among the first
+  two words of the Finding cell), or a spec that declares a sensitive area → REVIEW again on the
+  fix diff, naming the file read as code (or that the files could not be read, which reads as
+  code); a severity it cannot read → unclear; Low/Info only → VERIFY. A workspace in a subfolder
+  of its repository reads a path outside it as code. A newest round holding an `investigate` verdict → `unclear: investigate open` (R-05:
   QA investigates; a new round records the verdict), never VERIFY or SHIP. A review round without
-  real findings → VERIFY (a clean VERIFY writes no
-  table: same caveat); a VERIFY round without real findings → SHIP (human). Any other `###`
+  real findings → VERIFY, whose next step names the record a clean VERIFY needs
+  (`./scripts/gate triage NNNN --verify`, no finding); a VERIFY round without real findings → SHIP
+  (human). Any other `###`
   heading under `## Triage`, and anything else, is `unclear: <what is missing>`, never a stage.
   Records are read outside HTML comments and fenced blocks — a template comment is not a record.
   Two warnings per active row. **Evidence older than the code:** files outside `specs/` and
@@ -200,10 +207,12 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Lite / Strict:** no difference.
 - **Refusal:** an unknown argument prints `usage: scripts/status [--json]` (exit 2).
 - **Common mistake:** reading `REVIEW` or `VERIFY` as "it has not run" — a clean review,
-  re-review or VERIFY writes no table, so status cannot tell, and the row stays at REVIEW or
-  VERIFY until the next record. To move it on, record the clean round as its heading with no rows
-  (`### Review round 2 — <name>, <date> (clean)`); a clean review round reads VERIFY, a clean
-  VERIFY round reads SHIP.
+  re-review or VERIFY writes no table by itself, so the row stays at REVIEW or VERIFY until the
+  round is recorded. Record it with no finding: `./scripts/gate triage NNNN --review` (a clean
+  review reads VERIFY) or `./scripts/gate triage NNNN --verify` (a clean VERIFY reads SHIP) —
+  `--auto` under the Approvals rule. At VERIFY status's next step names the command (at REVIEW
+  only under `auto`), and `gate ship` at VERIFY does too. A fix diff merged with other work after triage reads as code (one more
+  review, never a skipped one).
 
 ### `scripts/gate`
 - **What it does:** writes a human's decision in the form a hand edit takes, checks it first, and
@@ -251,7 +260,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Reads / writes:** reads `specs/`, git and `scripts/status --json`; writes the spec, the plan
   (and the move to `specs/done/`), then commits.
 - **Stops at:** `<gate> NNNN: <what> — <file> @<sha>`; refusals name the stage found and the one
-  the gate decides.
+  the gate decides. `ship` at VERIFY also names the record a clean VERIFY needs:
+  `./scripts/gate triage NNNN --verify` with no finding.
 - **Lite / Strict:** no difference.
 - **Refusal:** exit 1 — the wrong stage, a status warning on ship, no git, an empty
   `user.name`, no such spec or plan, a shipped spec; nothing is written. A failed commit (a hook,
@@ -432,7 +442,9 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
 - **Stops at:** the findings report, verbatim, each finding with its severity first and a verdict
   recommendation · `Next: TRIAGE — auto or human, by the Approvals rule (real / noise / defer / investigate); then Developer fix rounds, then VERIFY`.
   A clean one-pass review (lite, `workflows/segments.md`) also carries the evidence table ·
-  `Next: TRIAGE — human (confirm the clean verdict and the evidence table); then SHIP`.
+  `Next: TRIAGE — human (confirm the clean verdict and the evidence table; record the review
+  round, then the VERIFY round: ./scripts/gate triage NNNN --review, then --verify, each with no
+  finding); then SHIP`.
 - **Lite / Strict:** no difference — independent review is never optional, in any mode: a
   read-only reviewer (the `reviewer` subagent in Claude Code) or a fresh session.
 - **Refusal:** none — a soft check: without a branch/diff and a spec `In progress`, it says so and asks.

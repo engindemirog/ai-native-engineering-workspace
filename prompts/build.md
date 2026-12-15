@@ -39,6 +39,8 @@ one commit per finding referencing it and the round: [plan <NNNN>/fix-<k>], k = 
 (1, 2, 3). A fourth round is not started: R-06 first. --fast green after each finding's commit;
 full green before the fix diff goes on — back to review, or to VERIFY when the round holds only
 Low/Info findings outside a sensitive area, or touches documentation only in any area
-(workflows/feature-development.md, step 8).
+(workflows/feature-development.md, step 8). Label every fix commit, and commit the fixes after the
+triage record: scripts/status reads the round's fix from the labeled commits and from every change
+after the round was recorded — an unlabeled commit made before both is not seen as the fix.
 Never touch unrelated code.
 ```
