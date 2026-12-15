@@ -766,7 +766,7 @@ HB="$TMP/hn.git"; H="$TMP/hn"
 git init -q --bare "$HB"
 git -C "$W" push -q "$HB" HEAD:refs/heads/main
 git -C "$HB" symbolic-ref HEAD refs/heads/main
-git clone -q "$HB" "$H" 2>/dev/null
+git clone -q -c core.autocrlf=false "$HB" "$H" 2>/dev/null
 git -C "$H" config core.autocrlf false; git -C "$H" config core.safecrlf false
 git -C "$H" config user.name selftest; git -C "$H" config user.email selftest@example.invalid
 hput()    { mkdir -p "$(dirname "$H/$1")"; f=$1; shift; printf '%s\n' "$@" > "$H/$f"; }
@@ -834,12 +834,12 @@ exits 1 "no remote, an explicit ANEW_TARGET_REF that is not a commit, under --st
 run sh -c 'ANEW_BASE_REF=nosuch; export ANEW_BASE_REF; exec sh "$0" --strict' "$W/scripts/doctor"
 exits 1 "no remote, an explicit ANEW_BASE_REF that is not a commit, under --strict"
 has "immutability check skipped — base ref 'nosuch' cannot be resolved" "… named"
-git clone -q --depth 1 "file://$HB" "$TMP/hs" 2>/dev/null
+git clone -q -c core.autocrlf=false --depth 1 "file://$HB" "$TMP/hs" 2>/dev/null
 run sh "$TMP/hs/scripts/doctor" --strict
 exits 1 "a depth-1 clone of the default branch, under --strict"; has "shallow clone" "… says it cannot compare"
 git -C "$H" checkout -q -b side main~1
 hput notes.md side; hcommit side; git -C "$H" push -q origin side; git -C "$H" checkout -q feat
-git clone -q --depth 1 --no-single-branch --branch side "file://$HB" "$TMP/hd" 2>/dev/null
+git clone -q -c core.autocrlf=false --depth 1 --no-single-branch --branch side "file://$HB" "$TMP/hd" 2>/dev/null
 run sh "$TMP/hd/scripts/doctor" --strict
 exits 1 "diverged branches fetched at depth 1, under --strict"; has "no merge-base of HEAD and origin/main" "… no merge-base, said"
 run env GIT_TEST_ASSUME_DIFFERENT_OWNER=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 sh "$H/scripts/doctor" --strict
@@ -919,7 +919,7 @@ sed -n '/^## Gates$/,/^## /p' "$ROOT/.github/pull_request_template.md" | grep '^
 sed -n '/^## Gates$/,/^## /p' "$ROOT/docs/ship-checklist.md" | grep '^- \[' > "$TMP/g2"
 [ -s "$TMP/g1" ] && cmp -s "$TMP/g1" "$TMP/g2"; report $? "docs/ship-checklist.md and the PR template hold the same gate list"
 # the pre-push hook: a clone of the shared remote, selftest stubbed (no selftest inside selftest)
-PP="$TMP/pp"; git clone -q "$HB" "$PP" 2>/dev/null
+PP="$TMP/pp"; git clone -q -c core.autocrlf=false "$HB" "$PP" 2>/dev/null
 git -C "$PP" config user.name selftest; git -C "$PP" config user.email selftest@example.invalid
 git -C "$PP" config core.autocrlf false
 cp "$ROOT/docs/ci/pre-push" "$PP/.git/hooks/pre-push"; chmod +x "$PP/.git/hooks/pre-push"
