@@ -1,9 +1,9 @@
 # Spec 0021 — The same verification on every git host, and with none
 
-- Status: Draft
+- Status: Approved
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0021-plan.md`
-- Self-critique: pending (gaps G-1–G-8 below wait for the human's answers)
+- Self-critique: done (G-1–G-8 accepted as recommended, one spec, Engin Demiroğ, 2026-12-15)
 - Source: the human, 2026-12-15: "How does an ANEW user who does not use GitHub suffer? They
   must not." Found while GitHub Actions could not run for PR #31 (account billing lock) and the
   same jobs were run by hand in a Linux container.
@@ -111,7 +111,7 @@ when it cannot compare, and wording in status, workflows and docs.
 - [ ] Docs / ADRs updated if behavior or architecture changed; CHANGELOG entry
 - [ ] Spec moved to `.anew-dev/done/` (it becomes immutable there)
 
-## Self-critique (Analyst, hostile reader) — awaiting the human
+## Self-critique (Analyst, hostile reader) — accepted as recommended, 2026-12-15
 - **G-1 — size.** 10 criteria, near the split line (prompts/spec.md, SIZE). *Recommendation:* keep
   as one — every criterion serves one capability ("the contract runs and judges the same
   anywhere"), and AC-2–AC-4 are the reason `scripts/ci` exists. Split alternative: 0021 = doctor's
