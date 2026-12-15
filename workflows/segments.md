@@ -40,7 +40,7 @@ the review report. The next role starts a **new session** and reads them.
 | **PLAN** | Developer | 3–4 | *Hard:* spec has `Status: Approved` (or `In progress` when revising mid-work). Else refuse: **"Spec not approved — run ANALYZE or get approval first."** A spec that still holds a `[NEEDS CLARIFICATION: …]` marker (outside comments and code) is not ready either: refuse **"Spec has open questions — [NEEDS CLARIFICATION] at <lines>; resolve them in ANALYZE first."** If a plan file exists, offer to revise it. | `prompts/plan.md` | Plan approval — **[GATE: approvals]**: under `Approvals: auto` an independent plan check (`prompts/review.md` §Plan check, recorded with `./scripts/gate triage NNNN --plan --auto`), then `./scripts/gate approve-plan NNNN --auto`; never start building before it | plan `Status: Approved` + `Approved by / on: <name>, <YYYY-MM-DD>` (ask for the name; propose `git config user.name`) | `Next: BUILD — Developer` |
 | **BUILD** | Developer | 5 | *Hard:* plan's `Approved by / on` holds a name and date (empty, `—`, or comment only = not approved). Else refuse: **"Plan not approved — run PLAN and get the approval recorded first."** *Then:* print doctor's per-profile verdict; if it differs from the plan's Risks (another machine, a changed environment), stop: **"Environment differs from the plan — R-13."** A `check fails on the check.conf errors above` verdict is a conf error, not R-13: fix check.conf first. | `prompts/build.md` | — (deviation → R-07) | spec `Status: In progress` before the first change; if already `In progress`, resume from the plan's next unfinished step | changed files vs. plan list (as amended) + real `./scripts/check` output, its verdict lines in the plan's `## Build evidence` · `Next: INDEPENDENT REVIEW — fresh session / read-only reviewer` |
 | **REVIEW** | Reviewer | 6 | *Soft:* pushed commits on the branch and a spec `In progress` exist. It does not wait for CI's full run — TRIAGE does. Evidence for HEAD in the plan's `## Build evidence` is cited, not re-run. | `prompts/review.md` | — | nothing (read-only) | findings verbatim, no softening · `Next: TRIAGE — auto or human, by the Approvals rule (real / noise / defer / investigate); then Developer fix rounds, then VERIFY` |
-| **VERIFY** | QA | 9 | *Soft:* triage is complete — the plan's `## Triage` has every finding as real (fixed), noise (rationale written), defer (entry in `specs/backlog.md`), or investigate. A one-pass review ("The chainer") writes its table before triage instead; triage confirms it. | `prompts/verify.md` | — | nothing (no production code) | criterion ↔ evidence table · `Next: SHIP — human (DoD, tick the proven criteria, move spec to specs/done/ with Status: Shipped in the pull or merge request (no host: on the branch, ./scripts/ci --base <default branch> green before the merge), merge; an unprovable criterion is moved out, never waived — R-08)` |
+| **VERIFY** | QA | 9 | *Soft:* triage is complete — the plan's `## Triage` has every finding as real (fixed), noise (rationale written), defer (entry in `specs/backlog.md`), or investigate. A one-pass review ("The chainer") writes its table before triage instead; triage confirms it. | `prompts/verify.md` | — | nothing (no production code) | criterion ↔ evidence table · the round recorded by whoever triages — a clean VERIFY too: `./scripts/gate triage NNNN --verify` with no finding (SHIP reads it) · `Next: SHIP — human (DoD, tick the proven criteria, move spec to specs/done/ with Status: Shipped in the pull or merge request (no host: on the branch, ./scripts/ci --base <default branch> green before the merge), merge; an unprovable criterion is moved out, never waived — R-08)` |
 
 The CHANGE lane of `change-request.md` runs these same segments with `specs/TEMPLATE-mini.md`
 as the spec (Source mandatory, changed + preserved criteria); entry checks and gates are identical.
@@ -50,7 +50,8 @@ under `Approvals: human`, in a sensitive area, or for a round with a Critical fi
 triage with `prompts/build.md §fixes`, followed by REVIEW again on the fix diff when the round
 holds a Medium or higher finding (in a sensitive area: every round); a Low/Info-only round, and
 in any area a round that touches documentation only, goes on to VERIFY (`feature-development.md`,
-step 8).
+step 8, which says what counts as documentation; `scripts/status` reads the round's fix and shows
+the stage).
 
 ## The chainer
 
@@ -77,9 +78,11 @@ step 8).
   the repo, and the table lists them for the SHIP gallery. Any review finding ends the pass at
   the review —
   triage, fix rounds and a separate VERIFY follow as usual; gaps in the table go to triage the
-  same way. Handoff: `Next: TRIAGE — human (confirm the clean verdict and the evidence table);
-  then SHIP`. The triage and ship gates stay. It saves a session and a handoff, never a gate;
-  the producer still never verifies its own work. Segment commands still stop (ANEW-0002).
+  same way. Handoff: `Next: TRIAGE — human (confirm the clean verdict and the evidence table;
+  record the review round, then the VERIFY round: ./scripts/gate triage NNNN --review, then
+  --verify, each with no finding); then SHIP` — status reads SHIP only after the VERIFY record.
+  The triage and ship gates stay. It saves a session and a handoff, never a gate; the producer
+  still never verifies its own work. Segment commands still stop (ANEW-0002).
 - **unset** — stop; bootstrap has not run.
 
 ## Enforcement outside the agent

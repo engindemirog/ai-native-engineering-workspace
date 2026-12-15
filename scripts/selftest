@@ -1631,6 +1631,112 @@ SCAN
 fi
 
 
+# --- fix rounds (spec 0020): status reads what a closed round's fix touched; gate follows status;
+# a clean VERIFY is recorded and gate ship says how ---
+echo "== fix rounds (spec 0020) =="
+appr human
+SENS='- Sensitive area: payments'
+sfx() {  # sfx [spec line…]: spec 0001 In progress (lines added), plan approved with evidence, committed
+  reset; mkspec 0001 "In progress"
+  [ $# -eq 0 ] || printf '%s\n' "$@" >> "$W/specs/active/0001-demo.md"
+  mkplan 0001 "selftest, 2026-01-01" "$GREEN"; commit "fixture"; }
+round1() {  # round1 <row…>: Review round 1 added to the plan, not committed
+  printf '%s\n' "" "## Triage" "### Review round 1 — selftest, 2026-01-01" "| Finding | Verdict | Note |" "|---|---|---|" "$@" \
+    >> "$W/specs/plans/0001-plan.md"; }
+lowfix() { round1 "| L-1 Low | real | fix-1 |"; commit "triage"; put app.txt fixed; commit "fix: l-1 [plan 0001/fix-1]"; }
+mkmini() {  # mkmini [header line…]: a mini spec 0001 In progress
+  put specs/active/0001-demo.md "# Spec 0001 — demo" "" "- Status: In progress" "- Mode: lite" \
+    "- Plan: \`specs/plans/0001-plan.md\`" "- Self-critique: done" "$@" "- Source: T-1" "" \
+    "## Changed behavior" "- [ ] CB-1 — it changes" "" "## Preserved behavior" "- [ ] PB-1 — it stays"; }
+minifx() { reset; mkmini "$@"; mkplan 0001 "selftest, 2026-01-01" "$GREEN"; commit "fixture"; lowfix; }
+
+# AC-1: a sensitive area re-reviews a Low/Info-only round that touched code; gate records it
+sfx "$SENS"; lowfix; status
+has "→  REVIEW (fresh session / read-only reviewer)" "fix rounds: sensitive, Low only, code touched → REVIEW"
+has "re-review the fix diff of 'Review round 1" "… on the fix diff"
+has "sensitive area (docs/domain.md): every fix round that touches more than documentation is re-reviewed" "… naming the sensitive area"
+has "read as code: app.txt" "… and the file read as code"
+gate triage 0001 --review
+exits 0 "fix rounds: gate records the second review round"
+plan_file | grep -q "^### Review round 2 — selftest, $TODAY\$"; report $? "… as Review round 2"
+status;            has "→  VERIFY (QA)" "fix rounds: a clean second review → VERIFY"
+sfx; lowfix; status
+has "→  VERIFY (QA)" "fix rounds: the same round outside a sensitive area → VERIFY"
+gate triage 0001 --review
+exits 1 "fix rounds: … where gate refuses a review round"
+
+# AC-2: a fix on documentation only goes on to VERIFY, at any severity, in any area
+for decl in "$SENS" ""; do
+  if [ -n "$decl" ]; then sfx "$decl"; where="sensitive"; else sfx; where="not sensitive"; fi
+  round1 "| M-1 Medium | real | fix-1 |"; commit "triage"; put docs/x.md fixed; commit "fix: m-1 [plan 0001/fix-1]"; status
+  has "→  VERIFY (QA)" "fix rounds ($where): a Medium round fixed in documentation only → VERIFY"
+  has "touched documentation only: VERIFY reads its diff" "… saying why ($where)"
+  gate triage 0001 --review
+  exits 1 "fix rounds ($where): gate refuses a review round there"
+  gate triage 0001 --verify
+  exits 0 "fix rounds ($where): gate records a VERIFY round there"
+done
+
+# AC-3: fail-safe — anything not clearly documentation, or not readable, is code; never VERIFY
+sfx "$SENS"; round1 "| L-1 Low | real | fix-1 |"; commit "triage"; put docs/x.md fixed; put app.txt fixed
+commit "fix: l-1 [plan 0001/fix-1]"; status
+has "→  REVIEW (fresh session" "fix rounds: a fix touching documentation and code is code";  has "read as code: app.txt" "… naming the code file"
+sfx "$SENS"; round1 "| L-1 Low | real | fix-1 |"; commit "triage"
+git -C "$W" -c user.name=selftest -c user.email=selftest@example.invalid commit -q --allow-empty -m "fix: l-1 [plan 0001/fix-1]"; status
+has "→  REVIEW (fresh session" "fix rounds: an empty labeled fix commit is not documentation only"
+has "the fix round's files could not be read: read as code" "… and says why"
+sfx "$SENS"; round1 "| L-1 Low | real | fix-1 |"; commit "triage"; put docs/x.md fixed; commit "fix: l-1 [plan 0001/fix-1]"
+status;            has "→  VERIFY (QA)" "fix rounds: sensitive, the fix on documentation only → VERIFY"
+put app.txt later; commit "tidy, no label"; status
+has "→  REVIEW (fresh session" "fix rounds: an unlabeled code commit after the round is seen"
+sfx "$SENS"; put docs/x.md fixed; commit "fix: l-1 [plan 0001/fix-1]"; put app.txt later; commit "tidy, no label"
+round1 "| L-1 Low | real | fix-1 |"; commit "triage, after the fixes"; status
+has "→  REVIEW (fresh session" "fix rounds: an unlabeled code commit before a table committed later is seen"
+sfx "$SENS"; round1 "| L-1 Low | real | fix-1 |"; put app.txt fixed; commit "triage and an unlabeled change together"
+put docs/x.md fixed; commit "fix: l-1 [plan 0001/fix-1]"; status
+has "→  REVIEW (fresh session" "fix rounds: an unlabeled code change committed with the table is seen";  has "read as code: app.txt" "… and named"
+sfx "$SENS"; round1 "| L-1 Low | real | fix-1 |"; commit "triage"; put docs/x.md fixed; commit "fix: l-1 [plan 0001/fix-1]"
+git -C "$W" mv docs/x.md app.sh; status
+has "→  REVIEW (fresh session" "fix rounds: a staged rename out of docs/ is code"
+sfx "$SENS"; round1 "| L-1 Low | real | fix-9 |"; commit "triage"; status
+has "→  FIX ROUND (Developer)" "fix rounds: a fix-k with no commit stays open";  hasnt "→  VERIFY" "… never VERIFY"
+sfx "$SENS"; lowfix
+rm -rf "$TMP/fr-nogit"; cp -R "$W" "$TMP/fr-nogit"; rm -rf "$TMP/fr-nogit/.git"; run sh "$TMP/fr-nogit/scripts/status"
+has "→  FIX ROUND (Developer)" "fix rounds: without git the fix commits cannot be seen → FIX ROUND"
+has "no git history: status cannot see the fix commits" "… with the reason";  hasnt "→  VERIFY" "… never VERIFY"
+touch -t 202001010000 "$W/app.txt"; before=$(cksum < "$W/.git/index"); status; after=$(cksum < "$W/.git/index")
+[ "$before" = "$after" ]; report $? "fix rounds: status at a closed fix round leaves .git/index untouched"
+
+# AC-4: a mini spec declares it in its header; the template's own line reads as outside
+tl=$(grep '^- Sensitive area:' "$W/specs/TEMPLATE-mini.md")
+[ -n "$tl" ]; report $? "fix rounds: the mini template has a Sensitive area line"
+minifx "$SENS"; status;   has "→  REVIEW (fresh session" "fix rounds: a mini spec declaring an area → REVIEW"
+minifx "$tl"; status;     has "→  VERIFY (QA)" "fix rounds: a mini spec with the template's line → VERIFY"
+minifx; status;           has "→  VERIFY (QA)" "fix rounds: a mini spec with no line → VERIFY"
+minifx '- Sensitive area:'; status
+has "→  REVIEW (fresh session" "fix rounds: an empty value is sensitive (fail closed)"
+
+# AC-5, AC-6: a clean VERIFY is named, recorded, and gate ship says how
+sfx; round1 "| L-2 Low | noise | rationale |"; commit "triage"; status
+has "→  VERIFY (QA)" "clean VERIFY: a review round without real findings → VERIFY"
+has "a clean VERIFY too: ./scripts/gate triage 0001 --verify (no --finding" "clean VERIFY: status names the command"
+status --json;     has '"next":"/verify in a fresh session; then record its round — a clean VERIFY too: ./scripts/gate triage 0001 --verify (no --finding' "clean VERIFY: … in --json next too"
+c0=$(commits); gate ship 0001
+exits 1 "clean VERIFY: gate ship at VERIFY is refused"
+has "a clean VERIFY is recorded with ./scripts/gate triage 0001 --verify (no --finding)" "… naming the command"
+[ "$(commits)" -eq "$c0" ] && [ -z "$(git -C "$W" status --porcelain)" ]; report $? "… and nothing is written"
+gate triage 0001 --verify
+exits 0 "clean VERIFY: recorded with no finding";  has "VERIFY round 1, 0 finding(s)" "… as VERIFY round 1, 0 findings"
+status;            has "→  SHIP (human)" "clean VERIFY: status reads SHIP"
+gate ship 0001
+exits 0 "clean VERIFY: gate ship proceeds"
+rfx auto; round1 "| L-2 Low | noise | rationale |"; commit "triage"; status
+has "./scripts/gate triage 0001 --verify --auto (no --finding" "clean VERIFY (auto): status names the --auto command"
+gate triage 0001 --verify --auto
+exits 0 "clean VERIFY (auto): gate triage --verify --auto records it"
+status;            has "→  SHIP (human)" "clean VERIFY (auto): status reads SHIP"
+appr human
+
 # --- scripts/adopt: from a copy of the core, marked as an unconfigured template (so it runs the
 # same in the template and in a bootstrapped project), with the template's own files beside it ---
 echo "== scripts/adopt =="

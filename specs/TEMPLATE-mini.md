@@ -9,6 +9,7 @@
   <!-- done | pending (<condition>) — as in TEMPLATE.md. -->
   <!-- Open questions: [NEEDS CLARIFICATION: <question>] where the answer will go, as in TEMPLATE.md;
        none may be left at approval. -->
+- Sensitive area: none <!-- or the area's name (docs/domain.md): every fix round that touches more than documentation is then re-reviewed; an empty value reads as sensitive -->
 - Source: <!-- MANDATORY — the work item key (ticket / issue / request id). No key, no mini-spec. -->
 - Design: <!-- UI change only — link to the new design (and the states it changes); never a copy in the repo. -->
 - Supersedes: <!-- optional — <NNNN>/AC-x of the shipped spec whose behavior this replaces. specs/done/ is never edited. -->
