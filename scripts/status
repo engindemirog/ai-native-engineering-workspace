@@ -458,7 +458,7 @@ ROUND
           [ "$rule" -eq 0 ] || next="$next; its findings: TRIAGE — auto, ./scripts/gate triage $n --verify --auto (a Critical finding goes to the human)"
         else
           stage="SHIP"; who="human"
-          next="DoD, tick the proven criteria, move the spec to specs/done/ with Status: Shipped in the PR, merge; an unprovable criterion is moved out, never waived — R-08"
+          next="DoD, tick the proven criteria, move the spec to specs/done/ with Status: Shipped in the pull or merge request (no host: on the branch, ./scripts/ci --base <default branch> green before the merge), merge; an unprovable criterion is moved out, never waived — R-08"
         fi
       fi ;;
     *) stage="unclear: spec status '${st:-none}' is not Draft, Approved or In progress" ;;

@@ -33,12 +33,17 @@
   the server refuses a tag that exists, so a number is given out once.
 - The tags are reservations: never deleted (an abandoned number stays a gap), never moved, never
   pushed with `--tags`. CI does not run for them: `.github/workflows/check.yml` ignores `spec/**`
-  and `adr/**`; on another host, exclude those tags from the pipeline the same way.
+  and `adr/**`; on another host, exclude those tags from the pipeline the same way (`docs/ci/`).
 - Offline, `--offline` takes a local number without reserving it. doctor's number check (CI,
   against the pull request's target) catches a collision; it sees the target as it was when CI
-  last ran, so require branches to be up to date before merge where the host offers it. On GitHub
-  the target is `origin/$GITHUB_BASE_REF`; on another host set `ANEW_TARGET_REF` to the target
-  branch's tip (e.g. `origin/main`) for `./scripts/doctor --strict`.
+  last ran, so require branches to be up to date before merge where the host offers it. doctor
+  reads the target from GitHub, GitLab, Bitbucket and Azure DevOps, else compares with the remote's
+  default branch; elsewhere set `ANEW_TARGET_REF` or run `./scripts/ci --base <target>`.
+
+## CI
+- One line on any host: `./scripts/ci` (doctor --strict, selftest, check), with full history and
+  the target branch fetched. GitHub: `.github/workflows/check.yml`; GitLab, a pre-push hook, a
+  container, no host: `docs/ci/README.md`.
 
 ## Forbidden
 - Direct commits to the default branch.
@@ -54,4 +59,6 @@
 - Always: one narrow commit, `scripts/check` green. A second file or a new test means re-triage.
 
 ## Pull requests
-- PR template checklist completed; `scripts/check` green in CI; squash-merge.
+- The gate list completed (`.github/pull_request_template.md`, or `docs/ship-checklist.md` on any
+  host); `./scripts/ci` green in CI — with no host, `./scripts/ci --base <default branch>` green on
+  the branch before the merge; squash-merge.

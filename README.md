@@ -108,8 +108,9 @@ Each stage is a *segment* with an entry condition and a handoff written to files
 
 Claude Code and Cursor expose these as slash commands, GitHub Copilot as prompt files, Codex as
 project-level skills (`$analyze`, explicit only; it reads `AGENTS.md` natively), and any
-other tool by pasting the prompts (`adapters/generic/README.md`). CI runs `scripts/doctor --strict`,
-so the spec/plan gates hold whichever tool produced the PR.
+other tool by pasting the prompts (`adapters/generic/README.md`). CI runs `scripts/doctor --strict`
+(through `scripts/ci`, on any host or none), so the spec/plan gates hold whichever tool produced
+the change.
 
 ### Two operating modes
 
@@ -179,7 +180,8 @@ branch protection setting makes "no force-push" Enforced for every tool.
 | `extensions/vscode/` | Optional VS Code extension: the whole human part of the process on a screen — set up (adapters, bootstrap), upgrade, start work, approve, triage, ship — read from `scripts/status --json`, every decision written through `scripts/gate` (the one file it writes itself is a deferred finding's backlog entry). Needs Node only to build; using ANEW never does. A team that doesn't want it deletes the folder. |
 | `CHANGELOG.md` | What changed between versions of the workspace, for template users upgrading their copy. |
 | `.anew-version` | The ANEW version this workspace is based on — the starting point of every upgrade (CHANGELOG, "How to upgrade"). `scripts/doctor` prints it. |
-| `.github/` | CI that runs the same `scripts/check`, `scripts/doctor --strict` and `scripts/selftest` + a PR template mirroring the gates. |
+| `.github/` | GitHub CI that runs `scripts/ci` (the same `scripts/doctor --strict`, `scripts/selftest` and `scripts/check`) + a PR template mirroring the gates. |
+| `docs/ci/` | The same verification on any other CI or none: GitLab example, pre-push hook, container runs; `docs/ship-checklist.md` holds the gate list. |
 
 ## Design principles
 

@@ -1016,6 +1016,7 @@ mkplan 0001 "selftest, 2026-01-01" "$GREEN" "" "## Triage" "### Review round 1 �
   "| Finding | Verdict | Note |" "|---|---|---|" "| L-2 Low | noise | rationale |" "" \
   "### VERIFY round 1 — selftest, 2026-01-02" "| Finding | Verdict | Note |" "|---|---|---|" "| 1 Info | noise | ok |"; status
 has "→  SHIP (human)" "status: a VERIFY round without real findings → SHIP"
+has "Shipped in the pull or merge request (no host: on the branch, ./scripts/ci --base <default branch> green before the merge)" "… its next step names no single host (spec 0021)"
 mkplan 0001 "selftest, 2026-01-01" "$GREEN" "" "## Triage" "### Review round 1 — selftest, 2026-01-01" \
   "| Finding | Verdict | Note |" "|---|---|---|" "| L-2 Low | noise | rationale |" "" \
   "### VERIFY round 1 — selftest, 2026-01-02" "| Finding | Verdict | Note |" "|---|---|---|" "| 1 Info | noise | ok |" \
