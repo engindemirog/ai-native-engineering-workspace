@@ -1,6 +1,6 @@
 # Spec 0021 — The same verification on every git host, and with none
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0021-plan.md`
 - Self-critique: done (G-1–G-8 accepted as recommended, one spec, Engin Demiroğ, 2026-12-15)
@@ -74,42 +74,51 @@ when it cannot compare, and wording in status, workflows and docs.
   second to merge takes the next version.
 
 ## Acceptance criteria
-- [ ] AC-1 — `./scripts/ci` in a workspace runs doctor --strict, selftest and (with
+- [x] AC-1 — `./scripts/ci` in a workspace runs doctor --strict, selftest and (with
   `check.conf`) check full, prints one line per step and a verdict, exits 0 when all pass and
   non-zero when one fails — the failing step named; without `check.conf` the check step is shown
   as skipped, as in CI today.
-- [ ] AC-2 — With no host variables and a remote whose default branch is `main`, a branch that
+- [x] AC-2 — With no host variables and a remote whose default branch is `main`, a branch that
   edits a file in `specs/done/` fails `./scripts/ci` (and `doctor --strict`) — as it fails on a
   GitHub pull request today; the same with `ANEW_BASE_REF` or `--base` pointing elsewhere uses
   that ref.
-- [ ] AC-3 — With no host variables, a branch whose spec number another branch already merged into
+- [x] AC-3 — With no host variables, a branch whose spec number another branch already merged into
   the remote's default branch under another name fails `doctor --strict` (number check against
   the default branch's tip).
-- [ ] AC-4 — With a remote but no resolvable comparison branch, `doctor --strict` fails with a line
+- [x] AC-4 — With a remote but no resolvable comparison branch, `doctor --strict` fails with a line
   naming `ANEW_BASE_REF` / `--base`; without `--strict` that line is a warning; with no remote at
   all it is a warning in both modes. On the default branch itself, the comparison is with the
   previous commit.
-- [ ] AC-5 — The GitLab and Bitbucket base variables (G-2) are read like `GITHUB_BASE_REF`
+- [x] AC-5 — The GitLab and Bitbucket base variables (G-2) are read like `GITHUB_BASE_REF`
   (selftest sets each and checks the base doctor used).
-- [ ] AC-6 — `.github/workflows/check.yml` runs `./scripts/ci` for the contract; on a pull request
+- [x] AC-6 — `.github/workflows/check.yml` runs `./scripts/ci` for the contract; on a pull request
   its result equals today's (selftest or a review read: same steps, same base).
-- [ ] AC-7 — `./scripts/ci --description <file>` with a description citing only `CHECK GREEN
+- [x] AC-7 — `./scripts/ci --description <file>` with a description citing only `CHECK GREEN
   (fast, …)` warns as doctor does on GitHub today; with a full line it does not.
-- [ ] AC-8 — The GitLab CI example, the pre-push hook example and the container command call
+- [x] AC-8 — The GitLab CI example, the pre-push hook example and the container command call
   `scripts/ci` and are syntactically valid (the hook runs in selftest against a fixture; the
   GitLab file is valid YAML with the documented job).
-- [ ] AC-9 — status's SHIP step, `workflows/feature-development.md` step 10, `workflows/segments.md`,
+- [x] AC-9 — status's SHIP step, `workflows/feature-development.md` step 10, `workflows/segments.md`,
   `docs/commands.md` and `docs/git.md` name no host-specific step as the only way to ship (a
   review reads them side by side); `docs/commands.md` documents `scripts/ci`.
-- [ ] AC-10 — No regression: `./scripts/ci` green on this branch; the existing selftest unchanged
+- [x] AC-10 — No regression: `./scripts/ci` green on this branch; the existing selftest unchanged
   or only extended.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green (here: `./scripts/ci`, and the extension's `npm test`)
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed; CHANGELOG entry
-- [ ] Spec moved to `.anew-dev/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green (here: `./scripts/ci`, and the extension's `npm test`)
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed; CHANGELOG entry
+- [x] Spec moved to `.anew-dev/done/` (it becomes immutable there)
+
+## Gate records (copied from `.anew-dev/plans/0021-plan.md`)
+- Spec approval: Engin Demiroğ, 2026-12-15 (G-1–G-8 as recommended).
+- Plan: three auto plan-check rounds; round 3 found H-1 (the pre-push hook's selftest writing into the user's repository from a linked worktree), so R-06: approved by Engin Demiroğ, 2026-12-15, with the proposed fix.
+- Review round 1 (auto): M-1, L-1–L-3, I-1, I-2, I-5 real → fix-1 (b14bf95); I-3 deferred (B-51); I-4 noise.
+- Review round 2 (auto): L-1, L-2, I-1–I-3 real → fix-2 (102eac6) — Low and Info, two rounds, then VERIFY.
+- VERIFY round 1 (auto): AC-1–AC-10 PASS at 31cbeae; nine deliberate breaks each turned their tests red; I-1 deferred (B-50 reworded), I-2, I-3 noise.
+- After VERIFY: fix-3 (a080a8e) — selftest fixture clones without `core.autocrlf` (the native Windows run); test-only, nothing reaches a project; selftest 942/0 on Linux and natively on Windows.
+- Ship (human): Engin Demiroğ, 2026-12-15.
 
 ## Self-critique (Analyst, hostile reader) — accepted as recommended, 2026-12-15
 - **G-1 — size.** 10 criteria, near the split line (prompts/spec.md, SIZE). *Recommendation:* keep
@@ -142,8 +151,8 @@ when it cannot compare, and wording in status, workflows and docs.
 ## Scorecard (fill at ship — honest numbers make the process improvable)
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 0 |
+| Fix rounds | 3 (fix-1: review round 1; fix-2: review round 2; fix-3: a test fixture on Windows, after VERIFY) |
+| Review findings: real / noise / deferred | plan check 30 / 0 / 2 over 3 rounds (one High, H-1, to the human); review 12 / 1 / 1 (B-51); VERIFY 0 / 2 / 1 (B-50) |
+| Regressions introduced | 0 shipped; caught during build: a test that passed against the old doctor (M-6 case, strengthened), the Windows-only fixture line endings (fix-3) |
+| Bugs escaped to production | — (at ship) |
