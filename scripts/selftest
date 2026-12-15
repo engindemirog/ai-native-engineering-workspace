@@ -821,6 +821,8 @@ git -C "$H" update-ref -d refs/remotes/origin/main; git -C "$H" update-ref -d re
 hdoc --strict;     exits 1 "a remote without main, master or HEAD, under --strict"
 has "FAIL  no comparison branch: no origin/HEAD, origin/main or origin/master" "… says so, naming the refs"
 hdoc;              exits 0 "… only warns without --strict"; has "WARN  no comparison branch" "… as a WARN"
+run env ANEW_BASE_REF=HEAD sh "$H/scripts/doctor" --strict
+exits 1 "ANEW_BASE_REF set, a remote, no comparison branch, under --strict"; has "number check skipped — no comparison branch" "… the number check is said to be skipped"
 git -C "$H" fetch -q origin
 run env ANEW_TARGET_REF=origin/nosuch sh "$H/scripts/doctor" --strict
 exits 1 "a named target that is not a commit, under --strict"
@@ -938,6 +940,16 @@ tip=$(git -C "$TMP/ppwt" rev-parse HEAD)
 run git -C "$TMP/ppwt" push origin wtb
 has "selftest-gitdir: unset" "pre-push from a linked worktree: GIT_DIR cleared before ci"
 [ "$(git -C "$TMP/ppwt" rev-parse HEAD)" = "$tip" ]; report $? "… and the worktree's branch is untouched"
+# a workspace in a subfolder of its repository: the hook finds it
+QB="$TMP/qs.git"; Q="$TMP/qs"; git init -q --bare "$QB"; git -C "$QB" symbolic-ref HEAD refs/heads/main
+mkdir -p "$Q/ws"; ( cd "$W" && tar -cf - --exclude=.git . ) | ( cd "$Q/ws" && tar -xf - )
+git -C "$Q" init -q; git -C "$Q" config core.autocrlf false; git -C "$Q" config user.name selftest; git -C "$Q" config user.email selftest@example.invalid
+git -C "$Q" add -A; git -C "$Q" commit -qm fixture; git -C "$Q" branch -M main
+git -C "$Q" remote add origin "$QB"; git -C "$Q" push -q origin main; git -C "$Q" remote set-head origin main
+cp "$ROOT/docs/ci/pre-push" "$Q/.git/hooks/pre-push"; chmod +x "$Q/.git/hooks/pre-push"
+git -C "$Q" checkout -q -b sub; stub_selftest "$Q/ws"
+run git -C "$Q" push origin sub
+exits 0 "pre-push: a workspace in a subfolder of the repository is found"; has "ci: green" "… and judged"
 
 echo "== scripts/status =="
 reset; status
@@ -1640,6 +1652,7 @@ grep -q '^Built with ANEW ' "$E/README.md"; report $? "adopt: the README is the 
 chmodline=$(printf '%s\n' "$out" | grep '^  git add --chmod=+x ')
 for s in adopt check doctor gate status; do case " $chmodline " in *" scripts/$s "*) ;; *) chmodline="" ;; esac; done
 [ -n "$chmodline" ]; report $? "adopt: names the line that keeps the scripts executable in a commit"
+case " $chmodline " in *" scripts/ci "*" docs/ci/pre-push "*) r=0 ;; *) r=1 ;; esac; report $r "adopt: … scripts/ci and docs/ci/pre-push too (spec 0021)"
 [ -x "$E/scripts/doctor" ] && [ -x "$E/scripts/gate" ]; report $? "adopt: the scripts stay executable"
 git -C "$E" init -q
 run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$E/scripts/doctor"

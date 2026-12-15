@@ -1,7 +1,9 @@
 # Ship checklist — the gates of a pull or merge request, on any host or none
 
 Copy this list into the request description (GitHub fills it from `.github/pull_request_template.md`,
-which holds the same list), or walk it before a local merge.
+which holds the same list), or walk it before a local merge. "Above" in the list means the request
+description: the plan approval line, the review and triage records and the criterion ↔ evidence
+table go there (or, with no host, are read in the plan and the spec).
 
 ## Gates
 - [ ] Spec was `Approved` before the plan; plan approval is recorded in the plan file (above)

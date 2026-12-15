@@ -164,6 +164,7 @@ if [ "$exe" -eq 1 ]; then
   for f in "$T"/.claude/hooks/*.sh; do
     [ -f "$f" ] && printf ' .claude/hooks/%s' "$(basename "$f")"
   done
+  [ -f "$T/docs/ci/pre-push" ] && printf ' docs/ci/pre-push'
   echo ""
 fi
 } > "$tmp"

@@ -500,14 +500,16 @@ if [ "$in_git" -eq 1 ]; then
   else
     base=HEAD
   fi
-  [ -z "$cmp_why" ] || [ -n "${ANEW_BASE_REF:-}" ] || cmp_gate "no comparison branch: $cmp_why — set ANEW_BASE_REF and ANEW_TARGET_REF, or run ./scripts/ci --base <ref>; compared with HEAD only (uncommitted changes)"
+  if [ -n "$cmp_why" ] && [ -n "${ANEW_BASE_REF:-}" ]; then
+    cmp_gate "number check skipped — no comparison branch: $cmp_why — set ANEW_TARGET_REF, or run ./scripts/ci --base <ref>"
+  elif [ -n "$cmp_why" ]; then cmp_gate "no comparison branch: $cmp_why — set ANEW_BASE_REF and ANEW_TARGET_REF, or run ./scripts/ci --base <ref>; compared with HEAD only (uncommitted changes)"; fi
 fi
 
 # --- numbers against the target (spec 0017, A-2): a spec or ADR number this tree uses under another
 # name than the target does is one number for two pieces of work, made on two branches. The target
-# is $ANEW_TARGET_REF, else the PR target's tip origin/$GITHUB_BASE_REF — its tip, not the
-# merge-base ($ANEW_BASE_REF, the immutability check's): the number may have been taken there after
-# this branch started. None → nothing to compare. A file of the target that this tree also has is
+# is the comparison branch's tip (above, spec 0021) — its tip, not the merge-base (the immutability
+# check's base): the number may have been taken there after this branch started. None → the block
+# above said so. A file of the target that this tree also has is
 # the duplicate check's, above.
 ntarget=${target_named:-$target}
 if [ -n "$ntarget" ] && [ "$in_git" -eq 1 ]; then

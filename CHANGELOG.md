@@ -68,6 +68,9 @@ compares with the right branch on every host — or says it could not, and fails
   refusing the work tree: gate naming `safe.directory`; + untracked new ships for any base (were
   HEAD only); + `ANEW_DESCRIPTION_FILE` (WARN when missing); + requires `scripts/ci` and its
   `docs/commands.md` section.
+- **Git on Windows:** commit the new `scripts/ci` and `docs/ci/pre-push` executable
+  (`git add --chmod=+x scripts/ci docs/ci/pre-push`; adopt and upgrade print the line) —
+  selftest checks both modes.
 - `scripts/ci`: new (above). `scripts/selftest`: clears git's repository variables and the host
   variables at its start; refuses to run inside another selftest (exit 2); host-neutral and ci
   cases. `scripts/status`: SHIP's `next` names the pull or merge request, or with no host

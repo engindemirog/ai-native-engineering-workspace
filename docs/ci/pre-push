@@ -1,8 +1,16 @@
 #!/bin/sh
 # ANEW pre-push hook: the push is refused unless ./scripts/ci is green (docs/ci/README.md).
-# Install: cp docs/ci/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+# Install: cp <workspace>/docs/ci/pre-push "$(git rev-parse --git-path hooks)/pre-push" && chmod +x …
 # In a linked worktree git exports GIT_DIR and friends to hooks: cleared, so every git command
-# below finds its own repository.
+# below finds its own repository. It judges the checked-out tree, not the refs being pushed.
 for v in $(git rev-parse --local-env-vars 2>/dev/null) GIT_WORK_TREE; do unset "$v"; done
-cd "$(git rev-parse --show-toplevel)" || exit 1
+top=$(git rev-parse --show-toplevel) || exit 1
+# The ANEW workspace: the repository root, else the one folder below it that holds scripts/ci.
+WS=$top
+if [ ! -f "$WS/scripts/ci" ]; then
+  ci=$(git -C "$top" ls-files -- '*scripts/ci' | head -n 1)
+  [ -n "$ci" ] || { echo "pre-push: no scripts/ci in this repository" >&2; exit 1; }
+  WS="$top/${ci%scripts/ci}"
+fi
+cd "$WS" || exit 1
 exec ./scripts/ci
