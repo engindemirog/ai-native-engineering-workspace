@@ -5,6 +5,14 @@
 # (docs/testing.md, Evidence policy), asserts on the real output and exit code, and is deleted.
 # Exit 0 = all scenarios pass, exit 1 = at least one failed. Runs in CI next to doctor.
 set -u
+# Hermetic (spec 0021): git's repository variables — exported to hooks in a linked worktree — would
+# point every fixture command at the caller's repository; the host and ANEW variables would steer
+# doctor. All cleared before anything else. Then: no selftest inside a selftest.
+for v in $(git rev-parse --local-env-vars 2>/dev/null) GIT_WORK_TREE; do unset "$v"; done
+unset ANEW_BASE_REF ANEW_TARGET_REF ANEW_DESCRIPTION_FILE GITHUB_BASE_REF GITHUB_EVENT_PATH \
+  CI_MERGE_REQUEST_TARGET_BRANCH_NAME BITBUCKET_PR_DESTINATION_BRANCH SYSTEM_PULLREQUEST_TARGETBRANCH
+if [ -n "${ANEW_SELFTEST_ACTIVE:-}" ]; then echo "selftest: selftest inside selftest — refused" >&2; exit 2; fi
+ANEW_SELFTEST_ACTIVE=1; export ANEW_SELFTEST_ACTIVE
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 passed=0
 failed=0
@@ -485,6 +493,7 @@ doctor --strict;   exits 0 "a missing map name stays a WARN under --strict"
 NG="$TMP/no[git]*"   # glob characters in ROOT are never a pattern
 rm -rf "$NG"; cp -R "$W" "$NG"; rm -rf "$NG/.git"
 run env GIT_CEILING_DIRECTORIES="$TMP" sh "$NG/scripts/doctor"   # no outer repo either
+hasnt "git refuses" "no repository at all: no safe.directory gate (spec 0021)"
 has "names \`test_absent_name\`" "without git: a missing name → WARN"
 hasnt "\`test_present_one\`" "without git: a name in a file is held"
 hasnt "\`sample_test.txt\`" "without git: a basename is held"
@@ -748,6 +757,106 @@ mkplan() { n=$1; a=$2; shift 2; put "specs/plans/$n-plan.md" "# Plan $n — demo
   "## Files to change or add" "- app.txt" "" "## Ordered steps" "1. Write app.txt." "" \
   "## Build evidence" "$@"; }
 GREEN="- CHECK GREEN (full, 1 steps, 1 s) @$BASE"
+
+# --- host-neutral (spec 0021): the comparison branch on any git host, or none. A bare repository is
+# the shared remote; $H is a full clone of it. No host variable is set unless a case sets one. ---
+echo "== host-neutral (spec 0021) =="
+reset
+HB="$TMP/hn.git"; H="$TMP/hn"
+git init -q --bare "$HB"
+git -C "$W" push -q "$HB" HEAD:refs/heads/main
+git -C "$HB" symbolic-ref HEAD refs/heads/main
+git clone -q "$HB" "$H" 2>/dev/null
+git -C "$H" config core.autocrlf false; git -C "$H" config core.safecrlf false
+git -C "$H" config user.name selftest; git -C "$H" config user.email selftest@example.invalid
+hput()    { mkdir -p "$(dirname "$H/$1")"; f=$1; shift; printf '%s\n' "$@" > "$H/$f"; }
+hcommit() { git -C "$H" add -A; git -C "$H" commit -qm "$1"; }
+hdoc()    { run sh "$H/scripts/doctor" "$@"; }
+hput specs/done/0004-old.md '# Spec 0004' '- Status: Shipped' '- [x] AC-1 — x'; hcommit "ship 0004"
+git -C "$H" push -q origin main
+git -C "$H" checkout -q -b feat
+# AC-2: a shipped spec changed on a branch, no host variable — caught against the remote's default
+hput specs/done/0004-old.md '# Spec 0004' '- Status: Shipped' '- [x] AC-1 — x' 'edited'; hcommit "edit shipped"
+hdoc --strict;     exits 1 "no host: a committed edit to a shipped spec on a branch, under --strict"
+has "FAIL  shipped spec changed: specs/done/0004-old.md" "… caught against the remote's default branch"
+run env ANEW_BASE_REF=HEAD sh "$H/scripts/doctor" --strict
+hasnt "shipped spec changed" "ANEW_BASE_REF names the base: HEAD sees no committed edit"
+git -C "$H" reset -q --hard HEAD~1
+hput specs/done/0030-new.md '# Spec 0030' '- Status: Shipped' '- [ ] AC-1 — x'
+run env GITHUB_BASE_REF=main sh "$H/scripts/doctor"
+has "unchecked criterion in a new ship: specs/done/0030-new.md AC-1" "an untracked new ship is judged against a merge-base too (not only HEAD)"
+rm -f "$H/specs/done/0030-new.md"
+# AC-5: the host's target branch, not the default — origin/release holds 0008, origin/main does not
+git -C "$H" checkout -q -b release main
+hput specs/active/0008-paging.md '# Spec 0008' '- Status: Draft'; hcommit "0008 on release"
+git -C "$H" push -q origin release; git -C "$H" checkout -q feat
+hput specs/active/0008-export.md '# Spec 0008' '- Status: Draft'; hcommit "0008 here"
+for hv in GITHUB_BASE_REF CI_MERGE_REQUEST_TARGET_BRANCH_NAME BITBUCKET_PR_DESTINATION_BRANCH SYSTEM_PULLREQUEST_TARGETBRANCH; do
+  val=release; [ "$hv" = SYSTEM_PULLREQUEST_TARGETBRANCH ] && val=refs/heads/release
+  run env "$hv=$val" sh "$H/scripts/doctor" --strict
+  has "FAIL  spec number 0008: specs/active/0008-export.md here, specs/active/0008-paging.md on origin/release" "$hv=$val: the target is origin/release"
+done
+hdoc;              hasnt "spec number 0008" "no host variable: the default branch, which has no 0008"
+git -C "$H" reset -q --hard HEAD~1
+# AC-3: a number the default branch took after this branch began, no host variable
+git -C "$H" checkout -q main
+hput specs/active/0007-paging.md '# Spec 0007' '- Status: Draft'; hcommit "0007 on main"
+git -C "$H" push -q origin main; git -C "$H" checkout -q feat
+hput specs/active/0007-export.md '# Spec 0007' '- Status: Draft'; hcommit "0007 here"
+hdoc --strict;     exits 1 "no host: a number the default branch took, under --strict"
+has "FAIL  spec number 0007: specs/active/0007-export.md here, specs/active/0007-paging.md on origin/main" "… caught on origin/main"
+run env CI_MERGE_REQUEST_TARGET_BRANCH_NAME=main sh "$H/scripts/doctor" --strict
+has "FAIL  spec number 0007: specs/active/0007-export.md here, specs/active/0007-paging.md on origin/main" "GitLab's target variable reads the same"
+git -C "$H" remote set-head origin -d
+hdoc --strict;     has "FAIL  spec number 0007" "without origin/HEAD: origin/main"
+# the remote's choice, as scripts/number makes it: the only remote, whatever its name
+git -C "$H" remote rename origin upstream
+hdoc --strict;     has "specs/active/0007-paging.md on upstream/main" "one remote not named origin: its default branch"
+git -C "$H" remote add other "$HB"
+hdoc --strict;     exits 1 "several remotes, none origin: no comparison, under --strict"
+has "no comparison branch: several remotes, none named origin" "… naming the cause"
+git -C "$H" remote remove other; git -C "$H" remote rename upstream origin
+# AC-4: nothing to compare with is never a pass while there is a remote, or a ref named
+git -C "$H" update-ref -d refs/remotes/origin/main; git -C "$H" update-ref -d refs/remotes/origin/release
+hdoc --strict;     exits 1 "a remote without main, master or HEAD, under --strict"
+has "FAIL  no comparison branch: no origin/HEAD, origin/main or origin/master" "… says so, naming the refs"
+hdoc;              exits 0 "… only warns without --strict"; has "WARN  no comparison branch" "… as a WARN"
+git -C "$H" fetch -q origin
+run env ANEW_TARGET_REF=origin/nosuch sh "$H/scripts/doctor" --strict
+exits 1 "a named target that is not a commit, under --strict"
+has "FAIL  number check skipped — target ref 'origin/nosuch' cannot be resolved" "… no fallthrough to the default branch"
+reset; doctor --strict
+exits 0 "no remote: no comparison only warns, even under --strict"; has "WARN  no comparison branch: no shared remote" "… and is said"
+doctor_ref nosuch-ref --strict
+exits 1 "no remote, an explicit ANEW_TARGET_REF that is not a commit, under --strict"
+run sh -c 'ANEW_BASE_REF=nosuch; export ANEW_BASE_REF; exec sh "$0" --strict' "$W/scripts/doctor"
+exits 1 "no remote, an explicit ANEW_BASE_REF that is not a commit, under --strict"
+has "immutability check skipped — base ref 'nosuch' cannot be resolved" "… named"
+git clone -q --depth 1 "file://$HB" "$TMP/hs" 2>/dev/null
+run sh "$TMP/hs/scripts/doctor" --strict
+exits 1 "a depth-1 clone of the default branch, under --strict"; has "shallow clone" "… says it cannot compare"
+git -C "$H" checkout -q -b side main~1
+hput notes.md side; hcommit side; git -C "$H" push -q origin side; git -C "$H" checkout -q feat
+git clone -q --depth 1 --no-single-branch --branch side "file://$HB" "$TMP/hd" 2>/dev/null
+run sh "$TMP/hd/scripts/doctor" --strict
+exits 1 "diverged branches fetched at depth 1, under --strict"; has "no merge-base of HEAD and origin/main" "… no merge-base, said"
+run env GIT_TEST_ASSUME_DIFFERENT_OWNER=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 sh "$H/scripts/doctor" --strict
+exits 1 "git refusing the work tree, under --strict"; has "git refuses this work tree" "… is a gate"; has "safe.directory" "… naming safe.directory"
+# on the default branch itself: the last commit against its parent
+git -C "$H" checkout -q main
+hput specs/done/0004-old.md '# Spec 0004' '- Status: Shipped' '- [x] AC-1 — x' 'edited on main'; hcommit "edit on main"
+git -C "$H" push -q origin main
+hdoc --strict;     exits 1 "on the default branch, a committed edit to a shipped spec, under --strict"
+has "FAIL  shipped spec changed: specs/done/0004-old.md" "… caught against HEAD^"
+# AC-7: the request description as a file, any host
+reset; printf '%s\n' 'Evidence: CHECK GREEN (fast, 2 steps, 4 s)' > "$TMP/desc.txt"
+run env ANEW_DESCRIPTION_FILE="$TMP/desc.txt" sh "$W/scripts/doctor"
+has "WARN  fast output cited as evidence: the request description" "a description file citing only fast output warns"
+printf '%s\n' 'CHECK GREEN (fast, 2 steps, 4 s) · CHECK GREEN (full, 5 steps, 90 s)' > "$TMP/desc.txt"
+run env ANEW_DESCRIPTION_FILE="$TMP/desc.txt" sh "$W/scripts/doctor"
+hasnt "the request description" "… with full output next to it: no finding"
+run env ANEW_DESCRIPTION_FILE="$TMP/nosuch.txt" sh "$W/scripts/doctor"
+has "WARN  ANEW_DESCRIPTION_FILE names no file" "a description file that is missing is said"
 
 echo "== scripts/status =="
 reset; status
