@@ -3,7 +3,8 @@
 // (Add), or into a new folder that then gets its repository and first commit (New). Pure: the
 // VS Code layer and the tests share it; nothing here touches the network or the disk.
 
-export const DEFAULT_REPOSITORY = 'engindemirog/ai-native-engineering-workspace';
+import { DEFAULT_REPOSITORY, cloneArgs } from '../../shared/release.ts';
+export { DEFAULT_REPOSITORY, cloneArgs }; // extensions/shared/ (spec 0022)
 
 export interface Repository {
   owner: string;
@@ -30,11 +31,6 @@ export function latestTag(body: string): string {
     throw new Error(typeof msg === 'string' ? `GitHub: ${msg}` : 'the releases/latest answer names no release tag');
   }
   return tag;
-}
-
-// git's arguments for the release: one commit deep, the tag only.
-export function cloneArgs(url: string, tag: string, dir: string): string[] {
-  return ['clone', '--quiet', '--depth', '1', '--branch', tag, '--', url, dir];
 }
 
 // The release's own `scripts/adopt`, with the target as one argument.

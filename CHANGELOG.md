@@ -38,6 +38,34 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.2.0 — ANEW into a project, and up to date, with one command
+
+A current release (not in `1.24.x`). Someone who has never used ANEW adds it to a project with one
+command and one confirmation, and takes a later release the same way — no clone to make, no script
+path to type, the same on Windows, macOS and Linux.
+
+- **`npx create-anew init`** (new, npm package `create-anew`): the release of the CLI's version,
+  found by its git tag (any git host; `--from` a mirror, `--to <tag>|latest`), cloned into a temp
+  folder, shown and confirmed once; its own `scripts/adopt` writes the core (existing files kept)
+  and `scripts/init` connects the AI tool the project already uses. Nothing is committed.
+- **`npx create-anew upgrade`**: base and target fetched into `.git/anew-upgrade/`, the target's
+  `scripts/upgrade` run on `chore/anew-<tag>`, then `/upgrade <tag>` in your tool.
+- **`anew <script>`**: the project's own `./scripts/<script>` from any subfolder, on Windows too.
+- **`install.sh`** (new): the same `init` with sh and git only — `curl … | sh -s -- <tag>`.
+- **One copy:** the release and shell code the VS Code extension and the CLI share lives in
+  `extensions/shared/`.
+
+### Upgrading
+
+- Nothing to change in a project: the CLI, `install.sh` and `extensions/shared/` are the template's
+  own and never copied (`scripts/adopt`'s list, selftest checks it). Upgrading to v2.2.0 itself
+  can already use `npx create-anew upgrade`.
+- `.github/workflows/check.yml`: + the `cli` job, every step guarded so it runs only in the
+  template (a project's own `cli/` never triggers it) — take it with the file or leave it out.
+- `README.md` (Quickstart), `docs/commands.md` (+ section G): intent: start with the CLI.
+- `scripts/adopt`: comment only. `scripts/selftest`: + the `cli` job's guards; `cli/` and
+  `install.sh` among the files adopt never writes.
+
 ## v2.1.0 — The same verification on every git host, and with none
 
 A current release (not in `1.24.x`). An ANEW user who does not use GitHub gets the same gates: one
