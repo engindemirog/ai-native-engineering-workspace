@@ -1,0 +1,6 @@
+{
+  "name": "anew-shared",
+  "private": true,
+  "type": "module",
+  "description": "Pure code shared by the VS Code extension and the create-anew CLI (spec 0022). No dependencies, no vscode import."
+}
