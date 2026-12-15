@@ -48,11 +48,15 @@ export async function main(argv: string[], io: Io = stdio, cwd = process.cwd()):
   return runPass(pre.shell, r.root, r.script, rest);
 }
 
+// A rejection from main: a cancelled question exits 130 (review round 1, M-1), anything else 1.
+export function failed(e: unknown, io: Io): number {
+  if (e instanceof Cancelled) { io.err('anew: cancelled — nothing more written'); return 130; }
+  io.err(`anew: ${e instanceof Error ? e.message : String(e)}`);
+  return 1;
+}
+
 // The entry, when run as the bin (not when a test imports it). No top-level await: the bundle is CJS.
 const self = process.argv[1] ?? '';
 if (/(?:anew\.(?:c?js|ts)|create-anew|[\\/]anew)$/.test(self)) {
-  main(process.argv.slice(2)).then((c) => { process.exitCode = c; }, (e: unknown) => {
-    if (e instanceof Cancelled) { process.stderr.write('anew: cancelled — nothing more written\n'); process.exitCode = 130; return; }
-    process.stderr.write(`anew: ${e instanceof Error ? e.message : String(e)}\n`); process.exitCode = 1;
-  });
+  main(process.argv.slice(2)).then((c) => { process.exitCode = c; }, (e: unknown) => { process.exitCode = failed(e, stdio); });
 }

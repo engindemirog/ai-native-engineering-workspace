@@ -3,6 +3,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/engindemirog/ai-native-engineering-workspace/<tag>/install.sh | sh -s -- <tag> [<folder>] [--yes] [--tool <name>] [--from <git url>]
 # The release's own scripts/adopt copies the core (existing files kept); scripts/init connects the
 # AI tool. Nothing is committed. The temp folder always goes. Git Bash, macOS, Linux.
+# ANEW_TTY (tests only): the terminal device questions use, instead of /dev/tty.
 set -eu
 SRC=https://github.com/engindemirog/ai-native-engineering-workspace.git
 TOOLS="claude-code github-copilot cursor codex generic"
