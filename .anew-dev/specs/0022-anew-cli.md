@@ -1,9 +1,9 @@
 # Spec 0022 — ANEW into a project, and up to date, with one command
 
-- Status: Draft
+- Status: Approved
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0022-plan.md`
-- Self-critique: pending
+- Self-critique: done (G-1–G-9 accepted as recommended — package `create-anew`, one spec — Engin Demiroğ, 2026-12-15)
 - Source: the human, 2026-12-15: "Adding ANEW to a project quickly, and taking updates." Chosen:
   a CLI run with `npx` as the primary way, a `curl | sh` installer as the fallback.
 
@@ -110,7 +110,7 @@ so the two read alike.
 - [ ] Docs / ADRs updated; CHANGELOG entry
 - [ ] Spec moved to `.anew-dev/done/` (it becomes immutable there)
 
-## Self-critique (Analyst, hostile reader) — pending the human's answers
+## Self-critique (Analyst, hostile reader) — accepted as recommended, 2026-12-15
 - **G-1 — the package name.** `anew` and `anew-cli` are taken on npm (checked 2026-12-15);
   `create-anew`, `anew-dev`, `anew-workspace` and the scope `@anewdev` are free (a scope needs an
   npm organisation of that name). *Recommendation:* `create-anew` — npm's convention for "start a
