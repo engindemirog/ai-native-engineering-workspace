@@ -87,5 +87,6 @@ for f in "$T"/scripts/*; do
   [ -f "$f" ] || continue
   case "$(basename "$f")" in *.*) ;; *) printf ' scripts/%s' "$(basename "$f")" ;; esac
 done
+[ -f "$T/docs/ci/pre-push" ] && printf ' docs/ci/pre-push'
 echo ""
 echo "Next: ./scripts/init <tool>, then /bootstrap (\$bootstrap in Codex)."

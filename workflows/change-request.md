@@ -44,7 +44,7 @@ Same segments as `feature-development.md` (see `segments.md`), same gates, small
 | **REVIEW** — narrow: the change diff | Reviewer (fresh session / read-only subagent) | `prompts/review.md` | Findings or "clean". Lite: a clean review may carry VERIFY in the same session (one-pass review, `segments.md`). |
 | **TRIAGE** | Human, or the rule | — | **[GATE: approvals]** real / noise / defer / investigate (under `Approvals: auto` the reviewer's recommendations, `feature-development.md` step 7). A Known traps line is recorded as in `feature-development.md`, step 7. |
 | **VERIFY** | QA | `prompts/verify.md` | Criterion ↔ evidence table for changed **and** preserved criteria. **UI change: before/after screenshots are the evidence — agent-captured, judged at SHIP.** |
-| **SHIP** | Human | — | **[GATE: human]** DoD → tick each proven criterion (`[x]`), move out what cannot be proven (R-08, never waived) → mini-spec moves to `specs/done/`, `Status: Shipped`, in the PR → merge. |
+| **SHIP** | Human | — | **[GATE: human]** DoD → tick each proven criterion (`[x]`), move out what cannot be proven (R-08, never waived) → mini-spec moves to `specs/done/`, `Status: Shipped`, in the pull or merge request (no host: `./scripts/ci --base <default branch>` green on the branch) → merge. |
 
 The status machine is the one in `specs/TEMPLATE.md`: Draft → Approved → In progress → Shipped.
 `scripts/doctor` applies the same spec/plan consistency checks to mini-specs.

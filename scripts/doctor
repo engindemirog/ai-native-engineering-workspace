@@ -29,7 +29,7 @@ for f in \
   prompts/README.md prompts/bootstrap.md prompts/clarify.md prompts/spec.md prompts/plan.md \
   prompts/build.md prompts/review.md prompts/verify.md prompts/adr.md prompts/recovery/README.md \
   docs/commands.md \
-  scripts/check
+  scripts/check scripts/ci
 do
   if [ -f "$ROOT/$f" ]; then :; else fail "missing: $f"; fi
 done
@@ -440,16 +440,79 @@ dups=$(for f in "$ROOT/docs/decisions/"[0-9][0-9][0-9][0-9]-*.md; do
 done | sort | uniq -d)
 for n in $dups; do gate "duplicate ADR number $n in docs/decisions/ — one number, two decisions"; done
 
+# --- the comparison branch (spec 0021): one place decides what the number and immutability checks
+# compare with, on any host or none. Target: $ANEW_TARGET_REF as given; else <remote>/<the host's
+# target branch> (GitHub, GitLab, Bitbucket, Azure DevOps); else the shared remote's default branch
+# (<r>/HEAD, <r>/main, <r>/master). A named target that is not a commit never falls through. Base:
+# $ANEW_BASE_REF as given; else the merge-base with the target — HEAD^ on the target itself (the
+# default branch); else HEAD. A check that cannot compare while the repository has a remote, or a
+# ref the user named, is a gate (FAIL under --strict): it is never reported as passed. ---
+in_git=0; has_remote=0; target=""; target_named=""; base=""; base_named=0; cmp_why=""
+iscommit() { git -C "$ROOT" rev-parse --verify --quiet "$1^{commit}" >/dev/null 2>&1; }
+cmp_gate() { if [ "$has_remote" -eq 1 ] || [ "${2:-0}" -eq 1 ]; then gate "$1"; else warn "$1"; fi; }
+if gerr=$(git -C "$ROOT" rev-parse --is-inside-work-tree 2>&1 >/dev/null); then
+  in_git=1
+else
+  case "$gerr" in
+    *safe.directory*|*"dubious ownership"*)
+      gate "git refuses this work tree (dubious ownership): the number and immutability checks cannot run — git config --global --add safe.directory '$ROOT'" ;;
+  esac
+fi
+if [ "$in_git" -eq 1 ]; then
+  remotes=$(git -C "$ROOT" remote 2>/dev/null)
+  [ -n "$remotes" ] && has_remote=1
+  [ -n "$(git -C "$ROOT" for-each-ref --count=1 --format=x refs/remotes/ 2>/dev/null)" ] && has_remote=1
+  rname=origin; several=0
+  if [ -n "$remotes" ] && ! printf '%s\n' "$remotes" | grep -qx origin; then
+    if [ "$(printf '%s\n' "$remotes" | wc -l | tr -d ' ')" -eq 1 ]; then rname=$remotes; else several=1; fi
+  fi
+  host=""
+  for v in "${GITHUB_BASE_REF:-}" "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" "${BITBUCKET_PR_DESTINATION_BRANCH:-}" "${SYSTEM_PULLREQUEST_TARGETBRANCH:-}"; do
+    [ -n "$v" ] && { host=${v#refs/heads/}; break; }
+  done
+  if [ -n "${ANEW_TARGET_REF:-}" ]; then target_named=$ANEW_TARGET_REF
+  elif [ -n "$host" ]; then target_named="$rname/$host"; fi
+  if [ -n "$target_named" ]; then
+    iscommit "$target_named" && target=$target_named
+  else
+    d=$(git -C "$ROOT" symbolic-ref -q --short "refs/remotes/$rname/HEAD" 2>/dev/null)
+    for c in $d "$rname/main" "$rname/master"; do iscommit "$c" && { target=$c; break; }; done
+    if [ -z "$target" ]; then
+      if [ "$several" -eq 1 ]; then cmp_why="several remotes, none named origin"
+      elif [ "$has_remote" -eq 1 ]; then cmp_why="no $rname/HEAD, $rname/main or $rname/master"
+      else cmp_why="no shared remote"; fi
+    fi
+  fi
+  if [ -n "${ANEW_BASE_REF:-}" ]; then
+    base=$ANEW_BASE_REF; base_named=1
+  elif [ -n "$target" ]; then
+    mb=$(git -C "$ROOT" merge-base HEAD "$target" 2>/dev/null)
+    if [ -z "$mb" ]; then
+      cmp_gate "immutability check skipped — no merge-base of HEAD and $target (a shallow clone or unrelated history): fetch full history, or set ANEW_BASE_REF"
+      base=-
+    elif [ "$mb" = "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" ]; then
+      if iscommit HEAD^; then base=$(git -C "$ROOT" rev-parse HEAD^)
+      elif [ "$(git -C "$ROOT" rev-parse --is-shallow-repository 2>/dev/null)" != false ]; then
+        cmp_gate "immutability check skipped — shallow clone: cannot compare the default branch with its previous commit; fetch full history, or set ANEW_BASE_REF"
+        base=-
+      else base=HEAD; fi
+    else base=$mb; fi
+  else
+    base=HEAD
+  fi
+  if [ -n "$cmp_why" ] && [ -n "${ANEW_BASE_REF:-}" ] && [ "$has_remote" -eq 1 ]; then
+    cmp_gate "number check skipped — no comparison branch: $cmp_why — set ANEW_TARGET_REF, or run ./scripts/ci --base <ref>"
+  elif [ -n "$cmp_why" ] && [ -z "${ANEW_BASE_REF:-}" ]; then cmp_gate "no comparison branch: $cmp_why — set ANEW_BASE_REF and ANEW_TARGET_REF, or run ./scripts/ci --base <ref>; compared with HEAD only (uncommitted changes)"; fi
+fi
+
 # --- numbers against the target (spec 0017, A-2): a spec or ADR number this tree uses under another
 # name than the target does is one number for two pieces of work, made on two branches. The target
-# is $ANEW_TARGET_REF, else the PR target's tip origin/$GITHUB_BASE_REF — its tip, not the
-# merge-base ($ANEW_BASE_REF, the immutability check's): the number may have been taken there after
-# this branch started. None → nothing to compare. A file of the target that this tree also has is
+# is the comparison branch's tip (above, spec 0021) — its tip, not the merge-base (the immutability
+# check's base): the number may have been taken there after this branch started. None → the block
+# above said so. A file of the target that this tree also has is
 # the duplicate check's, above.
-ntarget=
-if [ -n "${ANEW_TARGET_REF:-}" ]; then ntarget=$ANEW_TARGET_REF
-elif [ -n "${GITHUB_BASE_REF:-}" ]; then ntarget="origin/$GITHUB_BASE_REF"; fi
-if [ -n "$ntarget" ] && git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+ntarget=${target_named:-$target}
+if [ -n "$ntarget" ] && [ "$in_git" -eq 1 ]; then
   if git -C "$ROOT" rev-parse --verify --quiet "$ntarget^{commit}" >/dev/null 2>&1; then
     # "<kind> <NNNN> <path>" for every numbered spec and ADR, from paths on stdin (no fork per file)
     numbered() { while IFS= read -r p; do
@@ -480,7 +543,8 @@ if [ -n "$ntarget" ] && git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/nul
     for c in $clashes; do gate "$c — two pieces of work, one number: take a new one with ./scripts/number (if the target only renamed that spec, rebase onto the target)"; done
     IFS=$oldifs
   else
-    warn "number check skipped — target ref '$ntarget' cannot be resolved (CI needs fetch-depth: 0)"
+    xn=0; [ -n "${ANEW_TARGET_REF:-}" ] && xn=1
+    cmp_gate "number check skipped — target ref '$ntarget' cannot be resolved: fetch it with full history (CI: fetch-depth: 0), or name another with ANEW_TARGET_REF / ./scripts/ci --base <ref>" "$xn"
   fi
 fi
 
@@ -492,16 +556,9 @@ done
 
 # --- shipped specs are immutable: no edit, deletion or rename under specs/done/ vs a base ref ---
 # gate() = WARN locally, FAIL under --strict (CI). Base ref: $ANEW_BASE_REF, else the merge-base
-# with the PR target ($GITHUB_BASE_REF, needs fetch-depth: 0), else HEAD (catches uncommitted edits).
-if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  if [ -n "${ANEW_BASE_REF:-}" ]; then
-    base="$ANEW_BASE_REF"
-  elif [ -n "${GITHUB_BASE_REF:-}" ]; then
-    base=$(git -C "$ROOT" merge-base HEAD "origin/$GITHUB_BASE_REF" 2>/dev/null || true)
-  else
-    base=HEAD
-  fi
-  if [ -n "$base" ] && git -C "$ROOT" rev-parse --verify --quiet "$base^{commit}" >/dev/null 2>&1; then
+# with the comparison branch (above; HEAD^ on that branch itself), else HEAD (uncommitted edits).
+if [ "$in_git" -eq 1 ] && [ "$base" != - ]; then
+  if [ -n "$base" ] && iscommit "$base"; then
     changes=$(git -C "$ROOT" -c core.quotePath=false diff --relative --name-status -M "$base" -- specs/done/ 2>/dev/null)
     shipped_viol=0
     oldifs=$IFS; IFS='
@@ -527,11 +584,11 @@ if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     # [x]/[X] is ticked; a "sensitive area(s)" declaration makes the spec sensitive unless its
     # value starts with none or n/a.
     # Bytes, not characters (LC_ALL=C): a spec in another encoding is read as it is. Untracked files
-    # count when the base is HEAD (a ship not committed yet). Paths unquoted, workspace-relative. ---
+    # count for any base (a ship not committed yet; spec 0021). Paths unquoted, workspace-relative. ---
     lc_set=${LC_ALL+set}; lc_old=${LC_ALL-}; LC_ALL=C; export LC_ALL
     new_ships=$(git -C "$ROOT" -c core.quotePath=false diff --relative --no-renames --name-status "$base" -- specs/done/ 2>/dev/null \
       | awk -F'\t' '$1 == "A" { print $2 }')
-    [ "$base" = HEAD ] && new_ships="$new_ships
+    new_ships="$new_ships
 $(git -C "$ROOT" -c core.quotePath=false ls-files --others --exclude-standard -- specs/done/ 2>/dev/null)"
     oldifs=$IFS; IFS='
 '
@@ -597,9 +654,9 @@ EOF
     if [ -n "$lc_set" ]; then LC_ALL=$lc_old; else unset LC_ALL; fi
     IFS=$oldifs
   else
-    warn "immutability check skipped — base ref '${base:-?}' cannot be resolved (CI needs fetch-depth: 0)"
+    cmp_gate "immutability check skipped — base ref '${base:-?}' cannot be resolved: fetch full history (CI: fetch-depth: 0), or set ANEW_BASE_REF / ./scripts/ci --base <ref>" "$base_named"
   fi
-else
+elif [ "$in_git" -eq 0 ]; then
   warn "immutability check skipped — not a git repository"
 fi
 
@@ -626,7 +683,7 @@ if [ -d "$ROOT/adapters/claude-code/.claude/commands" ]; then
     x=/$(basename "$c" .md)
     grep -qF "### \`$x\`" "$ROOT/docs/commands.md" 2>/dev/null || { fail "command reference out of date: $x missing from docs/commands.md"; ref_fails=$((ref_fails + 1)); }
   done
-  for s in init adopt upgrade doctor number check residue selftest; do
+  for s in init adopt upgrade doctor number check ci residue selftest; do
     grep -qF "### \`scripts/$s\`" "$ROOT/docs/commands.md" 2>/dev/null || { fail "command reference out of date: scripts/$s missing from docs/commands.md"; ref_fails=$((ref_fails + 1)); }
   done
   [ "$ref_fails" -eq 0 ] && ok "command reference covers every command (docs/commands.md)"
@@ -648,6 +705,14 @@ for s in "$ROOT"/specs/done/*.md; do
 done
 if [ -f "${GITHUB_EVENT_PATH:-}" ] && grep -q '"pull_request"' "$GITHUB_EVENT_PATH" && fast_only "$GITHUB_EVENT_PATH"; then
   warn "fast output cited as evidence: the pull request description shows CHECK GREEN (fast, …) and no (full, …)"
+fi
+# any host or none (spec 0021): the description as a plain-text file, $ANEW_DESCRIPTION_FILE
+if [ -n "${ANEW_DESCRIPTION_FILE:-}" ]; then
+  if [ ! -f "$ANEW_DESCRIPTION_FILE" ]; then
+    warn "ANEW_DESCRIPTION_FILE names no file: $ANEW_DESCRIPTION_FILE — the description was not read"
+  elif fast_only "$ANEW_DESCRIPTION_FILE"; then
+    warn "fast output cited as evidence: the request description shows CHECK GREEN (fast, …) and no (full, …)"
+  fi
 fi
 
 # --- evidence hygiene (docs/testing.md Evidence policy): path checks only, every mode, WARN ---

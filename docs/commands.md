@@ -131,14 +131,22 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   is a gate past approval. Open questions (spec 0018): a `[NEEDS CLARIFICATION: …]` marker in a
   spec in `specs/active/` (not in an HTML comment, a fenced block or backticks; the opening token
   alone counts, so an empty or split marker counts too) warns on a Draft with the count, and is a
-  gate past approval, naming each line. Locally the base is HEAD, so only an uncommitted ship is seen; CI on a
-  pull request sees every new ship.
-  Numbers against the target (spec 0017): with `ANEW_TARGET_REF` (the target's tip — set it on CI
-  hosts other than GitHub, e.g. `origin/main`), or on GitHub `origin/$GITHUB_BASE_REF`, a spec or
+  gate past approval, naming each line.
+  The comparison branch (spec 0021), on any host or none: `ANEW_TARGET_REF`; else the request's
+  target from the host (`GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`,
+  `BITBUCKET_PR_DESTINATION_BRANCH`, `SYSTEM_PULLREQUEST_TARGETBRANCH`) on the shared remote
+  (`origin`, else the only remote); else that remote's default branch. The base: `ANEW_BASE_REF`,
+  else the merge-base with it — on the default branch itself `HEAD^` — else HEAD. Untracked files
+  under `specs/done/` count for any base. A check that cannot compare (no such branch, a shallow
+  clone, git refusing the tree for `safe.directory`, a named ref that is not a commit) is a gate
+  while there is a remote or the ref was named — a FAIL under `--strict`, never a pass; with no
+  remote it warns. `ANEW_DESCRIPTION_FILE` is the request description for fast evidence.
+  Numbers against the target (spec 0017): against the comparison branch's tip, a spec or
   ADR number this tree uses under another name than the target does is a gate — two branches took
   one number; renumber with `scripts/number`. `ANEW_BASE_REF` stays the immutability check's
   merge-base. A spec the target renamed after this branch began reads the same way: rebase.
-- **When to use it:** after bootstrap, before a PR, whenever the workspace feels off.
+- **When to use it:** after bootstrap, before a pull or merge request, whenever the workspace feels
+  off. In CI through `./scripts/ci` (`docs/ci/`).
 - **Reads / writes:** reads the working tree (and git: `specs/done/` against a base ref, spec and
   ADR numbers against the target);
   writes nothing itself; runs the project's prerequisite commands (side-effect free by contract).
@@ -241,8 +249,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
     spec to `specs/done/` and points the plan's `Spec:` line there. A struck id without a target,
     a move doctor would fail (a target that is not a `B-<n>` in the backlog or another spec in
     `specs/active/`; any move in a sensitive-area spec), or a plan whose `Spec:` line does not
-    name the spec, refuses. The scorecard, the PR, the
-    merge and the tag stay with you.
+    name the spec, refuses. The scorecard, the pull or merge request (no host:
+    `./scripts/ci --base <default branch>` green), the merge and the tag stay with you.
 - **`--auto` (spec 0019):** `approve-plan NNNN --auto` and `triage NNNN --review|--verify|--plan
   --auto` record the Approvals rule's decision under the name `auto` (`Approved by / on: auto,
   <date>`, `### … round <n> — auto, <date>`). `triage --plan` writes an independent plan check
@@ -320,6 +328,26 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   `CHECK FAILED (<profile>) requires names no step: <name>`, `… requires has no command: <step>`
   or `… requires line has no ':': <line>` (exit 1).
 - **Common mistake:** citing `CHECK GREEN (fast, …)` as evidence.
+
+### `scripts/ci`
+- **What it does:** the verification every CI runs, on any git host or none (spec 0021): `doctor`
+  (`scripts/doctor --strict`), `selftest`, `check` (`scripts/check` full; skipped while there is no
+  `scripts/check.conf`). Every chosen step runs and shows its output; then one line per step and
+  `ci: green (<n> steps)` or `ci: FAIL — <steps>`. Wiring for any CI or a hook: `docs/ci/`.
+- **When to use it:** as the one command of a CI job (GitHub's `check.yml` calls it, GitLab and
+  others: `docs/ci/README.md`), in a pre-push hook (`docs/ci/pre-push`), and with no git host
+  before a merge: `./scripts/ci --base <default branch>`.
+- **Reads / writes:** `--base <ref>` names the comparison branch (`ANEW_TARGET_REF`; doctor takes
+  the merge-base, and sets an exported `ANEW_BASE_REF` aside); `--description <file>` is the pull
+  or merge request description as plain text (`ANEW_DESCRIPTION_FILE`, read for fast evidence).
+  Step names (`doctor`, `selftest`, `check`) run only those. Writes what its steps write.
+- **Stops at:** `ci: green (<n> steps)` (exit 0) or `ci: FAIL — <steps>` (exit 1).
+- **Lite / Strict:** no difference.
+- **Refusal:** an unknown argument prints the usage (exit 2); `--base` that is not a commit or has
+  no merge-base with HEAD, `--description` that is not a file (exit 2). A selftest started inside
+  a selftest refuses (`selftest inside selftest`).
+- **Common mistake:** a CI clone without full history or without the target branch — doctor then
+  cannot compare, and under `--strict` that is a FAIL, not a pass (`docs/ci/README.md`).
 
 ### `scripts/residue`
 - **What it does:** the residue test (`docs/testing.md`, Resource hygiene) — runs check twice and
@@ -457,7 +485,7 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
 - **When to use it:** after triage is complete. Not needed after a clean one-pass review, whose
   report already holds the table (lite, `workflows/segments.md`).
 - **Reads / writes:** reads the spec, the plan (criterion ↔ test map, `## Triage`), `prompts/verify.md`, test output; writes no production code.
-- **Stops at:** the criterion ↔ evidence table · `Next: SHIP — human (DoD, tick the proven criteria, move spec to specs/done/ with Status: Shipped in the PR, merge)`.
+- **Stops at:** the criterion ↔ evidence table · `Next: SHIP — human (DoD, tick the proven criteria, move spec to specs/done/ with Status: Shipped in the pull or merge request (no host: on the branch, ./scripts/ci --base <default branch> green before the merge), merge; an unprovable criterion is moved out, never waived — R-08)`.
 - **Lite / Strict:** no difference; in strict, QA in a fresh session.
 - **Refusal:** none — a soft check: with no triage record in the plan's `## Triage`, it says so and asks.
 - **Common mistake:** a claim without evidence in the table — that is a gap, and gaps are findings.

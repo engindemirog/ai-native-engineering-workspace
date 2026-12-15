@@ -38,6 +38,49 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.1.0 — The same verification on every git host, and with none
+
+A current release (not in `1.24.x`). An ANEW user who does not use GitHub gets the same gates: one
+command, `./scripts/ci`, runs on any CI, in a pre-push hook, in a container or by hand, and doctor
+compares with the right branch on every host — or says it could not, and fails under `--strict`.
+
+- **`scripts/ci`** (new): `doctor --strict`, `selftest`, `check` (full; skipped before
+  bootstrap); every step runs, one result line each; `--base <ref>`, `--description <file>`.
+- **The comparison branch:** `ANEW_TARGET_REF`, else the request's target from GitHub, GitLab,
+  Bitbucket or Azure DevOps on the shared remote, else that remote's default branch. On the
+  default branch itself the base is `HEAD^`, so a committed ship is judged there too.
+- **No silent pass:** a check that cannot compare — no such branch, a shallow clone, git refusing
+  the tree (`safe.directory`), a named ref that is not a commit — is a gate while there is a remote
+  or the ref was named. Without any remote it warns.
+- **Wiring:** `check.yml` calls `scripts/ci`; `docs/ci/` holds a GitLab example, a pre-push hook
+  and container runs; `docs/ship-checklist.md` the gate list for hosts without PR templates.
+
+### Upgrading
+
+- **Read this first:** a CI where doctor cannot compare now **fails** under `--strict` instead of
+  passing silently — fetch full history and the target branch (`docs/ci/README.md`), or set
+  `ANEW_BASE_REF`. On GitHub, copy the new `check.yml`: push runs then compare with the default
+  branch whatever its name.
+- `scripts/doctor`: behavior: + the comparison branch (above) for the number and immutability
+  checks; + `GITHUB_BASE_REF` is one of four host variables (`refs/heads/` stripped); + a remote
+  without a resolvable comparison branch, a shallow clone, an empty merge-base, a named
+  `ANEW_TARGET_REF`/`ANEW_BASE_REF` that is not a commit: gate (were WARN or a silent HEAD); + git
+  refusing the work tree: gate naming `safe.directory`; + untracked new ships for any base (were
+  HEAD only); + `ANEW_DESCRIPTION_FILE` (WARN when missing); + requires `scripts/ci` and its
+  `docs/commands.md` section.
+- **Git on Windows:** commit the new `scripts/ci` and `docs/ci/pre-push` executable
+  (`git add --chmod=+x scripts/ci docs/ci/pre-push`; adopt and upgrade print the line) —
+  selftest checks both modes.
+- `scripts/ci`: new (above). `scripts/selftest`: clears git's repository variables and the host
+  variables at its start; refuses to run inside another selftest (exit 2); host-neutral and ci
+  cases. `scripts/status`: SHIP's `next` names the pull or merge request, or with no host
+  `./scripts/ci --base <default branch>`.
+- `.github/workflows/check.yml`: intent: the doctor job runs `./scripts/ci doctor selftest`
+  (push: `ANEW_TARGET_REF` = the default branch), the check job `./scripts/ci check`.
+- `docs/ci/` (new), `docs/ship-checklist.md` (new); `docs/commands.md`, `docs/git.md`,
+  `docs/testing.md`, `workflows/feature-development.md`, `workflows/segments.md`, `README.md`:
+  intent: host-neutral ship and CI wording; `scripts/ci` documented.
+
 ## v2.0.1 — The tools follow the fix-round rule and show the clean VERIFY record
 
 A current release (not in `1.24.x`, which has neither `scripts/status` nor `scripts/gate`). A fix:

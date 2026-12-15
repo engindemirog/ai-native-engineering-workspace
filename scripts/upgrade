@@ -137,7 +137,7 @@ while IFS="$TAB" read -r src dst; do
       if [ -e "$p" ]; then echo "replaced $dst"; replaced=$((replaced + 1)); else echo "added    $dst"; added=$((added + 1)); fi
       mkdir -p "$(dirname "$p")"
       cp "$n" "$p"
-      case "$dst" in scripts/*.*) ;; scripts/*|.claude/hooks/*.sh) exe=1 ;; esac
+      case "$dst" in scripts/*.*) ;; scripts/*|.claude/hooks/*.sh|docs/ci/pre-push) exe=1 ;; esac
     else
       rm -f "$p"
       echo "removed  $dst"; removed=$((removed + 1))
@@ -164,6 +164,7 @@ if [ "$exe" -eq 1 ]; then
   for f in "$T"/.claude/hooks/*.sh; do
     [ -f "$f" ] && printf ' .claude/hooks/%s' "$(basename "$f")"
   done
+  [ -f "$T/docs/ci/pre-push" ] && printf ' docs/ci/pre-push'
   echo ""
 fi
 } > "$tmp"

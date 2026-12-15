@@ -1,0 +1,21 @@
+#!/bin/sh
+# ANEW pre-push hook: the push is refused unless ./scripts/ci is green (docs/ci/README.md).
+# Install: cp <workspace>/docs/ci/pre-push "$(git rev-parse --git-path hooks)/pre-push" && chmod +x …
+# In a linked worktree git exports GIT_DIR and friends to hooks: cleared, so every git command
+# below finds its own repository. It judges the checked-out tree, not the refs being pushed.
+for v in $(git rev-parse --local-env-vars 2>/dev/null) GIT_WORK_TREE; do unset "$v"; done
+top=$(git rev-parse --show-toplevel) || exit 1
+# The ANEW workspace: the one folder (the root or below) whose tracked scripts/ci sits next to
+# scripts/doctor and AGENTS.md. None, or several: refuse, naming them — never guess.
+ws=$(git -C "$top" -c core.quotePath=false ls-files -- ':(glob)scripts/ci' ':(glob)**/scripts/ci' \
+  | while IFS= read -r c; do
+      d=${c%scripts/ci}
+      [ -f "$top/${d}scripts/doctor" ] && [ -f "$top/${d}AGENTS.md" ] && printf '%s\n' "${d:-.}"
+    done)
+case "$ws" in
+  "") echo "pre-push: no ANEW workspace here (a tracked scripts/ci next to scripts/doctor and AGENTS.md)" >&2; exit 1 ;;
+  *"
+"*) echo "pre-push: several ANEW workspaces — edit the hook to name one:" $ws >&2; exit 1 ;;
+esac
+cd "$top/$ws" || exit 1
+exec ./scripts/ci
