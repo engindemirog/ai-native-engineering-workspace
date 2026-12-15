@@ -1,6 +1,6 @@
 # Spec 0022 — ANEW into a project, and up to date, with one command
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0022-plan.md`
 - Self-critique: done (G-1–G-9 accepted as recommended — package `create-anew`, one spec — Engin Demiroğ, 2026-12-15)
@@ -81,35 +81,53 @@ so the two read alike.
 - Release: minor version (a new entry point; no rule changes).
 
 ## Acceptance criteria
-- [ ] AC-1 — `anew init` in an empty git repository adds exactly the files `scripts/adopt` adds,
+- [x] AC-1 — `anew init` in an empty git repository adds exactly the files `scripts/adopt` adds,
   writes `.anew-version` with the chosen tag, commits nothing, leaves no temp folder, and ends
   with the "Next:" line; refusing the confirmation writes nothing.
-- [ ] AC-2 — `anew init` in a project with its own `README.md` and `.gitignore` keeps them as
+- [x] AC-2 — `anew init` in a project with its own `README.md` and `.gitignore` keeps them as
   `scripts/adopt` does (no file of the project overwritten).
-- [ ] AC-3 — `anew init` detects each supported tool from its marker files and, on yes, runs
+- [x] AC-3 — `anew init` detects each supported tool from its marker files and, on yes, runs
   `scripts/init <tool>`; with no marker it lists the tools to choose from.
-- [ ] AC-4 — `anew upgrade` from a project on v<base> runs the target's `scripts/upgrade` on
+- [x] AC-4 — `anew upgrade` from a project on v<base> runs the target's `scripts/upgrade` on
   `chore/anew-<tag>`: a file the project changed is never overwritten (kept or listed merge), the
   CHANGELOG headings between base and target are printed, nothing is committed.
-- [ ] AC-5 — `create-anew@<v>` fetches tag v<v>; `--to` and `--from` override; a missing tag is refused
+- [x] AC-5 — `create-anew@<v>` fetches tag v<v>; `--to` and `--from` override; a missing tag is refused
   with the nearest tags named; `latest` is the highest release tag of the source.
-- [ ] AC-6 — On Windows the same `npx create-anew init` works from PowerShell with Git for Windows
+- [x] AC-6 — On Windows the same `npx create-anew init` works from PowerShell with Git for Windows
   installed, and without a POSIX shell or git it stops with a message naming what to install.
-- [ ] AC-7 — `anew status` (and the other scripts) runs `./scripts/status` of the project in the
+- [x] AC-7 — `anew status` (and the other scripts) runs `./scripts/status` of the project in the
   current folder or its parents, with its exit code.
-- [ ] AC-8 — `install.sh <tag>` in an empty git repository produces the same files as `anew init`
+- [x] AC-8 — `install.sh <tag>` in an empty git repository produces the same files as `anew init`
   (compared by the test).
-- [ ] AC-9 — The extension and the CLI use one copy of the shared pure functions (tags, offer,
+- [x] AC-9 — The extension and the CLI use one copy of the shared pure functions (tags, offer,
   headings, shell lookup); the extension's tests still pass.
-- [ ] AC-10 — README's start section leads with `npx create-anew init`, then `install.sh`, then the
+- [x] AC-10 — README's start section leads with `npx create-anew init`, then `install.sh`, then the
   manual clone; `docs/commands.md` documents the CLI.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `./scripts/ci` green, the extension's and the CLI's `npm test` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs / ADRs updated; CHANGELOG entry
-- [ ] Spec moved to `.anew-dev/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `./scripts/ci` green, the extension's and the CLI's `npm test` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs / ADRs updated; CHANGELOG entry
+- [x] Spec moved to `.anew-dev/done/` (it becomes immutable there)
+
+## Gate records (copied from `.anew-dev/plans/0022-plan.md`)
+- Spec approval: Engin Demiroğ, 2026-12-15 (G-1–G-9 as recommended — package `create-anew`, one spec); the `create-anew` wording revised with his approval, 2026-12-15.
+- Plan: two auto plan-check rounds; round 2 clean at Medium and above (A-1–A-7) — approved, auto, 2026-12-15. Built after spec 0021 merged and this branch was rebased (`./scripts/ci` present).
+- Review round 1 (auto): H-1 (install.sh exiting a POSIX sh without a terminal), M-1 (Ctrl-C), L-1, L-2 real → fix-1 (114508e); I-1 deferred (B-55); I-2 noise; traps as A-8.
+- Review round 2 (auto, fix-diff): I-1–I-4 real → fix-2 (9175ccf) — Info only, on to VERIFY.
+- VERIFY round 1 (auto): AC-1–AC-5, AC-7–AC-10 PASS at 9175ccf, eight deliberate breaks each red; AC-6 PASS for `--yes` and the messages, its interactive leg open; L-1 deferred (B-56), I-1 real (B-53 reworded).
+- VERIFY round 2 (auto): AC-6 PASS — QA's own runs in a Windows pseudoconsole (PowerShell y/y and n, Git Bash n) from its own tarball; the maintainer was away, the builder's L-9 run (35ce88c) was rerun, not trusted. I-1 noise.
+- Ship (human): Engin Demiroğ, 2026-12-15. Not part of it: the npm publish (the human's account, `cli/README.md`) and the release tags.
+
+## Scorecard
+| Metric | Value |
+|---|---|
+| Spec revisions | 1 (the package name `create-anew` in the text, approved) |
+| Fix rounds | 2 (fix-1: review round 1; fix-2: review round 2) |
+| Review findings: real / noise / deferred | plan check 28 / 1 / 1 (+2 investigated) over 2 rounds; review 8 / 1 / 1 (B-55); VERIFY 1 / 1 / 1 (B-56) |
+| Regressions introduced | 0 shipped; caught during build: an AC-9 test too strict (names, not definitions), a vacuous install.sh no-terminal test (passed against the broken probe until bash ran in POSIX mode), npx's handling of a bare tarball path (docs) |
+| Bugs escaped to production | — (at ship) |
 
 ## Self-critique (Analyst, hostile reader) — accepted as recommended, 2026-12-15
 - **G-1 — the package name.** `anew` and `anew-cli` are taken on npm (checked 2026-12-15);
