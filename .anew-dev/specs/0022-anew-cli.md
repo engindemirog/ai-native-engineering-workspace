@@ -1,6 +1,6 @@
 # Spec 0022 — ANEW into a project, and up to date, with one command
 
-- Status: Approved
+- Status: In progress
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0022-plan.md`
 - Self-critique: done (G-1–G-9 accepted as recommended — package `create-anew`, one spec — Engin Demiroğ, 2026-12-15)
