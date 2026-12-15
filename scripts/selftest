@@ -858,6 +858,46 @@ hasnt "the request description" "… with full output next to it: no finding"
 run env ANEW_DESCRIPTION_FILE="$TMP/nosuch.txt" sh "$W/scripts/doctor"
 has "WARN  ANEW_DESCRIPTION_FILE names no file" "a description file that is missing is said"
 
+# --- scripts/ci (spec 0021): stubs for doctor, selftest and check report their arguments and
+# environment; the real ci runs them. ---
+echo "== scripts/ci =="
+CI="$TMP/ci"; mkdir -p "$CI/scripts"; cp "$ROOT/scripts/ci" "$CI/scripts/ci"
+for s in doctor selftest check; do
+  printf '%s\n' '#!/bin/sh' "echo \"$s-args: \$* target=\${ANEW_TARGET_REF-unset} base=\${ANEW_BASE_REF-unset} desc=\${ANEW_DESCRIPTION_FILE-unset}\"" "exit \${STUB_$s:-0}" > "$CI/scripts/$s"
+done
+git -C "$CI" init -q; git -C "$CI" add -A; git -C "$CI" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm one
+git -C "$CI" -c user.name=selftest -c user.email=selftest@example.invalid commit -q --allow-empty -m two
+run sh "$CI/scripts/ci"
+exits 0 "ci: every step green"; has "ci: doctor ok" "… doctor ran"; has "doctor-args: --strict" "… with --strict"
+has "ci: selftest ok" "… selftest ran"; has "ci: check skipped (no scripts/check.conf — pre-bootstrap)" "… check skipped before bootstrap"
+has "ci: green (3 steps)" "… and the result line"
+run env STUB_doctor=1 sh "$CI/scripts/ci"
+exits 1 "ci: a failing doctor"; has "ci: FAIL — doctor" "… named in the result"; has "ci: selftest ok" "… and the later steps still ran"
+printf '%s\n' 'step: x' > "$CI/scripts/check.conf"
+run env STUB_check=1 sh "$CI/scripts/ci" check
+exits 1 "ci check: a failing check"; has "ci: FAIL — check" "… named"; hasnt "doctor-args" "step arguments run only those steps"
+rm -f "$CI/scripts/check.conf"
+run sh "$CI/scripts/ci" --nosuch;        exits 2 "ci: an unknown argument"; has "usage: scripts/ci" "… prints the usage"
+run sh "$CI/scripts/ci" --base nosuch;   exits 2 "ci: --base that is not a commit"
+run sh "$CI/scripts/ci" --description "$TMP/nosuch.txt"; exits 2 "ci: --description that is not a file"
+run env ANEW_BASE_REF=elsewhere sh "$CI/scripts/ci" --base HEAD~1 doctor
+has "target=HEAD~1 base=unset" "ci --base: the comparison branch, an exported ANEW_BASE_REF set aside"
+printf '%s\n' 'x' > "$TMP/d.txt"
+run sh "$CI/scripts/ci" --description "$TMP/d.txt" doctor
+has "desc=$TMP/d.txt" "ci --description: the file is handed to doctor"
+# no selftest inside a selftest: a fixture ci with the real selftest; a failing mktemp shows a
+# missing guard at once instead of recursing
+cp "$ROOT/scripts/selftest" "$CI/scripts/selftest"; mkdir -p "$TMP/nomk"
+printf '%s\n' '#!/bin/sh' 'exit 1' > "$TMP/nomk/mktemp"; chmod +x "$TMP/nomk/mktemp"
+run env PATH="$TMP/nomk:$PATH" sh "$CI/scripts/ci" selftest
+has "selftest inside selftest — refused" "a selftest inside a selftest refuses"; hasnt "mktemp failed" "… before it starts"
+m=$(git -C "$ROOT" ls-files -s scripts/ci | cut -c1-6); [ "$m" = 100755 ]; report $? "scripts/ci is committed executable (100755, got '$m')"
+# AC-2 through ci: a shipped spec edited on a branch, no host variable
+git -C "$H" checkout -q -b feat2 main~1
+hput specs/done/0004-old.md '# Spec 0004' '- Status: Shipped' 'edited on feat2'; hcommit "edit"
+run sh "$H/scripts/ci" doctor
+exits 1 "ci doctor: a shipped spec edited on a branch, no host"; has "ci: FAIL — doctor" "… is a FAIL"
+
 echo "== scripts/status =="
 reset; status
 exits 0 "status: empty workspace";                has "no work yet — start with /new-feature or /analyze" "status: empty state is named"

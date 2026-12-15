@@ -311,6 +311,26 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   or `… requires line has no ':': <line>` (exit 1).
 - **Common mistake:** citing `CHECK GREEN (fast, …)` as evidence.
 
+### `scripts/ci`
+- **What it does:** the verification every CI runs, on any git host or none (spec 0021): `doctor`
+  (`scripts/doctor --strict`), `selftest`, `check` (`scripts/check` full; skipped while there is no
+  `scripts/check.conf`). Every chosen step runs and shows its output; then one line per step and
+  `ci: green (<n> steps)` or `ci: FAIL — <steps>`. Wiring for any CI or a hook: `docs/ci/`.
+- **When to use it:** as the one command of a CI job (GitHub's `check.yml` calls it, GitLab and
+  others: `docs/ci/README.md`), in a pre-push hook (`docs/ci/pre-push`), and with no git host
+  before a merge: `./scripts/ci --base <default branch>`.
+- **Reads / writes:** `--base <ref>` names the comparison branch (`ANEW_TARGET_REF`; doctor takes
+  the merge-base, and sets an exported `ANEW_BASE_REF` aside); `--description <file>` is the pull
+  or merge request description as plain text (`ANEW_DESCRIPTION_FILE`, read for fast evidence).
+  Step names (`doctor`, `selftest`, `check`) run only those. Writes what its steps write.
+- **Stops at:** `ci: green (<n> steps)` (exit 0) or `ci: FAIL — <steps>` (exit 1).
+- **Lite / Strict:** no difference.
+- **Refusal:** an unknown argument prints the usage (exit 2); `--base` that is not a commit or has
+  no merge-base with HEAD, `--description` that is not a file (exit 2). A selftest started inside
+  a selftest refuses (`selftest inside selftest`).
+- **Common mistake:** a CI clone without full history or without the target branch — doctor then
+  cannot compare, and under `--strict` that is a FAIL, not a pass (`docs/ci/README.md`).
+
 ### `scripts/residue`
 - **What it does:** the residue test (`docs/testing.md`, Resource hygiene) — runs check twice and
   names every process check left running, judged by its parent chain. What other sessions or the

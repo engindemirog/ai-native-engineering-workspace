@@ -29,7 +29,7 @@ for f in \
   prompts/README.md prompts/bootstrap.md prompts/clarify.md prompts/spec.md prompts/plan.md \
   prompts/build.md prompts/review.md prompts/verify.md prompts/adr.md prompts/recovery/README.md \
   docs/commands.md \
-  scripts/check
+  scripts/check scripts/ci
 do
   if [ -f "$ROOT/$f" ]; then :; else fail "missing: $f"; fi
 done
@@ -681,7 +681,7 @@ if [ -d "$ROOT/adapters/claude-code/.claude/commands" ]; then
     x=/$(basename "$c" .md)
     grep -qF "### \`$x\`" "$ROOT/docs/commands.md" 2>/dev/null || { fail "command reference out of date: $x missing from docs/commands.md"; ref_fails=$((ref_fails + 1)); }
   done
-  for s in init adopt upgrade doctor number check residue selftest; do
+  for s in init adopt upgrade doctor number check ci residue selftest; do
     grep -qF "### \`scripts/$s\`" "$ROOT/docs/commands.md" 2>/dev/null || { fail "command reference out of date: scripts/$s missing from docs/commands.md"; ref_fails=$((ref_fails + 1)); }
   done
   [ "$ref_fails" -eq 0 ] && ok "command reference covers every command (docs/commands.md)"
