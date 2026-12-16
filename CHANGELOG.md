@@ -43,7 +43,8 @@ file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2�
 A current release (not in `1.24.x`). On Windows (Git Bash) every started process costs about
 20–66 ms, and one selftest run started 52,825 of them. Measured, the same Windows machine idle:
 the selftest took 2027 s at v2.3.0 and **1479 s** now (−27%; doctor's section 681 → 303 s); in a
-Linux container it starts **40,093** processes instead of 52,825. No check, output or rule changes.
+Linux container it starts **40,093** processes instead of 52,825. No behavior, output or rule changes;
+no check removed or weakened.
 
 - **`scripts/doctor`** takes file names with the shell's parameter expansion instead of
   `basename`/`dirname`, reads `docs/commands.md` once for the command-reference check, and reads

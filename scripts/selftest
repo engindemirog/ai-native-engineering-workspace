@@ -2215,8 +2215,11 @@ defs=$(grep -E '^(has|hasnt)\(\)' "$ROOT/scripts/selftest")
 ! printf '%s\n' "$defs" | grep -qE '\| *grep|grep -'; report $? "has and hasnt start no grep"
 r=$(grep -vE '^[[:space:]]*#' "$ROOT/scripts/doctor" | grep -nE '(^|[^[:alnum:]_])(basename|dirname)([^[:alnum:]_]|$)')
 [ -z "$r" ]; report $? "doctor calls neither basename nor dirname${r:+: $r}"
-r=$(grep -nF -e 'allow_implicit_invocation: false' -e '### \`' "$ROOT/scripts/doctor" | grep -vE '^[0-9]+:[[:space:]]*#' | grep -w grep)
-[ -z "$r" ]; report $? "doctor's parity and reference loops start no grep${r:+: $r}"
+# the whole region, from holds() to the reference loop's verdict (VERIFY L-1: grep behind a variable)
+r=$(sed -n '/^holds() /,/command reference covers every command/p' "$ROOT/scripts/doctor")
+n=$(printf '%s\n' "$r" | grep -c 'command reference covers every command')
+r=$(printf '%s\n' "$r" | grep -vE '^[[:space:]]*#' | grep -n grep)
+[ "$n" -eq 1 ] && [ -z "$r" ]; report $? "doctor's parity and reference loops start no grep${r:+: $r}"
 r=$(sed -n '/^holds() /,/}$/p' "$ROOT/scripts/doctor")
 [ -n "$r" ] && ! printf '%s\n' "$r" | grep -qE '\| *grep|grep -'; report $? "doctor's holds() is there and starts no grep"
 r=$( out="a${NL}b"; has "a${NL}b" probe )

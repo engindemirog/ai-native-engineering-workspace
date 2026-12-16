@@ -59,14 +59,14 @@ Deliberately not done here (G-1):
    same output as before, and the same exit code.
 6. **Guarded against coming back.** A selftest check fails if `has`/`hasnt` start a process again,
    or if `scripts/doctor` calls `basename` or `dirname` again.
-8. **doctor's per-command loops start no process per command.** The adapter-parity loop reads each
-   Codex skill's `agents/openai.yaml` with the shell's `read`, and the command-reference loop
-   reads `docs/commands.md` once and matches each heading with `case`, instead of a `grep` per
-   command. The answer is the same for every file, as with requirement 5.
 7. **Measured and written down.** The plan's build evidence records, before and after, on the same
    Windows machine and in node:24: the process count (one strace count in node:24) and the
    selftest's total and per-section time on Windows. The CHANGELOG states the measured result.
    B-59 records what is left, with the numbers, for steps 2 and 3.
+8. **doctor's per-command loops start no process per command.** The adapter-parity loop reads each
+   Codex skill's `agents/openai.yaml` with the shell's `read`, and the command-reference loop
+   reads `docs/commands.md` once and matches each heading with `case`, instead of a `grep` per
+   command. The answer is the same for every file, as with requirement 5.
 
 ## User experience
 none — no user interface and no changed output. The visible change is time: the selftest, and
