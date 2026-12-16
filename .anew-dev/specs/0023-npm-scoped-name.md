@@ -1,9 +1,9 @@
 # Spec 0023 — The CLI under a name npm accepts: `@anewdev/create-anew` (mini)
 
-- Status: Draft
+- Status: Approved
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0023-plan.md`
-- Self-critique: pending (the human's answer to G-1–G-6)
+- Self-critique: done (G-1–G-6 accepted as recommended — Engin Demiroğ, 2026-12-16)
 - Sensitive area: none
 - Source: the human, 2026-12-16 — the first `npm publish` of v2.2.0 was refused:
   `403 Forbidden - PUT https://registry.npmjs.org/create-anew - Package name too similar to existing
@@ -56,7 +56,7 @@ use it, so the first published version works as written. Nothing about what the 
 - [ ] Criterion ↔ evidence table complete for CB-* **and** PB-*
 - [ ] Spec moved to `specs/done/` (immutable there)
 
-## Self-critique (Analyst, hostile reader)
+## Self-critique (Analyst, hostile reader) — accepted as recommended, 2026-12-16
 - **G-1 — version.** *Recommendation:* v2.2.1, a fix: no new command or flag; the v2.2.0 tag
   stays (never on npm), the CLI 2.2.1 fetches tag v2.2.1.
 - **G-2 — the command form we document.** `npm init @anewdev/anew` also reaches the package but
