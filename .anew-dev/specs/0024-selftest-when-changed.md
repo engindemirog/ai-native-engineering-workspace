@@ -1,6 +1,6 @@
 # Spec 0024 — The self-test runs when what it tests changed
 
-- Status: Approved
+- Status: In progress
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0024-plan.md`
 - Self-critique: done (G-1–G-7 accepted as recommended — Engin Demiroğ, 2026-12-16)
