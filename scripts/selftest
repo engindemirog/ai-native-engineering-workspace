@@ -12,7 +12,7 @@ set -u
 # a workspace file outside it is added here (and to the direct-read table in the INPUT case).
 INPUT='AGENTS.md README.md CHANGELOG.md .anew-version .gitattributes .gitignore .github docs workflows
 prompts scripts adapters specs/TEMPLATE.md specs/TEMPLATE-mini.md specs/backlog.md
-specs/active/README.md specs/done/README.md specs/plans/README.md specs/plans/TEMPLATE.md'
+specs/active/README.md specs/done/README.md specs/plans/README.md specs/plans/TEMPLATE.md .anew-dev/README.md'
 case "${1:-}" in
   --input) echo "# anew selftest input"; for p in $INPUT; do echo "$p"; done; exit 0 ;;
   "") ;;
@@ -1035,6 +1035,16 @@ run sh "$H/scripts/ci" doctor
 hasnt "ci: selftest" "ci doctor: no selftest line when the selftest is not chosen"
 # the shared remote's main as it was: later cases count from main~1
 git -C "$H" checkout -q -f main; git -C "$H" reset -q --hard HEAD~1; git -C "$H" push -q -f origin main
+# AC-7: the rule is written where ci and the selftest are described; no "runs on every CI run" left
+for fl in "docs/commands.md|ci: selftest skipped (ANEW files unchanged since <base>)" "docs/commands.md|ANEW_SELFTEST=always" \
+          "docs/ci/README.md|ci: selftest skipped (ANEW files unchanged since <base>)" "docs/ci/README.md|ANEW_SELFTEST=always" \
+          "workflows/upgrade.md|the selftest run directly always runs" "CHANGELOG.md|ANEW_SELFTEST=always"; do
+  f=${fl%%|*}; t=${fl#*|}; out=$f
+  # CHANGELOG.md is the template's own (never adopted): checked in the template only (.anew-dev/)
+  [ "$f" = CHANGELOG.md ] && [ ! -f "$ROOT/.anew-dev/README.md" ] && continue; grep -qF -- "$t" "$ROOT/$f"; report $? "selftest rule: $f says '$t'"
+done
+out=$(grep -nE 'CI runs it after doctor|Runs in CI\.|Runs in CI next to doctor' "$ROOT/docs/commands.md" "$ROOT/scripts/selftest" "$ROOT/README.md" 2>/dev/null | grep -v 'grep -nE')
+[ -z "$out" ]; report $? "selftest rule: no text still says the selftest runs on every CI run"
 
 # --- the wiring (spec 0021): GitHub's workflow calls scripts/ci; the other hosts' files exist ---
 echo "== CI wiring (spec 0021) =="

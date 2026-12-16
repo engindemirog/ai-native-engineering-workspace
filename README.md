@@ -264,14 +264,14 @@ branch protection setting makes "no force-push" Enforced for every tool.
 | `scripts/status` | Where every piece of work stands: one row per spec with its stage, who acts next and the next step, read from the files. Warns when the build evidence is older than the code, or approved content changed after approval. Read-only; `--json` for tools. |
 | `scripts/gate` | Writes a gate decision (approve-spec, approve-plan, triage, ship) — a human's, or with `--auto` the Approvals rule's for approve-plan and triage — in the form a hand edit takes, checks it, and commits it. Only at its stage, read from `scripts/status`. |
 | `scripts/number` | The next spec or ADR number, reserved on the shared git remote as the tag `spec/NNNN` or `adr/NNNN` (any git host): two people starting work at the same time never get the same number. Every new spec and `/adr` run it. |
-| `scripts/selftest` | Proves `scripts/check`, `scripts/doctor`, `scripts/residue`, `scripts/status`, `scripts/gate`, `scripts/adopt`, `scripts/upgrade` and `scripts/number` behave as documented: every scenario in a throwaway copy outside the repo. Runs in CI. |
+| `scripts/selftest` | Proves `scripts/check`, `scripts/doctor`, `scripts/residue`, `scripts/status`, `scripts/gate`, `scripts/adopt`, `scripts/upgrade` and `scripts/number` behave as documented: every scenario in a throwaway copy outside the repo. Through `scripts/ci`, runs when the files it tests changed (`ANEW_SELFTEST=always` forces it). |
 | `scripts/init` | Installs an adapter; keeps existing files unless `--force`. |
 | `scripts/upgrade` | The mechanical part of an upgrade, run as the new release's copy: every ANEW file the project never changed replaced, added or removed; the rest kept, or listed to merge for `/upgrade`. |
 | `cli/`, `install.sh` | The `@anewdev/create-anew` npm package (`npx @anewdev/create-anew init` · `upgrade` · `anew <script>`) and its Node-free fallback: fetch a release by its git tag, ask once, run its own `scripts/adopt`, `scripts/upgrade` and `scripts/init`. Template-own: never copied into a project. |
 | `extensions/vscode/` | Optional VS Code extension: the whole human part of the process on a screen — set up (adapters, bootstrap), upgrade, start work, approve, triage, ship — read from `scripts/status --json`, every decision written through `scripts/gate` (the one file it writes itself is a deferred finding's backlog entry). Needs Node only to build; using ANEW never does. A team that doesn't want it deletes the folder. |
 | `CHANGELOG.md` | What changed between versions of the workspace, for template users upgrading their copy. |
 | `.anew-version` | The ANEW version this workspace is based on — the starting point of every upgrade (CHANGELOG, "How to upgrade"). `scripts/doctor` prints it. |
-| `.github/` | GitHub CI that runs `scripts/ci` (the same `scripts/doctor --strict`, `scripts/selftest` and `scripts/check`) + a PR template mirroring the gates. |
+| `.github/` | GitHub CI that runs `scripts/ci` (the same `scripts/doctor --strict`, `scripts/selftest` when ANEW's files changed, and `scripts/check`) + a PR template mirroring the gates. |
 | `docs/ci/` | The same verification on any other CI or none: GitLab example, pre-push hook, container runs; `docs/ship-checklist.md` holds the gate list. |
 
 ## Design principles
