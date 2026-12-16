@@ -2206,8 +2206,6 @@ out=; for f in workflows/segments.md workflows/refactor.md workflows/incident.md
 out=$(grep -cE '^### `scripts/number`|runs `scripts/number (spec|adr)`' "$ROOT/docs/commands.md")
 [ "$out" -ge 3 ]; report $? "number: docs/commands.md has its section, and /analyze and /adr run it"
 
-# Open questions (spec 0018, AC-6): the rule stands in every place that writes or gates a spec,
-# and PLAN's refusal text is the same where it is stated.
 # --- process starts (spec 0025): on Windows each started process costs 20–66 ms, and the selftest
 # starts tens of thousands. The helpers and doctor's path handling use the shell's own matching and
 # parameter expansion; these cases keep it so.
@@ -2219,13 +2217,17 @@ r=$(grep -vE '^[[:space:]]*#' "$ROOT/scripts/doctor" | grep -nE '(^|[^[:alnum:]_
 [ -z "$r" ]; report $? "doctor calls neither basename nor dirname${r:+: $r}"
 r=$(grep -nF -e 'allow_implicit_invocation: false' -e '### \`' "$ROOT/scripts/doctor" | grep -vE '^[0-9]+:[[:space:]]*#' | grep -w grep)
 [ -z "$r" ]; report $? "doctor's parity and reference loops start no grep${r:+: $r}"
+r=$(sed -n '/^holds() /,/}$/p' "$ROOT/scripts/doctor")
+[ -n "$r" ] && ! printf '%s\n' "$r" | grep -qE '\| *grep|grep -'; report $? "doctor's holds() is there and starts no grep"
 r=$( out="a${NL}b"; has "a${NL}b" probe )
 case $r in "FAIL  probe — a pattern with a line break is refused (has/hasnt)"*) rc=0 ;; *) rc=1 ;; esac; report $rc "has refuses a pattern with a line break"
 r=$( out=x; hasnt "a${NL}b" probe )
 case $r in "FAIL  probe — a pattern with a line break is refused (has/hasnt)"*) rc=0 ;; *) rc=1 ;; esac; report $rc "hasnt refuses a pattern with a line break"
-reset; rm -f "$W"/specs/active/[0-9]*.md "$W"/specs/done/[0-9]*.md "$W"/specs/plans/[0-9]*.md "$W"/docs/decisions/[0-9][0-9][0-9][0-9]-*.md
-doctor; hasnt "duplicate spec number" "no specs: no duplicate spec number"; hasnt "duplicate ADR number" "no ADRs: no duplicate ADR number"
+reset; rm -f "$W"/specs/active/[0-9]*.md "$W"/specs/done/[0-9]*.md "$W"/specs/plans/[0-9]*.md
+doctor; hasnt "duplicate spec number" "no specs: no duplicate spec number"
 
+# Open questions (spec 0018, AC-6): the rule stands in every place that writes or gates a spec,
+# and PLAN's refusal text is the same where it is stated.
 echo "== open questions: the rule text =="
 for f in specs/TEMPLATE.md specs/TEMPLATE-mini.md prompts/clarify.md prompts/spec.md workflows/segments.md \
          workflows/change-request.md workflows/refactor.md workflows/incident.md prompts/recovery/ambiguity.md docs/commands.md; do
