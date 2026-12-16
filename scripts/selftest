@@ -702,6 +702,7 @@ fi
 if [ -f "$ROOT/.anew-dev/README.md" ] && [ -f "$ROOT/CHANGELOG.md" ]; then
   out="changelog: $(sed -n 's/^## \(v[0-9][0-9.]*\) .*/\1/p' "$ROOT/CHANGELOG.md" | head -n 1) · .anew-version: $(head -n 1 "$ROOT/.anew-version" 2>/dev/null | tr -d '\r')"
   [ "${out%% ·*}" = "changelog: ${out##*.anew-version: }" ]; report $? "template: .anew-version matches the newest CHANGELOG entry"
+  tmpl_ver=1
 fi
 
 reset; rm -f "$W/docs/testing.md"
@@ -1742,6 +1743,7 @@ if [ -f "$ROOT/.anew-dev/README.md" ]; then
   while IFS='|' read -r f t; do
     [ -n "$f" ] || continue
     out=$(grep -c -F -- "$t" "$ROOT/$f" 2>&1); [ "${out:-0}" -gt 0 ] 2>/dev/null; report $? "auto gates: the rule is written in $f ($t)"
+    tmpl_scan=$((tmpl_scan + 1))
   done <<'SCAN'
 AGENTS.md|**Approvals: auto**
 AGENTS.md|by the recorded result of an independent plan check
@@ -2214,6 +2216,12 @@ for f in workflows/segments.md docs/commands.md; do
   out=$f; grep -qF 'Spec has open questions — [NEEDS CLARIFICATION] at <lines>; resolve them in ANALYZE first.' "$ROOT/$f"
   report $? "open questions: PLAN's refusal is written in $f"
 done
+
+# AC-8 (B-60, fix-1 L-1): in the template the template-only checks ran — a guard that is wrong the
+# other way would drop them silently
+if [ -f "$ROOT/.anew-dev/README.md" ]; then
+  [ "${tmpl_ver:-0}" -eq 1 ] && [ "${tmpl_scan:-0}" -ge 30 ]; report $? "template: the template-only checks ran (version ${tmpl_ver:-0}, rule-text ${tmpl_scan:-0})"
+fi
 
 echo "== selftest: $passed passed, $failed failed =="
 [ "$failed" -eq 0 ] || exit 1
