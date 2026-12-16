@@ -2217,6 +2217,8 @@ defs=$(grep -E '^(has|hasnt)\(\)' "$ROOT/scripts/selftest")
 ! printf '%s\n' "$defs" | grep -qE '\| *grep|grep -'; report $? "has and hasnt start no grep"
 r=$(grep -vE '^[[:space:]]*#' "$ROOT/scripts/doctor" | grep -nE '(^|[^[:alnum:]_])(basename|dirname)([^[:alnum:]_]|$)')
 [ -z "$r" ]; report $? "doctor calls neither basename nor dirname${r:+: $r}"
+r=$(grep -nF -e 'allow_implicit_invocation: false' -e '### \`' "$ROOT/scripts/doctor" | grep -vE '^[0-9]+:[[:space:]]*#' | grep -w grep)
+[ -z "$r" ]; report $? "doctor's parity and reference loops start no grep${r:+: $r}"
 r=$( out="a${NL}b"; has "a${NL}b" probe )
 case $r in "FAIL  probe — a pattern with a line break is refused (has/hasnt)"*) rc=0 ;; *) rc=1 ;; esac; report $rc "has refuses a pattern with a line break"
 r=$( out=x; hasnt "a${NL}b" probe )

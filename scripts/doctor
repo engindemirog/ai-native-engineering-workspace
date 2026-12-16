@@ -693,6 +693,10 @@ fi
 # Runs only where adapters/ exists (the template, and repos that kept it). Missing = FAIL: README
 # promises the same commands in every tool. A Codex skill must also stay explicit-only, or Codex
 # could start a gated stage on its own.
+# holds <file> <text>: a line of <file> holds <text>, as grep -qsF finds it — with the shell's own
+# read and matching, no process per call (spec 0025). A missing or unreadable file holds nothing.
+holds() { [ -f "$1" ] && [ -r "$1" ] || return 1
+  while IFS= read -r _l || [ -n "$_l" ]; do case $_l in *"$2"*) return 0 ;; esac; done < "$1"; return 1; }
 if [ -d "$ROOT/adapters/claude-code/.claude/commands" ]; then
   parity_fails=0
   for c in "$ROOT/adapters/claude-code/.claude/commands/"*.md; do
@@ -701,19 +705,20 @@ if [ -d "$ROOT/adapters/claude-code/.claude/commands" ]; then
     [ -f "$ROOT/adapters/cursor/commands/$x.md" ] || { fail "adapter parity: $x missing in cursor"; parity_fails=$((parity_fails + 1)); }
     [ -f "$ROOT/adapters/github-copilot/prompts/$x.prompt.md" ] || { fail "adapter parity: $x missing in github-copilot"; parity_fails=$((parity_fails + 1)); }
     [ -f "$ROOT/adapters/codex/skills/$x/SKILL.md" ] || { fail "adapter parity: $x missing in codex"; parity_fails=$((parity_fails + 1)); }
-    grep -qs "allow_implicit_invocation: false" "$ROOT/adapters/codex/skills/$x/agents/openai.yaml" || [ ! -f "$ROOT/adapters/codex/skills/$x/SKILL.md" ] || { fail "adapter parity: codex skill $x is not explicit-only (agents/openai.yaml)"; parity_fails=$((parity_fails + 1)); }
+    holds "$ROOT/adapters/codex/skills/$x/agents/openai.yaml" "allow_implicit_invocation: false" || [ ! -f "$ROOT/adapters/codex/skills/$x/SKILL.md" ] || { fail "adapter parity: codex skill $x is not explicit-only (agents/openai.yaml)"; parity_fails=$((parity_fails + 1)); }
   done
   [ "$parity_fails" -eq 0 ] && ok "adapter parity: every Claude Code command exists for Cursor, Copilot and Codex"
   # Command reference (docs/commands.md) has a section for every command and script — a reference
   # that falls behind the commands is worse than none.
   ref_fails=0
+  ref=$(cat "$ROOT/docs/commands.md" 2>/dev/null)   # read once; each heading is matched below
   for c in "$ROOT/adapters/claude-code/.claude/commands/"*.md; do
     [ -f "$c" ] || continue
     x=${c##*/}; x=/${x%.md}
-    grep -qF "### \`$x\`" "$ROOT/docs/commands.md" 2>/dev/null || { fail "command reference out of date: $x missing from docs/commands.md"; ref_fails=$((ref_fails + 1)); }
+    case $ref in *"### \`$x\`"*) ;; *) false ;; esac || { fail "command reference out of date: $x missing from docs/commands.md"; ref_fails=$((ref_fails + 1)); }
   done
   for s in init adopt upgrade doctor number check ci residue selftest; do
-    grep -qF "### \`scripts/$s\`" "$ROOT/docs/commands.md" 2>/dev/null || { fail "command reference out of date: scripts/$s missing from docs/commands.md"; ref_fails=$((ref_fails + 1)); }
+    case $ref in *"### \`scripts/$s\`"*) ;; *) false ;; esac || { fail "command reference out of date: scripts/$s missing from docs/commands.md"; ref_fails=$((ref_fails + 1)); }
   done
   [ "$ref_fails" -eq 0 ] && ok "command reference covers every command (docs/commands.md)"
 fi

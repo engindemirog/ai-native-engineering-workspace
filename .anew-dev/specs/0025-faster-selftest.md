@@ -4,6 +4,10 @@
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0025-plan.md` (after approval)
 - Self-critique: done (G-1–G-6 accepted as recommended — Engin Demiroğ, 2026-12-16)
+- Revised after approval (Engin Demiroğ, 2026-12-16, in BUILD): + requirement 8 and AC-7 — doctor's
+  adapter-parity and command-reference loops. Measured after steps 1–3: 52,825 → 46,278 process
+  starts (6,547 fewer, short of AC-5's 10,000); doctor's two loops start about 6,400 more (a `grep`
+  per command per run), the same kind of change
 - Source: B-59 and the human, 2026-12-16: "measure first, start with B-59." Measured at `c535a04`
   (v2.3.0):
   - `scripts/selftest` takes 1847 s on Windows (Git Bash, 1063 checks, 0 failed) and 94 s in a
@@ -55,6 +59,10 @@ Deliberately not done here (G-1):
    same output as before, and the same exit code.
 6. **Guarded against coming back.** A selftest check fails if `has`/`hasnt` start a process again,
    or if `scripts/doctor` calls `basename` or `dirname` again.
+8. **doctor's per-command loops start no process per command.** The adapter-parity loop reads each
+   Codex skill's `agents/openai.yaml` with the shell's `read`, and the command-reference loop
+   reads `docs/commands.md` once and matches each heading with `case`, instead of a `grep` per
+   command. The answer is the same for every file, as with requirement 5.
 7. **Measured and written down.** The plan's build evidence records, before and after, on the same
    Windows machine and in node:24: the process count (one strace count in node:24) and the
    selftest's total and per-section time on Windows. The CHANGELOG states the measured result.
@@ -88,6 +96,9 @@ doctor in every ci run, finish sooner, most on Windows.
 - [ ] AC-5 — Measured, on the same machine, before (`c535a04`) and after: the process count in
   node:24 falls by at least 10,000, and the Windows selftest's total and per-section times are
   recorded in the plan. The CHANGELOG v2.3.1 entry states the measured numbers.
+- [ ] AC-7 — doctor's adapter-parity and command-reference loops start no `grep`: per run, one
+  read of `docs/commands.md` and none per command. A selftest check fails if either loop runs
+  `grep` again. AC-2's comparison covers their output.
 - [ ] AC-6 — B-59 is updated with the measured result and what remains (status, parallel
   sections), each with its process count, so the next step is decided on numbers.
 
