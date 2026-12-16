@@ -1,6 +1,6 @@
 # Spec 0025 — A faster self-test: fewer process starts
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0025-plan.md` (after approval)
 - Self-critique: done (G-1–G-6 accepted as recommended — Engin Demiroğ, 2026-12-16)
@@ -82,32 +82,49 @@ doctor in every ci run, finish sooner, most on Windows.
 - Release: v2.3.1 (G-6).
 
 ## Acceptance criteria
-- [ ] AC-1 — `has` and `hasnt` start no process. For every pattern the selftest passes, they give
+- [x] AC-1 — `has` and `hasnt` start no process. For every pattern the selftest passes, they give
   the same answer as `printf '%s\n' "$out" | grep -qF -- "$1"` did. A pattern with a line break is
   refused with a clear `FAIL` that names the helper, and the selftest passes none.
-- [ ] AC-2 — `scripts/doctor` calls neither `basename` nor `dirname`. For every fixture the
+- [x] AC-2 — `scripts/doctor` calls neither `basename` nor `dirname`. For every fixture the
   selftest builds, doctor's output and exit code are byte-for-byte what they were at `c535a04`.
   This is shown by running the selftest's doctor scenarios with the old and the new doctor and
   comparing every output.
-- [ ] AC-3 — The selftest's check names are the same as at `c535a04`, apart from the checks added
+- [x] AC-3 — The selftest's check names are the same as at `c535a04`, apart from the checks added
   by this spec, and every check passes on Windows and in node:24 (the full run).
-- [ ] AC-4 — A selftest check fails if `has` or `hasnt` contains `grep`, or if `scripts/doctor`
+- [x] AC-4 — A selftest check fails if `has` or `hasnt` contains `grep`, or if `scripts/doctor`
   contains a `basename` or `dirname` command.
-- [ ] AC-5 — Measured, on the same machine, before (`c535a04`) and after: the process count in
+- [x] AC-5 — Measured, on the same machine, before (`c535a04`) and after: the process count in
   node:24 falls by at least 10,000, and the Windows selftest's total and per-section times are
   recorded in the plan. The CHANGELOG v2.3.1 entry states the measured numbers.
-- [ ] AC-7 — doctor's adapter-parity and command-reference loops start no `grep`: per run, one
+- [x] AC-7 — doctor's adapter-parity and command-reference loops start no `grep`: per run, one
   read of `docs/commands.md` and none per command. A selftest check fails if either loop runs
   `grep` again. AC-2's comparison covers their output.
-- [ ] AC-6 — B-59 is updated with the measured result and what remains (status, parallel
+- [x] AC-6 — B-59 is updated with the measured result and what remains (status, parallel
   sections), each with its process count, so the next step is decided on numbers.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
+
+## Gate records (copied from `.anew-dev/plans/0025-plan.md`)
+- Spec: approved by Engin Demiroğ, 2026-12-16 (G-1–G-6 as recommended); revised in BUILD (+ requirement 8, AC-7), Engin Demiroğ, 2026-12-16
+- Plan: auto, 2026-12-16 — plan check round 1: M-1–M-3, L-1, L-2 real, fixed in the plan; round 2 clean at Medium and above (A-1, A-2); A-3 (AC-7) in BUILD
+- Review round 1 (auto): clean at Medium and above; L-1, L-2, I-1 real (fix-1)
+- VERIFY round 1 (auto): AC-1–AC-7 PASS at 0b4309a; L-1, I-3 real (fix-2); I-1, I-2, I-4 noise
+- VERIFY round 2 (auto): fix-2 PASS; I-5 noise
+- Ship: Engin Demiroğ, 2026-12-16
+
+## Scorecard
+| Metric | Value |
+|---|---|
+| Spec revisions | 1 (+ requirement 8 / AC-7 in BUILD: steps 1–3 measured 6,547 fewer process starts, short of 10,000) |
+| Fix rounds | 2 (fix-1: review L-1, L-2, I-1; fix-2: VERIFY L-1, I-3 — all in guards and wording, none in behavior) |
+| Review findings: real / noise / deferred | plan check 8 / 1 / 0 over 2 rounds; review 3 / 0 / 0; VERIFY 2 / 4 / 0 |
+| Regressions introduced | 0 shipped; 2 caught during build (a JS `$'` replacement garbled the selftest; the direct-read guard read `"$ROOT/.."` as a read) |
+| Bugs escaped to production | — (at ship) |
 
 ## Self-critique (Analyst, hostile reader) — accepted as recommended, 2026-12-16
 - **G-1 — how much in this spec.** Three steps were measured: (1) the builtin replacements here,
