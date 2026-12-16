@@ -3,7 +3,8 @@
 # Exit 0 = healthy (warnings allowed), exit 1 = broken structure.
 # --strict: spec/plan gate violations (see workflows/segments.md) become FAIL — used by CI.
 # --print-base: only the comparison base, one line (spec 0024; scripts/ci reads it).
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+case $0 in */*) ROOT=${0%/*} ;; *) ROOT=. ;; esac
+ROOT=$(CDPATH= cd -- "$ROOT/.." && pwd)
 fails=0
 warns=0
 strict=0
@@ -313,7 +314,7 @@ plans_checked=0
 for p in "$ROOT/specs/plans/"[0-9]*-plan.md; do
   [ -f "$p" ] || continue
   plans_checked=$((plans_checked + 1))
-  n=$(basename "$p" | sed 's/-plan\.md$//')
+  n=${p##*/}; n=${n%-plan.md}
   spec=""
   for s in "$ROOT/specs/active/$n-"*.md "$ROOT/specs/done/$n-"*.md; do
     [ -f "$s" ] && { spec="$s"; break; }
@@ -396,7 +397,7 @@ map_held() {
 map_checked=0
 for p in "$ROOT/specs/plans/"[0-9]*-plan.md; do
   [ -f "$p" ] || continue
-  n=$(basename "$p" | sed 's/-plan\.md$//')
+  n=${p##*/}; n=${n%-plan.md}
   active=0
   for s in "$ROOT/specs/active/$n-"*.md; do [ -f "$s" ] && active=1; done
   [ "$active" -eq 1 ] || continue
@@ -425,7 +426,7 @@ for s in "$ROOT/specs/active/"[0-9]*.md; do
   [ -f "$s" ] || continue
   grep -q '^## Preserved behavior' "$s" || continue
   minis=$((minis + 1))
-  n=$(basename "$s" | sed 's/-.*//')
+  n=${s##*/}; n=${n%%-*}
   source=$(grep -m1 '^- Source:' "$s" | sed 's/<!--.*-->//g; s/^- Source:[[:space:]]*//; s/[[:space:]]*$//')
   [ -n "$source" ] || warn "mini-spec $n has no Source work item (specs/TEMPLATE-mini.md requires one)"
 done
@@ -440,8 +441,8 @@ for s in "$ROOT/specs/active/"[0-9]*.md; do
   case "$sc" in [Pp][Ee][Nn][Dd][Ii][Nn][Gg]*) ;; *) continue ;; esac
   st=$(grep -m1 '^- Status:' "$s" | sed 's/<!--.*-->//g; s/^- Status:[[:space:]]*//; s/[[:space:]]*$//')
   case "$st" in
-    Approved|"In progress") gate "self-critique still $sc on a spec past approval: specs/active/$(basename "$s") (status: $st)" ;;
-    *) warn "self-critique $sc: specs/active/$(basename "$s")" ;;
+    Approved|"In progress") gate "self-critique still $sc on a spec past approval: specs/active/${s##*/} (status: $st)" ;;
+    *) warn "self-critique $sc: specs/active/${s##*/}" ;;
   esac
 done
 
@@ -496,7 +497,7 @@ for s in "$ROOT/specs/active/"[0-9]*.md; do
   ls=$(nc_lines "$s" | tr '\n' ',' | sed 's/,$//')
   [ -n "$ls" ] || continue
   nc_found=1
-  f="specs/active/$(basename "$s")"
+  f="specs/active/${s##*/}"
   st=$(grep -m1 '^- Status:' "$s" | tr -d '\r' | sed 's/<!--.*-->//g; s/^- Status:[[:space:]]*//; s/[[:space:]]*$//')
   case "$st" in
     Approved|"In progress")
@@ -516,11 +517,11 @@ IFS=$oldifs
 
 # --- spec numbering: one NNNN per piece of work; a duplicate is a twin spec ---
 dups=$(for f in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
-  [ -f "$f" ] && basename "$f" | sed 's/[-.].*//'
+  [ -f "$f" ] && { n=${f##*/}; printf '%s\n' "${n%%[-.]*}"; }
 done | sort | uniq -d)
 for n in $dups; do gate "duplicate spec number $n (twin spec) across specs/active/ and specs/done/"; done
 dups=$(for f in "$ROOT/docs/decisions/"[0-9][0-9][0-9][0-9]-*.md; do
-  [ -f "$f" ] && basename "$f" | cut -c1-4
+  [ -f "$f" ] && { n=${f##*/}; printf '%s\n' "${n%"${n#????}"}"; }
 done | sort | uniq -d)
 for n in $dups; do gate "duplicate ADR number $n in docs/decisions/ — one number, two decisions"; done
 
@@ -579,7 +580,7 @@ fi
 # --- shipped specs must say so ---
 for s in "$ROOT/specs/done/"[0-9]*.md; do
   [ -f "$s" ] || continue
-  grep -q '^- Status:[[:space:]]*Shipped' "$s" || warn "specs/done/$(basename "$s") is not marked 'Status: Shipped'"
+  grep -q '^- Status:[[:space:]]*Shipped' "$s" || warn "specs/done/${s##*/} is not marked 'Status: Shipped'"
 done
 
 # --- shipped specs are immutable: no edit, deletion or rename under specs/done/ vs a base ref ---
@@ -623,7 +624,7 @@ $(git -C "$ROOT" -c core.quotePath=false ls-files --others --exclude-standard --
     for f in $new_ships; do
       case "$f" in specs/done/[0-9]*.md) ;; *) continue ;; esac
       [ -f "$ROOT/$f" ] || continue
-      self=$(basename "$f" | sed 's/-.*//')
+      self=${f##*/}; self=${self%%-*}
       # Sensitive: a line that starts (after bullet / emphasis) with "sensitive area(s)" and a
       # separator (: — -); its value, past emphasis, quotes or brackets, starts with none or n/a,
       # or the spec is sensitive (an empty value too).
@@ -696,7 +697,7 @@ if [ -d "$ROOT/adapters/claude-code/.claude/commands" ]; then
   parity_fails=0
   for c in "$ROOT/adapters/claude-code/.claude/commands/"*.md; do
     [ -f "$c" ] || continue
-    x=$(basename "$c" .md)
+    x=${c##*/}; x=${x%.md}
     [ -f "$ROOT/adapters/cursor/commands/$x.md" ] || { fail "adapter parity: $x missing in cursor"; parity_fails=$((parity_fails + 1)); }
     [ -f "$ROOT/adapters/github-copilot/prompts/$x.prompt.md" ] || { fail "adapter parity: $x missing in github-copilot"; parity_fails=$((parity_fails + 1)); }
     [ -f "$ROOT/adapters/codex/skills/$x/SKILL.md" ] || { fail "adapter parity: $x missing in codex"; parity_fails=$((parity_fails + 1)); }
@@ -708,7 +709,7 @@ if [ -d "$ROOT/adapters/claude-code/.claude/commands" ]; then
   ref_fails=0
   for c in "$ROOT/adapters/claude-code/.claude/commands/"*.md; do
     [ -f "$c" ] || continue
-    x=/$(basename "$c" .md)
+    x=${c##*/}; x=/${x%.md}
     grep -qF "### \`$x\`" "$ROOT/docs/commands.md" 2>/dev/null || { fail "command reference out of date: $x missing from docs/commands.md"; ref_fails=$((ref_fails + 1)); }
   done
   for s in init adopt upgrade doctor number check ci residue selftest; do
