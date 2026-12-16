@@ -29,6 +29,7 @@ ANEW_SELFTEST_ACTIVE=1; export ANEW_SELFTEST_ACTIVE
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 passed=0
 failed=0
+tmpl_ver=0; tmpl_scan=0   # the template-only checks that ran (AC-8 of spec 0024); never from the caller
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/anew-selftest.XXXXXX") || { echo "selftest: mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
@@ -2220,7 +2221,8 @@ done
 # AC-8 (B-60, fix-1 L-1): in the template the template-only checks ran — a guard that is wrong the
 # other way would drop them silently
 if [ -f "$ROOT/.anew-dev/README.md" ]; then
-  [ "${tmpl_ver:-0}" -eq 1 ] && [ "${tmpl_scan:-0}" -ge 30 ]; report $? "template: the template-only checks ran (version ${tmpl_ver:-0}, rule-text ${tmpl_scan:-0})"
+  rows=$(awk "/<<'SCAN'\$/ { on = 1; next } on && /^SCAN\$/ { exit } on && NF { n++ } END { print n + 0 }" "$ROOT/scripts/selftest")
+  [ "$tmpl_ver" -eq 1 ] && [ "$rows" -gt 0 ] && [ "$tmpl_scan" -eq "$rows" ]; report $? "template: the template-only checks ran (version $tmpl_ver, rule-text $tmpl_scan of $rows)"
 fi
 
 echo "== selftest: $passed passed, $failed failed =="
