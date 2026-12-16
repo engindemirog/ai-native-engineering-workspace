@@ -3,13 +3,26 @@
 # behave as documented.
 # Every scenario runs in a throwaway copy of this workspace in a temp dir OUTSIDE the repo
 # (docs/testing.md, Evidence policy), asserts on the real output and exit code, and is deleted.
-# Exit 0 = all scenarios pass, exit 1 = at least one failed. Runs in CI next to doctor.
+# Exit 0 = all scenarios pass, exit 1 = at least one failed. Through scripts/ci it runs when its
+# input (INPUT below) changed against the comparison base (spec 0024); run directly, always.
+# --input: prints INPUT (a marker line, then one pathspec per line) and exits — scripts/ci reads it.
 set -u
+# INPUT (spec 0024): every workspace file the selftest copies or reads — the one definition. The
+# fixtures below are built from it; scripts/ci compares it with the comparison base. A new read of
+# a workspace file outside it is added here (and to the direct-read table in the INPUT case).
+INPUT='AGENTS.md README.md CHANGELOG.md .anew-version .gitattributes .gitignore .github docs workflows
+prompts scripts adapters specs/TEMPLATE.md specs/TEMPLATE-mini.md specs/backlog.md
+specs/active/README.md specs/done/README.md specs/plans/README.md specs/plans/TEMPLATE.md'
+case "${1:-}" in
+  --input) echo "# anew selftest input"; for p in $INPUT; do echo "$p"; done; exit 0 ;;
+  "") ;;
+  *) echo "usage: scripts/selftest [--input]" >&2; exit 2 ;;
+esac
 # Hermetic (spec 0021): git's repository variables — exported to hooks in a linked worktree — would
 # point every fixture command at the caller's repository; the host and ANEW variables would steer
 # doctor. All cleared before anything else. Then: no selftest inside a selftest.
 for v in $(git rev-parse --local-env-vars 2>/dev/null) GIT_WORK_TREE; do unset "$v"; done
-unset ANEW_BASE_REF ANEW_TARGET_REF ANEW_DESCRIPTION_FILE GITHUB_BASE_REF GITHUB_EVENT_PATH \
+unset ANEW_BASE_REF ANEW_TARGET_REF ANEW_DESCRIPTION_FILE ANEW_SELFTEST GITHUB_BASE_REF GITHUB_EVENT_PATH \
   CI_MERGE_REQUEST_TARGET_BRANCH_NAME BITBUCKET_PR_DESTINATION_BRANCH SYSTEM_PULLREQUEST_TARGETBRANCH
 if [ -n "${ANEW_SELFTEST_ACTIVE:-}" ]; then echo "selftest: selftest inside selftest — refused" >&2; exit 2; fi
 ANEW_SELFTEST_ACTIVE=1; export ANEW_SELFTEST_ACTIVE
@@ -299,7 +312,7 @@ exits 0 "residue (Windows): no MSYS ps still measures"; has "  not from check  8
 # every bootstrapped project.
 W="$TMP/ws"
 mkdir -p "$W"
-( cd "$ROOT" && git ls-files --cached --others --exclude-standard ) \
+( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT ) \
   | grep -E '^(AGENTS\.md|README\.md|\.anew-version|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$W" && tar -xf - )
 git -C "$W" init -q
@@ -850,6 +863,37 @@ hput specs/done/0004-old.md '# Spec 0004' '- Status: Shipped' '- [x] AC-1 — x'
 git -C "$H" push -q origin main
 hdoc --strict;     exits 1 "on the default branch, a committed edit to a shipped spec, under --strict"
 has "FAIL  shipped spec changed: specs/done/0004-old.md" "… caught against HEAD^"
+# --print-base (spec 0024, AC-3, AC-4): the base doctor's own checks use, one line; none <reason>
+# wherever it cannot compare (scripts/ci then runs the selftest)
+pbase() { run sh "$1/scripts/doctor" --print-base; }
+pbase "$H"
+exits 0 "print-base"; [ "$out" = "base $(git -C "$H" rev-parse HEAD^)" ]; report $? "print-base on the default branch itself: HEAD^"
+git -C "$H" checkout -q feat
+pbase "$H"; mb=$(git -C "$H" merge-base HEAD origin/main)
+[ "$out" = "base $mb" ]; report $? "print-base on a branch: the merge-base with the remote's default branch"
+hdoc; has "shipped specs unchanged vs $mb" "… the same base doctor's immutability check names"
+run env ANEW_TARGET_REF=origin/release sh "$H/scripts/doctor" --print-base
+[ "$out" = "base $(git -C "$H" merge-base HEAD origin/release)" ]; report $? "print-base: ANEW_TARGET_REF names the target (ci --base)"
+run env GITHUB_BASE_REF=release sh "$H/scripts/doctor" --print-base
+[ "$out" = "base $(git -C "$H" merge-base HEAD origin/release)" ]; report $? "print-base: the host's target branch"
+run env ANEW_BASE_REF=HEAD~1 sh "$H/scripts/doctor" --print-base
+[ "$out" = "base $(git -C "$H" rev-parse HEAD~1)" ]; report $? "print-base: ANEW_BASE_REF names the base"
+run env ANEW_BASE_REF=nosuch sh "$H/scripts/doctor" --print-base
+[ "$out" = "none base ref 'nosuch' cannot be resolved" ]; report $? "print-base: an ANEW_BASE_REF that is not a commit → none"
+run env ANEW_TARGET_REF=nosuch sh "$H/scripts/doctor" --print-base
+[ "$out" = "none target 'nosuch' cannot be resolved" ]; report $? "print-base: an ANEW_TARGET_REF that is not a commit → none"
+pbase "$TMP/hs"; [ "$out" = "none shallow clone" ]; report $? "print-base: a depth-1 clone of the default branch → none"
+pbase "$TMP/hd"; [ "$out" = "none no merge-base with origin/main" ]; report $? "print-base: no merge-base → none"
+pbase "$W"; [ "$out" = "none no comparison branch: no shared remote" ]; report $? "print-base: no remote → none"
+rm -rf "$TMP/pb-nogit"; cp -R "$W" "$TMP/pb-nogit"; rm -rf "$TMP/pb-nogit/.git"
+pbase "$TMP/pb-nogit"; [ "$out" = "none not a git work tree" ]; report $? "print-base: no git → none"
+RB="$TMP/pr.git"; R="$TMP/pr"; git init -q --bare "$RB"; git -C "$RB" symbolic-ref HEAD refs/heads/main
+mkdir -p "$R"; ( cd "$W" && tar -cf - --exclude=.git . ) | ( cd "$R" && tar -xf - )
+git -C "$R" init -q -b main 2>/dev/null || { git -C "$R" init -q; git -C "$R" checkout -q -b main; }
+git -C "$R" add -A; git -C "$R" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm root
+git -C "$R" remote add origin "$RB"; git -C "$R" push -q origin main 2>/dev/null; git -C "$R" fetch -q origin
+pbase "$R"; [ "$out" = "none no previous commit" ]; report $? "print-base: the default branch at its root commit → none"
+hdoc; [ -z "$(printf '%s\n' "$out" | grep -e '--print-base' -e '^base ' -e '^none ')" ]; report $? "doctor without --print-base prints no base line"
 # AC-7: the request description as a file, any host
 reset; printf '%s\n' 'Evidence: CHECK GREEN (fast, 2 steps, 4 s)' > "$TMP/desc.txt"
 run env ANEW_DESCRIPTION_FILE="$TMP/desc.txt" sh "$W/scripts/doctor"
@@ -859,6 +903,27 @@ run env ANEW_DESCRIPTION_FILE="$TMP/desc.txt" sh "$W/scripts/doctor"
 hasnt "the request description" "… with full output next to it: no finding"
 run env ANEW_DESCRIPTION_FILE="$TMP/nosuch.txt" sh "$W/scripts/doctor"
 has "WARN  ANEW_DESCRIPTION_FILE names no file" "a description file that is missing is said"
+
+# --- the selftest's input (spec 0024, AC-6): INPUT is the one definition. The three fixtures are
+# built from it (their copy pipelines read ls-files -- $INPUT), and every workspace file this
+# script reads is inside it. A new read of a workspace file through a loop or a git command is
+# added to the table below; literal "$ROOT/<path>" reads are found in the source. ---
+echo "== the selftest's input (spec 0024) =="
+run sh "$ROOT/scripts/selftest" --input
+exits 0 "selftest --input, also inside a selftest"; [ "$(printf '%s\n' "$out" | head -n 1)" = "# anew selftest input" ]; report $? "… its first line is the marker"
+[ "$(printf '%s\n' "$out" | sed 1d | tr '\n' ' ' | sed 's/ $//')" = "$(echo $INPUT)" ]; report $? "… then INPUT, one pathspec per line"
+run sh "$ROOT/scripts/selftest" --nosuch; exits 2 "selftest with another argument"
+pat="-- \$""INPUT )"; n=$(grep -cF -- "$pat" "$ROOT/scripts/selftest")
+[ "$n" -eq 3 ]; report $? "the doctor, adopt and upgrade fixtures are built from INPUT (3 copy pipelines, got $n)"
+full=$(cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT | grep -c '^workflows/')
+red=$(cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $(echo $INPUT | sed 's/ workflows / /') | grep -c '^workflows/')
+[ "$full" -gt 0 ] && [ "$red" -eq 0 ]; report $? "a fixture built from INPUT without workflows/ has none of it ($full → $red)"
+in_input() { for p in $INPUT; do case "$1" in "$p"|"$p"/*) return 0 ;; esac; done; return 1; }
+out=; for f in $(grep -o '"\$ROOT/[A-Za-z0-9_./-]*"' "$ROOT/scripts/selftest" | sed 's/^"\$ROOT\///; s/"$//' | sort -u) \
+    workflows prompts adapters docs/commands.md docs/decisions/README.md docs/git.md docs/roles/analyst.md \
+    specs/TEMPLATE.md specs/TEMPLATE-mini.md README.md CHANGELOG.md specs/backlog.md scripts/ci docs/ci/pre-push; do
+  [ -n "$f" ] || continue; in_input "$f" || out="$out $f"; done
+[ -z "$out" ]; report $? "every workspace file the selftest reads is in INPUT (outside:$out)"
 
 # --- scripts/ci (spec 0021): stubs for doctor, selftest and check report their arguments and
 # environment; the real ci runs them. ---
@@ -1742,7 +1807,7 @@ appr human
 echo "== scripts/adopt =="
 A="$TMP/adopt-src"
 mkdir -p "$A"
-( cd "$ROOT" && git ls-files --cached --others --exclude-standard ) \
+( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT ) \
   | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$A" && tar -xf - )
 grep -q 'STATUS: NOT CONFIGURED' "$A/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$A/AGENTS.md"
@@ -1827,7 +1892,7 @@ fi
 echo "== scripts/upgrade =="
 UB="$TMP/up-base"; UN="$TMP/up-new"; UP="$TMP/up-project"
 mkdir -p "$UB" "$UP"
-( cd "$ROOT" && git ls-files --cached --others --exclude-standard ) \
+( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT ) \
   | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$UB" && tar -xf - )
 grep -q 'STATUS: NOT CONFIGURED' "$UB/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$UB/AGENTS.md"

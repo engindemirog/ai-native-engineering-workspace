@@ -2,6 +2,7 @@
 # ANEW doctor — workspace health check. Structure, configuration state, adapter presence.
 # Exit 0 = healthy (warnings allowed), exit 1 = broken structure.
 # --strict: spec/plan gate violations (see workflows/segments.md) become FAIL — used by CI.
+# --print-base: only the comparison base, one line (spec 0024; scripts/ci reads it).
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 fails=0
 warns=0
@@ -76,6 +77,27 @@ compare_base() {
   fi
 }
 
+# --print-base (spec 0024): the comparison base alone, for scripts/ci's selftest rule — the same
+# compare_base as the checks below, so ci and doctor never disagree. One line, exit 0:
+#   base <sha>      a merge-base with the target, HEAD^ on the target itself, or ANEW_BASE_REF
+#   none <reason>   anything else (the selftest then runs: fail-safe)
+if [ "${1:-}" = "--print-base" ]; then
+  gate() { :; }; warn() { :; }
+  compare_base
+  if [ "$in_git" -ne 1 ]; then echo "none not a git work tree"
+  elif [ "$base_named" -eq 1 ]; then
+    if iscommit "$base"; then echo "base $(git -C "$ROOT" rev-parse "$base^{commit}")"
+    else echo "none base ref '$base' cannot be resolved"; fi
+  elif [ "$base" = - ]; then
+    if [ -n "$target" ] && [ -z "$(git -C "$ROOT" merge-base HEAD "$target" 2>/dev/null)" ]; then echo "none no merge-base with $target"
+    else echo "none shallow clone"; fi
+  elif [ "$base" = HEAD ]; then
+    if [ -n "$cmp_why" ]; then echo "none no comparison branch: $cmp_why"
+    elif [ -n "$target_named" ] && [ -z "$target" ]; then echo "none target '$target_named' cannot be resolved"
+    else echo "none no previous commit"; fi
+  else echo "base $base"; fi
+  exit 0
+fi
 echo "== ANEW doctor =="
 
 # --- structure: required files ---
