@@ -3,8 +3,8 @@
 # Exit 0 = healthy (warnings allowed), exit 1 = broken structure.
 # --strict: spec/plan gate violations (see workflows/segments.md) become FAIL — used by CI.
 # --print-base: only the comparison base, one line (spec 0024; scripts/ci reads it).
-case $0 in */*) ROOT=${0%/*} ;; *) ROOT=. ;; esac
-ROOT=$(CDPATH= cd -- "$ROOT/.." && pwd)
+case $0 in */*) _d=${0%/*} ;; *) _d=. ;; esac
+ROOT=$(CDPATH= cd -- "$_d/.." && pwd)
 fails=0
 warns=0
 strict=0

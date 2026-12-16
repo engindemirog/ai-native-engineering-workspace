@@ -26,8 +26,8 @@ unset ANEW_BASE_REF ANEW_TARGET_REF ANEW_DESCRIPTION_FILE ANEW_SELFTEST GITHUB_B
   CI_MERGE_REQUEST_TARGET_BRANCH_NAME BITBUCKET_PR_DESTINATION_BRANCH SYSTEM_PULLREQUEST_TARGETBRANCH
 if [ -n "${ANEW_SELFTEST_ACTIVE:-}" ]; then echo "selftest: selftest inside selftest — refused" >&2; exit 2; fi
 ANEW_SELFTEST_ACTIVE=1; export ANEW_SELFTEST_ACTIVE
-case $0 in */*) ROOT=${0%/*} ;; *) ROOT=. ;; esac
-ROOT=$(CDPATH= cd -- "$ROOT/.." && pwd)
+case $0 in */*) _d=${0%/*} ;; *) _d=. ;; esac
+ROOT=$(CDPATH= cd -- "$_d/.." && pwd)
 passed=0
 failed=0
 tmpl_ver=0; tmpl_scan=0   # the template-only checks that ran (AC-8 of spec 0024); never from the caller
