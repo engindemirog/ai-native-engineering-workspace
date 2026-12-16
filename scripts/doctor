@@ -2,6 +2,7 @@
 # ANEW doctor — workspace health check. Structure, configuration state, adapter presence.
 # Exit 0 = healthy (warnings allowed), exit 1 = broken structure.
 # --strict: spec/plan gate violations (see workflows/segments.md) become FAIL — used by CI.
+# --print-base: only the comparison base, one line (spec 0024; scripts/ci reads it).
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 fails=0
 warns=0
@@ -14,6 +15,89 @@ warn() { printf 'WARN  %s\n' "$1"; warns=$((warns + 1)); }
 ok()   { printf 'ok    %s\n' "$1"; }
 gate() { if [ "$strict" -eq 1 ]; then fail "$1"; else warn "$1"; fi; }
 
+# The comparison branch (spec 0021) — see compare_base's call below. A function so that
+# --print-base (spec 0024) can run it alone; every variable it sets is global.
+compare_base() {
+  in_git=0; has_remote=0; target=""; target_named=""; base=""; base_named=0; cmp_why=""
+  iscommit() { git -C "$ROOT" rev-parse --verify --quiet "$1^{commit}" >/dev/null 2>&1; }
+  cmp_gate() { if [ "$has_remote" -eq 1 ] || [ "${2:-0}" -eq 1 ]; then gate "$1"; else warn "$1"; fi; }
+  if gerr=$(git -C "$ROOT" rev-parse --is-inside-work-tree 2>&1 >/dev/null); then
+    in_git=1
+  else
+    case "$gerr" in
+      *safe.directory*|*"dubious ownership"*)
+        gate "git refuses this work tree (dubious ownership): the number and immutability checks cannot run — git config --global --add safe.directory '$ROOT'" ;;
+    esac
+  fi
+  if [ "$in_git" -eq 1 ]; then
+    remotes=$(git -C "$ROOT" remote 2>/dev/null)
+    [ -n "$remotes" ] && has_remote=1
+    [ -n "$(git -C "$ROOT" for-each-ref --count=1 --format=x refs/remotes/ 2>/dev/null)" ] && has_remote=1
+    rname=origin; several=0
+    if [ -n "$remotes" ] && ! printf '%s\n' "$remotes" | grep -qx origin; then
+      if [ "$(printf '%s\n' "$remotes" | wc -l | tr -d ' ')" -eq 1 ]; then rname=$remotes; else several=1; fi
+    fi
+    host=""
+    for v in "${GITHUB_BASE_REF:-}" "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" "${BITBUCKET_PR_DESTINATION_BRANCH:-}" "${SYSTEM_PULLREQUEST_TARGETBRANCH:-}"; do
+      [ -n "$v" ] && { host=${v#refs/heads/}; break; }
+    done
+    if [ -n "${ANEW_TARGET_REF:-}" ]; then target_named=$ANEW_TARGET_REF
+    elif [ -n "$host" ]; then target_named="$rname/$host"; fi
+    if [ -n "$target_named" ]; then
+      iscommit "$target_named" && target=$target_named
+    else
+      d=$(git -C "$ROOT" symbolic-ref -q --short "refs/remotes/$rname/HEAD" 2>/dev/null)
+      for c in $d "$rname/main" "$rname/master"; do iscommit "$c" && { target=$c; break; }; done
+      if [ -z "$target" ]; then
+        if [ "$several" -eq 1 ]; then cmp_why="several remotes, none named origin"
+        elif [ "$has_remote" -eq 1 ]; then cmp_why="no $rname/HEAD, $rname/main or $rname/master"
+        else cmp_why="no shared remote"; fi
+      fi
+    fi
+    if [ -n "${ANEW_BASE_REF:-}" ]; then
+      base=$ANEW_BASE_REF; base_named=1
+    elif [ -n "$target" ]; then
+      mb=$(git -C "$ROOT" merge-base HEAD "$target" 2>/dev/null)
+      if [ -z "$mb" ]; then
+        cmp_gate "immutability check skipped — no merge-base of HEAD and $target (a shallow clone or unrelated history): fetch full history, or set ANEW_BASE_REF"
+        base=-
+      elif [ "$mb" = "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" ]; then
+        if iscommit HEAD^; then base=$(git -C "$ROOT" rev-parse HEAD^)
+        elif [ "$(git -C "$ROOT" rev-parse --is-shallow-repository 2>/dev/null)" != false ]; then
+          cmp_gate "immutability check skipped — shallow clone: cannot compare the default branch with its previous commit; fetch full history, or set ANEW_BASE_REF"
+          base=-
+        else base=HEAD; fi
+      else base=$mb; fi
+    else
+      base=HEAD
+    fi
+    if [ -n "$cmp_why" ] && [ -n "${ANEW_BASE_REF:-}" ] && [ "$has_remote" -eq 1 ]; then
+      cmp_gate "number check skipped — no comparison branch: $cmp_why — set ANEW_TARGET_REF, or run ./scripts/ci --base <ref>"
+    elif [ -n "$cmp_why" ] && [ -z "${ANEW_BASE_REF:-}" ]; then cmp_gate "no comparison branch: $cmp_why — set ANEW_BASE_REF and ANEW_TARGET_REF, or run ./scripts/ci --base <ref>; compared with HEAD only (uncommitted changes)"; fi
+  fi
+}
+
+# --print-base (spec 0024): the comparison base alone, for scripts/ci's selftest rule — the same
+# compare_base as the checks below, so ci and doctor never disagree. One line, exit 0:
+#   base <sha>      a merge-base with the target, HEAD^ on the target itself, or ANEW_BASE_REF
+#   none <reason>   anything else (the selftest then runs: fail-safe)
+if [ "${1:-}" = "--print-base" ]; then
+  gate() { :; }; warn() { :; }
+  compare_base
+  if [ "$in_git" -ne 1 ]; then echo "none not a git work tree"
+  elif [ "$base_named" -eq 1 ]; then
+    if iscommit "$base"; then echo "base $(git -C "$ROOT" rev-parse "$base^{commit}")"
+    else echo "none base ref '$base' cannot be resolved"; fi
+  elif [ "$base" = - ]; then
+    if [ -n "$target" ] && [ -z "$(git -C "$ROOT" merge-base HEAD "$target" 2>/dev/null)" ]; then echo "none no merge-base with $target"
+    else echo "none shallow clone"; fi
+  elif [ "$base" = HEAD ]; then
+    if [ -n "$cmp_why" ]; then echo "none no comparison branch: $cmp_why"
+    elif [ -n "$target_named" ] && [ -z "$target" ]; then echo "none target '$target_named' cannot be resolved"
+    else echo "none no previous commit"; fi
+  else echo "base $base"; fi
+  exit 0
+fi
 echo "== ANEW doctor =="
 
 # --- structure: required files ---
@@ -447,63 +531,7 @@ for n in $dups; do gate "duplicate ADR number $n in docs/decisions/ — one numb
 # $ANEW_BASE_REF as given; else the merge-base with the target — HEAD^ on the target itself (the
 # default branch); else HEAD. A check that cannot compare while the repository has a remote, or a
 # ref the user named, is a gate (FAIL under --strict): it is never reported as passed. ---
-in_git=0; has_remote=0; target=""; target_named=""; base=""; base_named=0; cmp_why=""
-iscommit() { git -C "$ROOT" rev-parse --verify --quiet "$1^{commit}" >/dev/null 2>&1; }
-cmp_gate() { if [ "$has_remote" -eq 1 ] || [ "${2:-0}" -eq 1 ]; then gate "$1"; else warn "$1"; fi; }
-if gerr=$(git -C "$ROOT" rev-parse --is-inside-work-tree 2>&1 >/dev/null); then
-  in_git=1
-else
-  case "$gerr" in
-    *safe.directory*|*"dubious ownership"*)
-      gate "git refuses this work tree (dubious ownership): the number and immutability checks cannot run — git config --global --add safe.directory '$ROOT'" ;;
-  esac
-fi
-if [ "$in_git" -eq 1 ]; then
-  remotes=$(git -C "$ROOT" remote 2>/dev/null)
-  [ -n "$remotes" ] && has_remote=1
-  [ -n "$(git -C "$ROOT" for-each-ref --count=1 --format=x refs/remotes/ 2>/dev/null)" ] && has_remote=1
-  rname=origin; several=0
-  if [ -n "$remotes" ] && ! printf '%s\n' "$remotes" | grep -qx origin; then
-    if [ "$(printf '%s\n' "$remotes" | wc -l | tr -d ' ')" -eq 1 ]; then rname=$remotes; else several=1; fi
-  fi
-  host=""
-  for v in "${GITHUB_BASE_REF:-}" "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" "${BITBUCKET_PR_DESTINATION_BRANCH:-}" "${SYSTEM_PULLREQUEST_TARGETBRANCH:-}"; do
-    [ -n "$v" ] && { host=${v#refs/heads/}; break; }
-  done
-  if [ -n "${ANEW_TARGET_REF:-}" ]; then target_named=$ANEW_TARGET_REF
-  elif [ -n "$host" ]; then target_named="$rname/$host"; fi
-  if [ -n "$target_named" ]; then
-    iscommit "$target_named" && target=$target_named
-  else
-    d=$(git -C "$ROOT" symbolic-ref -q --short "refs/remotes/$rname/HEAD" 2>/dev/null)
-    for c in $d "$rname/main" "$rname/master"; do iscommit "$c" && { target=$c; break; }; done
-    if [ -z "$target" ]; then
-      if [ "$several" -eq 1 ]; then cmp_why="several remotes, none named origin"
-      elif [ "$has_remote" -eq 1 ]; then cmp_why="no $rname/HEAD, $rname/main or $rname/master"
-      else cmp_why="no shared remote"; fi
-    fi
-  fi
-  if [ -n "${ANEW_BASE_REF:-}" ]; then
-    base=$ANEW_BASE_REF; base_named=1
-  elif [ -n "$target" ]; then
-    mb=$(git -C "$ROOT" merge-base HEAD "$target" 2>/dev/null)
-    if [ -z "$mb" ]; then
-      cmp_gate "immutability check skipped — no merge-base of HEAD and $target (a shallow clone or unrelated history): fetch full history, or set ANEW_BASE_REF"
-      base=-
-    elif [ "$mb" = "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" ]; then
-      if iscommit HEAD^; then base=$(git -C "$ROOT" rev-parse HEAD^)
-      elif [ "$(git -C "$ROOT" rev-parse --is-shallow-repository 2>/dev/null)" != false ]; then
-        cmp_gate "immutability check skipped — shallow clone: cannot compare the default branch with its previous commit; fetch full history, or set ANEW_BASE_REF"
-        base=-
-      else base=HEAD; fi
-    else base=$mb; fi
-  else
-    base=HEAD
-  fi
-  if [ -n "$cmp_why" ] && [ -n "${ANEW_BASE_REF:-}" ] && [ "$has_remote" -eq 1 ]; then
-    cmp_gate "number check skipped — no comparison branch: $cmp_why — set ANEW_TARGET_REF, or run ./scripts/ci --base <ref>"
-  elif [ -n "$cmp_why" ] && [ -z "${ANEW_BASE_REF:-}" ]; then cmp_gate "no comparison branch: $cmp_why — set ANEW_BASE_REF and ANEW_TARGET_REF, or run ./scripts/ci --base <ref>; compared with HEAD only (uncommitted changes)"; fi
-fi
+compare_base
 
 # --- numbers against the target (spec 0017, A-2): a spec or ADR number this tree uses under another
 # name than the target does is one number for two pieces of work, made on two branches. The target

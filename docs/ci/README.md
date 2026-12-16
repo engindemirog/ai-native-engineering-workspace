@@ -4,6 +4,15 @@
 until bootstrap writes `scripts/check.conf`). It is the same command on GitHub, GitLab, Bitbucket,
 Azure DevOps, Gitea, Jenkins, a pre-push hook or a terminal. Exit 0 = green.
 
+**The selftest runs when what it tests changed** (spec 0024). It proves ANEW's own scripts, so ci
+runs it only when a file it copies or reads (`./scripts/selftest --input`: `scripts/`, `docs/`,
+`workflows/`, `prompts/`, `adapters/`, `AGENTS.md`, `.anew-version`, …) changed against the
+comparison base below — committed or not. Otherwise its line reads
+`ci: selftest skipped (ANEW files unchanged since <base>)`, which counts as green. A feature or fix
+in your application code skips it; an ANEW upgrade runs it. When the base cannot be read (no git,
+no remote, a shallow clone, a ref that is not a commit) it runs, and the line says why. To run it
+whatever changed: `ANEW_SELFTEST=always` (any other value is refused), or `./scripts/selftest` itself.
+
 ## What doctor compares with
 
 The number and immutability checks compare this branch with a **comparison branch**:
@@ -50,7 +59,7 @@ Every `git push` then runs `./scripts/ci` first and is refused when it is red. I
 checked-out tree, not the branch being pushed: push from the branch you mean. A workspace in a
 subfolder of the repository is found (the one folder whose tracked `scripts/ci` sits next to
 `scripts/doctor` and `AGENTS.md`; none or several: the hook refuses and names them). Lighter: edit the
-hook's last line to `./scripts/ci doctor` (selftest is for changes to ANEW's scripts). The first
+hook's last line to `./scripts/ci doctor` (the selftest already runs only when ANEW's files changed). The first
 push of a new repository has no remote-tracking branch yet: push once before installing the hook,
 or run `./scripts/ci --base <ref>` by hand. In a linked worktree git hands hooks `GIT_DIR`; the
 hook clears it (and `scripts/selftest` does too) so nothing runs against the wrong repository.

@@ -3,19 +3,33 @@
 # behave as documented.
 # Every scenario runs in a throwaway copy of this workspace in a temp dir OUTSIDE the repo
 # (docs/testing.md, Evidence policy), asserts on the real output and exit code, and is deleted.
-# Exit 0 = all scenarios pass, exit 1 = at least one failed. Runs in CI next to doctor.
+# Exit 0 = all scenarios pass, exit 1 = at least one failed. Through scripts/ci it runs when its
+# input (INPUT below) changed against the comparison base (spec 0024); run directly, always.
+# --input: prints INPUT (a marker line, then one pathspec per line) and exits — scripts/ci reads it.
 set -u
+# INPUT (spec 0024): every workspace file the selftest copies or reads — the one definition. The
+# fixtures below are built from it; scripts/ci compares it with the comparison base. A new read of
+# a workspace file outside it is added here (and to the direct-read table in the INPUT case).
+INPUT='AGENTS.md README.md CHANGELOG.md .anew-version .gitattributes .gitignore .github docs workflows
+prompts scripts adapters specs/TEMPLATE.md specs/TEMPLATE-mini.md specs/backlog.md
+specs/active/README.md specs/done/README.md specs/plans/README.md specs/plans/TEMPLATE.md .anew-dev/README.md'
+case "${1:-}" in
+  --input) echo "# anew selftest input"; for p in $INPUT; do echo "$p"; done; exit 0 ;;
+  "") ;;
+  *) echo "usage: scripts/selftest [--input]" >&2; exit 2 ;;
+esac
 # Hermetic (spec 0021): git's repository variables — exported to hooks in a linked worktree — would
 # point every fixture command at the caller's repository; the host and ANEW variables would steer
 # doctor. All cleared before anything else. Then: no selftest inside a selftest.
 for v in $(git rev-parse --local-env-vars 2>/dev/null) GIT_WORK_TREE; do unset "$v"; done
-unset ANEW_BASE_REF ANEW_TARGET_REF ANEW_DESCRIPTION_FILE GITHUB_BASE_REF GITHUB_EVENT_PATH \
+unset ANEW_BASE_REF ANEW_TARGET_REF ANEW_DESCRIPTION_FILE ANEW_SELFTEST GITHUB_BASE_REF GITHUB_EVENT_PATH \
   CI_MERGE_REQUEST_TARGET_BRANCH_NAME BITBUCKET_PR_DESTINATION_BRANCH SYSTEM_PULLREQUEST_TARGETBRANCH
 if [ -n "${ANEW_SELFTEST_ACTIVE:-}" ]; then echo "selftest: selftest inside selftest — refused" >&2; exit 2; fi
 ANEW_SELFTEST_ACTIVE=1; export ANEW_SELFTEST_ACTIVE
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 passed=0
 failed=0
+tmpl_ver=0; tmpl_scan=0   # the template-only checks that ran (AC-8 of spec 0024); never from the caller
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/anew-selftest.XXXXXX") || { echo "selftest: mktemp failed" >&2; exit 1; }
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
@@ -299,7 +313,7 @@ exits 0 "residue (Windows): no MSYS ps still measures"; has "  not from check  8
 # every bootstrapped project.
 W="$TMP/ws"
 mkdir -p "$W"
-( cd "$ROOT" && git ls-files --cached --others --exclude-standard ) \
+( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT ) \
   | grep -E '^(AGENTS\.md|README\.md|\.anew-version|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$W" && tar -xf - )
 git -C "$W" init -q
@@ -684,10 +698,12 @@ if [ -f "$W/.anew-version" ]; then
   rm -f "$W/.anew-version"
   doctor;          exits 0 "missing .anew-version only warns"; has "WARN  .anew-version missing" "a missing version marker is reported"
 fi
-# The template itself (unconfigured AGENTS.md): the marker must match the newest CHANGELOG entry.
-if grep -q 'STATUS: NOT CONFIGURED' "$ROOT/AGENTS.md" 2>/dev/null && [ -f "$ROOT/CHANGELOG.md" ]; then
+# The template itself (.anew-dev/ is only there — an adopted project is unconfigured too until
+# bootstrap, and may have its own CHANGELOG; spec 0024, B-60): the marker matches the newest entry.
+if [ -f "$ROOT/.anew-dev/README.md" ] && [ -f "$ROOT/CHANGELOG.md" ]; then
   out="changelog: $(sed -n 's/^## \(v[0-9][0-9.]*\) .*/\1/p' "$ROOT/CHANGELOG.md" | head -n 1) · .anew-version: $(head -n 1 "$ROOT/.anew-version" 2>/dev/null | tr -d '\r')"
   [ "${out%% ·*}" = "changelog: ${out##*.anew-version: }" ]; report $? "template: .anew-version matches the newest CHANGELOG entry"
+  tmpl_ver=1
 fi
 
 reset; rm -f "$W/docs/testing.md"
@@ -850,6 +866,37 @@ hput specs/done/0004-old.md '# Spec 0004' '- Status: Shipped' '- [x] AC-1 — x'
 git -C "$H" push -q origin main
 hdoc --strict;     exits 1 "on the default branch, a committed edit to a shipped spec, under --strict"
 has "FAIL  shipped spec changed: specs/done/0004-old.md" "… caught against HEAD^"
+# --print-base (spec 0024, AC-3, AC-4): the base doctor's own checks use, one line; none <reason>
+# wherever it cannot compare (scripts/ci then runs the selftest)
+pbase() { run sh "$1/scripts/doctor" --print-base; }
+pbase "$H"
+exits 0 "print-base"; [ "$out" = "base $(git -C "$H" rev-parse HEAD^)" ]; report $? "print-base on the default branch itself: HEAD^"
+git -C "$H" checkout -q feat
+pbase "$H"; mb=$(git -C "$H" merge-base HEAD origin/main)
+[ "$out" = "base $mb" ]; report $? "print-base on a branch: the merge-base with the remote's default branch"
+hdoc; has "shipped specs unchanged vs $mb" "… the same base doctor's immutability check names"
+run env ANEW_TARGET_REF=origin/release sh "$H/scripts/doctor" --print-base
+[ "$out" = "base $(git -C "$H" merge-base HEAD origin/release)" ]; report $? "print-base: ANEW_TARGET_REF names the target (ci --base)"
+run env GITHUB_BASE_REF=release sh "$H/scripts/doctor" --print-base
+[ "$out" = "base $(git -C "$H" merge-base HEAD origin/release)" ]; report $? "print-base: the host's target branch"
+run env ANEW_BASE_REF=HEAD~1 sh "$H/scripts/doctor" --print-base
+[ "$out" = "base $(git -C "$H" rev-parse HEAD~1)" ]; report $? "print-base: ANEW_BASE_REF names the base"
+run env ANEW_BASE_REF=nosuch sh "$H/scripts/doctor" --print-base
+[ "$out" = "none base ref 'nosuch' cannot be resolved" ]; report $? "print-base: an ANEW_BASE_REF that is not a commit → none"
+run env ANEW_TARGET_REF=nosuch sh "$H/scripts/doctor" --print-base
+[ "$out" = "none target 'nosuch' cannot be resolved" ]; report $? "print-base: an ANEW_TARGET_REF that is not a commit → none"
+pbase "$TMP/hs"; [ "$out" = "none shallow clone" ]; report $? "print-base: a depth-1 clone of the default branch → none"
+pbase "$TMP/hd"; [ "$out" = "none no merge-base with origin/main" ]; report $? "print-base: no merge-base → none"
+pbase "$W"; [ "$out" = "none no comparison branch: no shared remote" ]; report $? "print-base: no remote → none"
+rm -rf "$TMP/pb-nogit"; cp -R "$W" "$TMP/pb-nogit"; rm -rf "$TMP/pb-nogit/.git"
+pbase "$TMP/pb-nogit"; [ "$out" = "none not a git work tree" ]; report $? "print-base: no git → none"
+RB="$TMP/pr.git"; R="$TMP/pr"; git init -q --bare "$RB"; git -C "$RB" symbolic-ref HEAD refs/heads/main
+mkdir -p "$R"; ( cd "$W" && tar -cf - --exclude=.git . ) | ( cd "$R" && tar -xf - )
+git -C "$R" init -q -b main 2>/dev/null || { git -C "$R" init -q; git -C "$R" checkout -q -b main; }
+git -C "$R" add -A; git -C "$R" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm root
+git -C "$R" remote add origin "$RB"; git -C "$R" push -q origin main 2>/dev/null; git -C "$R" fetch -q origin
+pbase "$R"; [ "$out" = "none no previous commit" ]; report $? "print-base: the default branch at its root commit → none"
+hdoc; [ -z "$(printf '%s\n' "$out" | grep -e '--print-base' -e '^base ' -e '^none ')" ]; report $? "doctor without --print-base prints no base line"
 # AC-7: the request description as a file, any host
 reset; printf '%s\n' 'Evidence: CHECK GREEN (fast, 2 steps, 4 s)' > "$TMP/desc.txt"
 run env ANEW_DESCRIPTION_FILE="$TMP/desc.txt" sh "$W/scripts/doctor"
@@ -859,6 +906,27 @@ run env ANEW_DESCRIPTION_FILE="$TMP/desc.txt" sh "$W/scripts/doctor"
 hasnt "the request description" "… with full output next to it: no finding"
 run env ANEW_DESCRIPTION_FILE="$TMP/nosuch.txt" sh "$W/scripts/doctor"
 has "WARN  ANEW_DESCRIPTION_FILE names no file" "a description file that is missing is said"
+
+# --- the selftest's input (spec 0024, AC-6): INPUT is the one definition. The three fixtures are
+# built from it (their copy pipelines read ls-files -- $INPUT), and every workspace file this
+# script reads is inside it. A new read of a workspace file through a loop or a git command is
+# added to the table below; literal "$ROOT/<path>" reads are found in the source. ---
+echo "== the selftest's input (spec 0024) =="
+run sh "$ROOT/scripts/selftest" --input
+exits 0 "selftest --input, also inside a selftest"; [ "$(printf '%s\n' "$out" | head -n 1)" = "# anew selftest input" ]; report $? "… its first line is the marker"
+[ "$(printf '%s\n' "$out" | sed 1d | tr '\n' ' ' | sed 's/ $//')" = "$(echo $INPUT)" ]; report $? "… then INPUT, one pathspec per line"
+run sh "$ROOT/scripts/selftest" --nosuch; exits 2 "selftest with another argument"
+pat="-- \$""INPUT )"; n=$(grep -cF -- "$pat" "$ROOT/scripts/selftest")
+[ "$n" -eq 3 ]; report $? "the doctor, adopt and upgrade fixtures are built from INPUT (3 copy pipelines, got $n)"
+full=$(cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT | grep -c '^workflows/')
+red=$(cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $(echo $INPUT | sed 's/ workflows / /') | grep -c '^workflows/')
+[ "$full" -gt 0 ] && [ "$red" -eq 0 ]; report $? "a fixture built from INPUT without workflows/ has none of it ($full → $red)"
+in_input() { for p in $INPUT; do case "$1" in "$p"|"$p"/*) return 0 ;; esac; done; return 1; }
+out=; for f in $(grep -o '"\$ROOT/[A-Za-z0-9_./-]*"' "$ROOT/scripts/selftest" | sed 's/^"\$ROOT\///; s/"$//' | sort -u) \
+    workflows prompts adapters docs/commands.md docs/decisions/README.md docs/git.md docs/roles/analyst.md \
+    specs/TEMPLATE.md specs/TEMPLATE-mini.md README.md CHANGELOG.md specs/backlog.md scripts/ci docs/ci/pre-push; do
+  [ -n "$f" ] || continue; in_input "$f" || out="$out $f"; done
+[ -z "$out" ]; report $? "every workspace file the selftest reads is in INPUT (outside:$out)"
 
 # --- scripts/ci (spec 0021): stubs for doctor, selftest and check report their arguments and
 # environment; the real ci runs them. ---
@@ -899,6 +967,91 @@ git -C "$H" checkout -q -b feat2 main~1
 hput specs/done/0004-old.md '# Spec 0004' '- Status: Shipped' 'edited on feat2'; hcommit "edit"
 run sh "$H/scripts/ci" doctor
 exits 1 "ci doctor: a shipped spec edited on a branch, no host"; has "ci: FAIL — doctor" "… is a FAIL"
+
+
+# --- the selftest rule (spec 0024, AC-1, AC-2, AC-4, AC-5): the real ci and doctor in the clone
+# with a remote; its selftest is a stub that answers --input with the real script and otherwise
+# only says it ran. The stub is committed on main, so it is part of every base below. ---
+echo "== ci: the selftest rule (spec 0024) =="
+git -C "$H" checkout -q -f main
+cp "$H/scripts/selftest" "$H/scripts/selftest.real"
+printf '%s\n' '#!/bin/sh' '[ "${1:-}" = --input ] && exec sh "$(dirname "$0")/selftest.real" --input' \
+  'echo selftest-ran; exit ${STUB_st:-0}' > "$H/scripts/selftest"
+hcommit "selftest stub"; git -C "$H" push -q origin main
+git -C "$H" checkout -q -b st main
+hput src/app.txt 'application code'; hcommit "app change"
+hput specs/active/0099-x.md '# Spec 0099' '- Status: Draft'
+run sh "$H/scripts/ci" selftest
+exits 0 "ci selftest: only an application file and a spec changed"
+has "ci: selftest skipped (ANEW files unchanged since $(git -C "$H" rev-parse --short main))" "… skipped, said, against the base"
+hasnt "selftest-ran" "… the selftest did not run"; has "ci: green (1 step)" "… and a skipped selftest is green"
+rm -f "$H/specs/active/0099-x.md"
+hput scripts/x.sh 'echo x'; hcommit "a script"
+run sh "$H/scripts/ci" selftest
+has "selftest-ran" "ci selftest: a committed change to a script runs it"; has "ci: selftest ok" "… green"; has "changed: scripts/x.sh" "… naming what changed"
+git -C "$H" reset -q --hard HEAD~1
+for p in workflows/x.md prompts/x.md adapters/x.md docs/x.md; do
+  hput "$p" 'x'
+  run sh "$H/scripts/ci" selftest; has "changed: $p" "ci selftest: an untracked $p runs it"
+  rm -f "$H/$p"
+done
+printf 'v9.9.9\n' > "$H/.anew-version"
+run sh "$H/scripts/ci" selftest; has "changed: .anew-version" "ci selftest: an uncommitted .anew-version runs it"
+hput scripts/x.sh 'echo x'
+run env STUB_st=1 sh "$H/scripts/ci" selftest
+exits 1 "ci selftest: a red selftest"; has "ci: FAIL — selftest" "… makes ci red"
+rm -f "$H/scripts/x.sh"; git -C "$H" checkout -q -- .anew-version
+run sh "$H/scripts/ci" selftest; has "ci: selftest skipped" "… and with the changes undone it is skipped again"
+# AC-5: forcing a run; any other value refused
+run env ANEW_SELFTEST=always sh "$H/scripts/ci" selftest
+has "selftest-ran" "ANEW_SELFTEST=always runs it with nothing changed"; has "ci: selftest ok" "… green"; has "ANEW_SELFTEST=always" "… and says why"
+run env ANEW_SELFTEST=yes sh "$H/scripts/ci" selftest
+exits 2 "ANEW_SELFTEST=yes is refused"; has "ANEW_SELFTEST must be 'always' or unset" "… named"; hasnt "selftest-ran" "… before any step"
+# AC-4: whatever cannot be compared runs it, and says why
+run env ANEW_TARGET_REF=nosuch sh "$H/scripts/ci" selftest
+has "selftest-ran" "ci selftest: a target that is not a commit runs it"; has "ran: no comparison base — target 'nosuch' cannot be resolved" "… said"
+run env ANEW_BASE_REF=nosuch sh "$H/scripts/ci" selftest
+has "selftest-ran" "ci selftest: an ANEW_BASE_REF that is not a commit runs it"; has "ran: no comparison base — base ref 'nosuch' cannot be resolved" "… said"
+rm -rf "$TMP/st-nr"; cp -R "$H" "$TMP/st-nr"; git -C "$TMP/st-nr" remote remove origin
+run sh "$TMP/st-nr/scripts/ci" selftest
+has "selftest-ran" "ci selftest: no remote runs it"; has "ran: no comparison base — no comparison branch: no shared remote" "… said"
+rm -rf "$TMP/st-ng"; cp -R "$H" "$TMP/st-ng"; rm -rf "$TMP/st-ng/.git"
+run sh "$TMP/st-ng/scripts/ci" selftest
+has "selftest-ran" "ci selftest: no git runs it"; has "ran: no comparison base — not a git work tree" "… said"
+git clone -q -c core.autocrlf=false --depth 1 "file://$HB" "$TMP/st-sh" 2>/dev/null
+run sh "$TMP/st-sh/scripts/ci" selftest
+has "selftest-ran" "ci selftest: a depth-1 clone runs it"; has "ran: no comparison base — shallow clone" "… said"
+rm -rf "$TMP/st-u"; cp -R "$H" "$TMP/st-u"
+printf '%s\n' '#!/bin/sh' 'echo garbage' > "$TMP/st-u/scripts/doctor"
+run sh "$TMP/st-u/scripts/ci" selftest
+has "selftest-ran" "ci selftest: an unreadable base runs it"; has "ran: cannot read the base" "… said"
+git -C "$TMP/st-u" checkout -q -- scripts/doctor
+printf '%s\n' '#!/bin/sh' '[ "${1:-}" = --input ] && { echo scripts; exit 0; }' 'echo selftest-ran' > "$TMP/st-u/scripts/selftest"
+run sh "$TMP/st-u/scripts/ci" selftest
+has "selftest-ran" "ci selftest: an input without the marker runs it"; has "ran: cannot read the selftest input" "… said"
+git -C "$TMP/st-u" checkout -q -- scripts/selftest
+mkdir -p "$TMP/gitfail"; realgit=$(command -v git)
+printf '%s\n' '#!/bin/sh' 'for a in "$@"; do [ "$a" = diff ] && exit 1; done' "exec \"$realgit\" \"\$@\"" > "$TMP/gitfail/git"; chmod +x "$TMP/gitfail/git"
+run env PATH="$TMP/gitfail:$PATH" sh "$H/scripts/ci" selftest
+has "selftest-ran" "ci selftest: a failing git diff runs it"; has "ran: cannot diff against" "… said"
+run sh "$H/scripts/ci" doctor
+hasnt "ci: selftest" "ci doctor: no selftest line when the selftest is not chosen"
+# the shared remote's main as it was: later cases count from main~1
+git -C "$H" checkout -q -f main; git -C "$H" reset -q --hard HEAD~1; git -C "$H" push -q -f origin main
+# AC-7: the rule is written where ci and the selftest are described; no "runs on every CI run" left
+for fl in "docs/commands.md|ci: selftest skipped (ANEW files unchanged since <base>)" "docs/commands.md|ANEW_SELFTEST=always" \
+          "docs/ci/README.md|ci: selftest skipped (ANEW files unchanged since <base>)" "docs/ci/README.md|ANEW_SELFTEST=always" \
+          "workflows/upgrade.md|the selftest run directly always runs" "CHANGELOG.md|ANEW_SELFTEST=always"; do
+  f=${fl%%|*}; t=${fl#*|}; out=$f
+  # CHANGELOG.md is the template's own (never adopted): checked in the template only (.anew-dev/)
+  [ "$f" = CHANGELOG.md ] && [ ! -f "$ROOT/.anew-dev/README.md" ] && continue; grep -qF -- "$t" "$ROOT/$f"; report $? "selftest rule: $f says '$t'"
+done
+out=$(grep -nE 'CI runs it after doctor|Runs in CI\.|Runs in CI next to doctor' "$ROOT/docs/commands.md" "$ROOT/scripts/selftest" "$ROOT/README.md" 2>/dev/null | grep -v 'grep -nE')
+[ -z "$out" ]; report $? "selftest rule: no text still says the selftest runs on every CI run"
+# AC-8 (B-60): no template-only check is told by an unconfigured AGENTS.md of the workspace — an
+# adopted project has one until bootstrap; the template is told by .anew-dev/README.md
+pat="'STATUS: NOT CONFIGURED' \"\$""ROOT/AGENTS.md\""; n=$(grep -cF -- "$pat" "$ROOT/scripts/selftest")
+[ "$n" -eq 0 ]; report $? "template-only checks are told by .anew-dev/, not by an unconfigured AGENTS.md (got $n)"
 
 # --- the wiring (spec 0021): GitHub's workflow calls scripts/ci; the other hosts' files exist ---
 echo "== CI wiring (spec 0021) =="
@@ -1585,11 +1738,13 @@ out=$(sh -c '. "$1"; for s in "C-1 x" "H-2 x" "M-3 x" "L-4 x" "I-5 x" "Info-6 x"
 [ -z "$out" ]; report $? "auto gates: sev() reads every severity as status's severity() does (Critical kept apart)"
 
 # AC-8: the rule is written where the gates are described — the template only: a project owns its
-# README, CHANGELOG, adapters and backlog (plan check round 2, M-6).
-if grep -q 'STATUS: NOT CONFIGURED' "$ROOT/AGENTS.md" 2>/dev/null; then
+# README, CHANGELOG, adapters and backlog (plan check round 2, M-6). The template is told by
+# .anew-dev/, not by an unconfigured AGENTS.md, which an adopted project also has (spec 0024, B-60).
+if [ -f "$ROOT/.anew-dev/README.md" ]; then
   while IFS='|' read -r f t; do
     [ -n "$f" ] || continue
     out=$(grep -c -F -- "$t" "$ROOT/$f" 2>&1); [ "${out:-0}" -gt 0 ] 2>/dev/null; report $? "auto gates: the rule is written in $f ($t)"
+    tmpl_scan=$((tmpl_scan + 1))
   done <<'SCAN'
 AGENTS.md|**Approvals: auto**
 AGENTS.md|by the recorded result of an independent plan check
@@ -1742,7 +1897,7 @@ appr human
 echo "== scripts/adopt =="
 A="$TMP/adopt-src"
 mkdir -p "$A"
-( cd "$ROOT" && git ls-files --cached --others --exclude-standard ) \
+( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT ) \
   | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$A" && tar -xf - )
 grep -q 'STATUS: NOT CONFIGURED' "$A/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$A/AGENTS.md"
@@ -1827,7 +1982,7 @@ fi
 echo "== scripts/upgrade =="
 UB="$TMP/up-base"; UN="$TMP/up-new"; UP="$TMP/up-project"
 mkdir -p "$UB" "$UP"
-( cd "$ROOT" && git ls-files --cached --others --exclude-standard ) \
+( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT ) \
   | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$UB" && tar -xf - )
 grep -q 'STATUS: NOT CONFIGURED' "$UB/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$UB/AGENTS.md"
@@ -2062,6 +2217,13 @@ for f in workflows/segments.md docs/commands.md; do
   out=$f; grep -qF 'Spec has open questions — [NEEDS CLARIFICATION] at <lines>; resolve them in ANALYZE first.' "$ROOT/$f"
   report $? "open questions: PLAN's refusal is written in $f"
 done
+
+# AC-8 (B-60, fix-1 L-1): in the template the template-only checks ran — a guard that is wrong the
+# other way would drop them silently
+if [ -f "$ROOT/.anew-dev/README.md" ]; then
+  rows=$(awk "/<<'SCAN'\$/ { on = 1; next } on && /^SCAN\$/ { exit } on && NF { n++ } END { print n + 0 }" "$ROOT/scripts/selftest")
+  [ "$tmpl_ver" -eq 1 ] && [ "$rows" -gt 0 ] && [ "$tmpl_scan" -eq "$rows" ]; report $? "template: the template-only checks ran (version $tmpl_ver, rule-text $tmpl_scan of $rows)"
+fi
 
 echo "== selftest: $passed passed, $failed failed =="
 [ "$failed" -eq 0 ] || exit 1

@@ -118,6 +118,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   (`AGENTS.md`, mode, language, `scripts/check.conf`), the ANEW base version (`.anew-version`),
   adapter presence and parity, this page's coverage, spec/plan gate consistency, twin and shipped specs, twin ADR numbers, `specs/done/` immutability,
   evidence hygiene, fast-only evidence, criterion-map names no file holds (WARN). `--strict` turns gate warnings into failures; CI runs it that way.
+  `--print-base` prints only the comparison base, `base <sha>` or `none <reason>` (exit 0), for
+  `scripts/ci`'s selftest rule (spec 0024).
   Step prerequisites (`requires` lines in `check.conf`): runs each distinct command once and
   prints, per profile, `runnable on this machine` or `not runnable on this machine (steps: …)`
   — a WARN in every mode, also under `--strict`: it describes the machine (R-13). A malformed
@@ -333,7 +335,10 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 ### `scripts/ci`
 - **What it does:** the verification every CI runs, on any git host or none (spec 0021): `doctor`
   (`scripts/doctor --strict`), `selftest`, `check` (`scripts/check` full; skipped while there is no
-  `scripts/check.conf`). Every chosen step runs and shows its output; then one line per step and
+  `scripts/check.conf`). The selftest runs only when a file it tests (`scripts/selftest --input`)
+  changed against doctor's comparison base (`scripts/doctor --print-base`), committed or not;
+  otherwise `ci: selftest skipped (ANEW files unchanged since <base>)`, green. A base it cannot read
+  runs it, the reason on its line (spec 0024). Every chosen step runs and shows its output; then one line per step and
   `ci: green (<n> steps)` or `ci: FAIL — <steps>`. Wiring for any CI or a hook: `docs/ci/`.
 - **When to use it:** as the one command of a CI job (GitHub's `check.yml` calls it, GitLab and
   others: `docs/ci/README.md`), in a pre-push hook (`docs/ci/pre-push`), and with no git host
@@ -341,11 +346,13 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Reads / writes:** `--base <ref>` names the comparison branch (`ANEW_TARGET_REF`; doctor takes
   the merge-base, and sets an exported `ANEW_BASE_REF` aside); `--description <file>` is the pull
   or merge request description as plain text (`ANEW_DESCRIPTION_FILE`, read for fast evidence).
-  Step names (`doctor`, `selftest`, `check`) run only those. Writes what its steps write.
+  Step names (`doctor`, `selftest`, `check`) run only those. `ANEW_SELFTEST=always` runs the
+  selftest whatever changed. Writes what its steps write.
 - **Stops at:** `ci: green (<n> steps)` (exit 0) or `ci: FAIL — <steps>` (exit 1).
 - **Lite / Strict:** no difference.
 - **Refusal:** an unknown argument prints the usage (exit 2); `--base` that is not a commit or has
-  no merge-base with HEAD, `--description` that is not a file (exit 2). A selftest started inside
+  no merge-base with HEAD, `--description` that is not a file, `ANEW_SELFTEST` other than `always`
+  (exit 2). A selftest started inside
   a selftest refuses (`selftest inside selftest`).
 - **Common mistake:** a CI clone without full history or without the target branch — doctor then
   cannot compare, and under `--strict` that is a FAIL, not a pass (`docs/ci/README.md`).
@@ -369,7 +376,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 ### `scripts/selftest`
 - **What it does:** proves that `scripts/check`, `scripts/doctor`, `scripts/residue` and
   `scripts/status` behave as documented, scenario by scenario.
-- **When to use it:** after changing any ANEW script; CI runs it after doctor.
+- **When to use it:** after changing any ANEW script, and in an upgrade. `scripts/ci` runs it when
+  its input changed (spec 0024); run directly, it always runs. `--input` prints that input (a marker
+  line, then one pathspec per line).
 - **Reads / writes:** copies the ANEW core into a temp dir outside the repo; writes nothing in the repo.
 - **Stops at:** `== selftest: <n> passed, <m> failed ==` (exit 1 on any failure).
 - **Lite / Strict:** no difference.
@@ -711,7 +720,7 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 | `scripts/doctor` | Workspace health; `--strict` in CI | Exit 0 / 1 | Same | Same |
 | `scripts/check` | The verification contract; `--fast` to iterate | `CHECK GREEN` / `CHECK FAILED` | Same | Same |
 | `scripts/residue` | Check leaves nothing running | `RESIDUE CLEAN` / `RESIDUE FOUND` / `RESIDUE NOT MEASURED` | Same | Same |
-| `scripts/selftest` | ANEW's scripts behave as documented | Pass / fail count | Same | Same |
+| `scripts/selftest` | ANEW's scripts behave as documented (through `ci`: when its input changed) | Pass / fail count | Same | Same |
 | `/bootstrap` | Adapt ANEW to the project | Language · interview · report | Sets the mode | Sets the mode |
 | `/new-feature` | Chain the segments | Each of the four gates | Chains | Refuses |
 | `/analyze` | Intent → approved spec | Spec approval | Clarify folded into draft | Clarify first |

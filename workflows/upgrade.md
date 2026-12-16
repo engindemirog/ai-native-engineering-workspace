@@ -18,7 +18,8 @@ FETCH → SCRIPT → MERGE (agent) → CHECK → PR
    lists and intents to the `merge` files, takes new `ANEW-*` decisions, writes `.anew-version`
    last and commits. Every question with a recommendation. **[GATE: human]** on any change it
    cannot apply without guessing.
-4. **CHECK.** `./scripts/doctor` and `./scripts/selftest` green (selftest takes minutes).
+4. **CHECK.** `./scripts/doctor` and `./scripts/selftest` green — the selftest run directly always runs
+   (it takes minutes; through `./scripts/ci` it runs here too, as the upgrade changed its files).
 5. **PR.** Push `chore/anew-<new tag>` and open its PR; the team reviews and merges. Then delete
    `.git/anew-upgrade/`. **[GATE: human]**
 

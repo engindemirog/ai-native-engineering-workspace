@@ -2,7 +2,9 @@
 # ANEW ci — the verification every CI runs, on any git host or none (spec 0021): one command a
 # GitHub workflow, a GitLab job, a Jenkins stage, a pre-push hook or a person runs the same way.
 #   doctor   = scripts/doctor --strict (a check that cannot compare is a FAIL)
-#   selftest = scripts/selftest
+#   selftest = scripts/selftest — only when its input (scripts/selftest --input) changed against the
+#              comparison base (scripts/doctor --print-base); skipped, and said, otherwise; run when
+#              the base cannot be read (spec 0024). ANEW_SELFTEST=always runs it whatever changed.
 #   check    = scripts/check (full) — skipped before bootstrap (no scripts/check.conf)
 # Every chosen step runs, in this order, its output shown; then one line per step and the result.
 # Exit 0 = every step green or skipped, 1 = a step failed, 2 = usage.
@@ -24,6 +26,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$steps" ] || steps=" doctor selftest check"
+case "${ANEW_SELFTEST:-}" in "" | always) ;; *) die "ANEW_SELFTEST must be 'always' or unset (got '${ANEW_SELFTEST}')" ;; esac
 
 # --base names the comparison branch: doctor computes the base from it (the merge-base; HEAD^ on
 # that branch itself). It decides alone — an ANEW_BASE_REF the caller exported is set aside.
@@ -40,20 +43,51 @@ if [ -n "$desc" ]; then
   ANEW_DESCRIPTION_FILE=$desc; export ANEW_DESCRIPTION_FILE
 fi
 
+# The selftest rule (spec 0024): sets st_run (1 = run) and st_note (said on the summary line).
+# Fail-safe: whatever cannot be read or compared runs the selftest.
+selftest_rule() {
+  st_run=1
+  if [ "${ANEW_SELFTEST:-}" = always ]; then st_note="ANEW_SELFTEST=always"; return; fi
+  b=$(sh "$ROOT/scripts/doctor" --print-base 2>/dev/null) || b=""
+  case "$b" in
+    *"
+"*) st_note="ran: cannot read the base"; return ;;
+    "none "?*) st_note="ran: no comparison base — ${b#none }"; return ;;
+    "base "?*) sha=${b#base } ;;
+    *) st_note="ran: cannot read the base"; return ;;
+  esac
+  short=$(git -C "$ROOT" rev-parse --short "$sha" 2>/dev/null) || short=$sha
+  inp=$(sh "$ROOT/scripts/selftest" --input 2>/dev/null) || inp=""
+  paths=$(printf '%s\n' "$inp" | sed 1d | sed '/^$/d')
+  if [ "$(printf '%s\n' "$inp" | head -n 1)" != "# anew selftest input" ] || [ -z "$paths" ]; then
+    st_note="ran: cannot read the selftest input"; return
+  fi
+  set -f
+  ch=$(git -C "$ROOT" -c core.quotePath=false diff --name-only --relative "$sha" -- $paths 2>/dev/null); r1=$?
+  un=$(git -C "$ROOT" -c core.quotePath=false ls-files --others --exclude-standard -- $paths 2>/dev/null); r2=$?
+  set +f
+  if [ "$r1" -ne 0 ] || [ "$r2" -ne 0 ]; then st_note="ran: cannot diff against $short"; return; fi
+  first=$(printf '%s\n%s\n' "$ch" "$un" | sed '/^$/d' | head -n 1)
+  if [ -z "$first" ]; then st_run=0; st_note="ANEW files unchanged since $short"
+  else st_note="changed: $first"; fi
+}
+
 summary=""; failed=""; n=0
 for s in $steps; do
   n=$((n + 1))
   echo "== ci: $s =="
-  t0=$(date +%s)
+  t0=$(date +%s); note=""
   case "$s" in
     doctor)   sh "$ROOT/scripts/doctor" --strict; rc=$? ;;
-    selftest) sh "$ROOT/scripts/selftest"; rc=$? ;;
+    selftest) selftest_rule; note=$st_note
+              if [ "$st_run" -eq 1 ]; then sh "$ROOT/scripts/selftest"; rc=$?; else rc=skip; fi ;;
     check)    if [ -f "$ROOT/scripts/check.conf" ]; then sh "$ROOT/scripts/check"; rc=$?; else rc=skip; fi ;;
   esac
   t=$(( $(date +%s) - t0 ))
-  if [ "$rc" = skip ]; then line="ci: $s skipped (no scripts/check.conf — pre-bootstrap)"
-  elif [ "$rc" -eq 0 ]; then line="ci: $s ok ($t s)"
-  else line="ci: $s FAIL ($t s)"; failed="$failed $s"; fi
+  if [ "$rc" = skip ] && [ "$s" = selftest ]; then line="ci: selftest skipped ($note)"
+  elif [ "$rc" = skip ]; then line="ci: $s skipped (no scripts/check.conf — pre-bootstrap)"
+  elif [ "$rc" -eq 0 ]; then line="ci: $s ok ($t s${note:+; $note})"
+  else line="ci: $s FAIL ($t s${note:+; $note})"; failed="$failed $s"; fi
   summary="$summary
 $line"
 done

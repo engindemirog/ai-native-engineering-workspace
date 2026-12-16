@@ -38,6 +38,32 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.3.0 — The self-test runs when what it tests changed
+
+A current release (not in `1.24.x`, which has no `scripts/ci`). `scripts/selftest` proves ANEW's own
+scripts; every project ran it on every CI run and before every push — about 2 minutes on Linux and
+37 minutes on Windows (Git Bash), for changes that never touched what it tests. Reported from the
+field.
+
+- **`scripts/ci`** runs the selftest only when a file it tests changed against doctor's comparison
+  base (committed or not). Otherwise: `ci: selftest skipped (ANEW files unchanged since <base>)`,
+  green. When the base cannot be read (no git, no remote, a shallow clone, a ref that is not a
+  commit) it runs, and its line says why. A feature or fix in application code skips it; an ANEW
+  upgrade runs it.
+- **`ANEW_SELFTEST=always`** runs it whatever changed; any other value is refused (exit 2).
+  `./scripts/selftest` run directly always runs, as before.
+
+### Upgrading
+
+- `scripts/ci`: behavior: the selftest rule above; the summary line names why it ran or was skipped.
+- `scripts/doctor`: + `--print-base` (the comparison base alone, one line); the comparison block is
+  now the function `compare_base`, its checks and messages unchanged.
+- `scripts/selftest`: + `INPUT` and `--input` (the files it tests, one definition; its fixtures are
+  built from it); another argument is a usage error; `ANEW_SELFTEST` cleared like the other ANEW
+  variables. New cases for the rule.
+- `docs/commands.md`, `docs/ci/README.md`, `workflows/upgrade.md`, `README.md`: intent: the rule.
+  `.github/workflows/check.yml` and `docs/ci/pre-push` are unchanged: the rule applies through them.
+
 ## v2.2.1 — The CLI under a name npm accepts: @anewdev/create-anew
 
 A current release (not in `1.24.x`). A fix: v2.2.0's CLI never reached npm — npm refused the name
