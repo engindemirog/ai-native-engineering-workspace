@@ -1,6 +1,6 @@
 # Spec 0025 — A faster self-test: fewer process starts
 
-- Status: Approved
+- Status: In progress
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0025-plan.md` (after approval)
 - Self-critique: done (G-1–G-6 accepted as recommended — Engin Demiroğ, 2026-12-16)
