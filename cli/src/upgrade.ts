@@ -32,7 +32,7 @@ export async function upgrade(args: string[], c: Ctx): Promise<number> {
 
   // Refusals before anything is downloaded (plan G-6).
   const root = anewRoot(c.cwd);
-  if (root === null) return fail(`no ANEW project here (AGENTS.md and .anew-version in ${c.cwd} or above) — add ANEW first: npx create-anew init`);
+  if (root === null) return fail(`no ANEW project here (AGENTS.md and .anew-version in ${c.cwd} or above) — add ANEW first: npx @anewdev/create-anew init`);
   if (/STATUS: NOT CONFIGURED/.test(readFileSync(path.join(root, 'AGENTS.md'), 'utf8'))) return fail('this project is not bootstrapped yet — run /bootstrap first; an upgrade needs a configured project');
   const version = readFileSync(path.join(root, '.anew-version'), 'utf8').split(/\r?\n/)[0].trim();
   if (!isTag(version)) return fail(offer({ version, latest: '', tags: [] }).why);
@@ -40,7 +40,7 @@ export async function upgrade(args: string[], c: Ctx): Promise<number> {
   if (st.code !== 0) return fail(`${root} is not a git work tree`);
   if (st.out) return fail('uncommitted changes — commit or stash them first (the upgrade runs on a new branch)');
   const tty = c.tty ?? Boolean(process.stdin.isTTY);
-  if (!o.yes && !tty) return fail(`no terminal to ask in — run with --yes${process.platform === 'win32' && process.env.MSYSTEM ? ' (Git Bash: or winpty npx create-anew upgrade)' : ''}`);
+  if (!o.yes && !tty) return fail(`no terminal to ask in — run with --yes${process.platform === 'win32' && process.env.MSYSTEM ? ' (Git Bash: or winpty npx @anewdev/create-anew upgrade)' : ''}`);
 
   const listed = listTags(o.from);
   if ('error' in listed) return fail(listed.error);
@@ -52,7 +52,7 @@ export async function upgrade(args: string[], c: Ctx): Promise<number> {
   if (cmpTag(to, version) <= 0) return fail(`the project is on ${version}; ${to} is not newer — nothing to upgrade`);
   if (!off.choices.includes(to)) return fail(off.note || `${to} cannot be offered from ${version}`);
   if (off.note) c.io.out(off.note);
-  if (cmpTag(`v${c.version}`, to) < 0) c.io.out(`Note: this CLI is ${c.version}; a newer create-anew exists for ${to} (npx create-anew@latest upgrade).`);
+  if (cmpTag(`v${c.version}`, to) < 0) c.io.out(`Note: this CLI is ${c.version}; a newer create-anew exists for ${to} (npx @anewdev/create-anew@latest upgrade).`);
 
   const gd = git(['rev-parse', '--absolute-git-dir'], root);
   if (gd.code !== 0) return fail('cannot find the git directory');

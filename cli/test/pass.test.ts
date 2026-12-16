@@ -43,6 +43,6 @@ test('outside any ANEW project: says so and points at init', () => {
   try {
     const r = cli(['status'], t.dir);
     assert.equal(r.code, 2);
-    assert.match(r.err, /no ANEW project here .*npx create-anew init/);
+    assert.match(r.err, /no ANEW project here .*npx @anewdev\/create-anew init/);
   } finally { t.done(); }
 });

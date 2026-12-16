@@ -18,5 +18,5 @@ test('dist/anew.cjs builds and answers --version and --help', () => {
   assert.equal(v.stdout.trim(), pkg.version);
   const h = spawnSync(process.execPath, [bin, '--help'], { encoding: 'utf8' });
   assert.equal(h.status, 0, h.stderr);
-  assert.match(h.stdout, /npx create-anew init/);
+  assert.match(h.stdout, /npx @anewdev\/create-anew init/);
 });

@@ -1,5 +1,5 @@
 #!/bin/sh
-# ANEW without Node (spec 0022, Requirement 6): what `npx create-anew init` does, with sh and git.
+# ANEW without Node (spec 0022, Requirement 6): what `npx @anewdev/create-anew init` does, with sh and git.
 #   curl -fsSL https://raw.githubusercontent.com/engindemirog/ai-native-engineering-workspace/<tag>/install.sh | sh -s -- <tag> [<folder>] [--yes] [--tool <name>] [--from <git url>]
 # The release's own scripts/adopt copies the core (existing files kept); scripts/init connects the
 # AI tool. Nothing is committed. The temp folder always goes. Git Bash, macOS, Linux.
@@ -43,7 +43,7 @@ if [ -d "$given" ]; then
   [ -z "$top" ] || target=$top
 fi
 if [ -f "$target/.anew-version" ] && [ -f "$target/scripts/init" ]; then
-  die "ANEW $(head -n 1 "$target/.anew-version" | tr -d '\r') is already in $target — connect a tool: ./scripts/init <tool>; upgrade: npx create-anew upgrade"
+  die "ANEW $(head -n 1 "$target/.anew-version" | tr -d '\r') is already in $target — connect a tool: ./scripts/init <tool>; upgrade: npx @anewdev/create-anew upgrade"
 fi
 
 tmp=$(mktemp -d 2>/dev/null || mktemp -d -t anew)
