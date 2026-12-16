@@ -1,6 +1,6 @@
 # Spec 0024 — The self-test runs when what it tests changed
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0024-plan.md`
 - Self-critique: done (G-1–G-7 accepted as recommended — Engin Demiroğ, 2026-12-16)
@@ -72,48 +72,56 @@ reads `skipped (… unchanged since <base>)`, `ok`, or `ok (… ran: <reason>)`.
 - Release: v2.3.0 (G-7): ci's default behavior changes.
 
 ## Acceptance criteria
-- [ ] AC-1 — A change outside the selftest's input (an application file, a spec, a plan): ci
+- [x] AC-1 — A change outside the selftest's input (an application file, a spec, a plan): ci
   skips the step, prints `ci: selftest skipped (ANEW files unchanged since <base>)`, and the
   result is green. The selftest does not run.
-- [ ] AC-2 — A change to a file in the selftest's input, committed or only in the working tree,
+- [x] AC-2 — A change to a file in the selftest's input, committed or only in the working tree,
   makes ci run the selftest. Each of these is enough: a script under `scripts/`, `.anew-version`,
   a workflow, a prompt or an adapter file. A red selftest makes ci red.
-- [ ] AC-3 — The base is doctor's. With `--base <ref>`, or with `ANEW_TARGET_REF` and
+- [x] AC-3 — The base is doctor's. With `--base <ref>`, or with `ANEW_TARGET_REF` and
   `ANEW_BASE_REF`, ci compares against the same commit doctor uses. On the default branch itself
   it compares against the previous commit.
-- [ ] AC-4 — Fail-safe. Each of these makes ci run the selftest and name the reason on the summary
+- [x] AC-4 — Fail-safe. Each of these makes ci run the selftest and name the reason on the summary
   line: no git, no remote-tracking branch, no merge-base (a shallow clone), and a named base that
   is not a commit. The last one is a usage error, exit 2, as today.
-- [ ] AC-5 — `ANEW_SELFTEST=always ./scripts/ci selftest` runs the selftest with nothing changed.
+- [x] AC-5 — `ANEW_SELFTEST=always ./scripts/ci selftest` runs the selftest with nothing changed.
   `./scripts/selftest` run directly always runs. Any other value of `ANEW_SELFTEST` is refused,
   exit 2.
-- [ ] AC-6 — The selftest's input is defined once. The selftest builds its copy of the workspace
+- [x] AC-6 — The selftest's input is defined once. The selftest builds its copy of the workspace
   from that definition, and ci reads its changes from it. A test shows that a file the selftest
   copies is in the set ci compares.
-- [ ] AC-7 — The docs say the rule, the skip line, the forcing variable, and that an ANEW upgrade
+- [x] AC-7 — The docs say the rule, the skip line, the forcing variable, and that an ANEW upgrade
   runs the selftest: `docs/commands.md` (`scripts/ci`, `scripts/selftest`), `docs/ci/README.md`,
   `workflows/upgrade.md` and CHANGELOG v2.3.0. None of them still says that every ci run runs the
   selftest.
-- [ ] AC-8 — In a project adopted but not yet bootstrapped (its `AGENTS.md` still unconfigured, its
+- [x] AC-8 — In a project adopted but not yet bootstrapped (its `AGENTS.md` still unconfigured, its
   own README and possibly its own CHANGELOG), `./scripts/selftest` passes. The template-only
   checks (the CHANGELOG version, the rule-text scan) are told by `.anew-dev/README.md`, which only
   the template has, and still run in the template.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
-## Scorecard (fill at ship — honest numbers make the process improvable)
+## Gate records (copied from `.anew-dev/plans/0024-plan.md`)
+- Spec: approved by Engin Demiroğ, 2026-12-16 (G-1–G-7 as recommended); revised at the ship gate (+ AC-8, B-60), Engin Demiroğ, 2026-12-16
+- Plan: auto, 2026-12-16 — plan check round 1: M-1–M-4, L-1–L-4 real, fixed in the plan; round 2 clean at Medium and above (L-5, L-6 → A-1, A-2); A-3 (AC-8) at the ship gate
+- Review round 1 (auto): clean at Medium and above; L-1, L-2 → B-61; I-1–I-4 noise
+- VERIFY round 1 (auto): AC-1–AC-7 PASS at 8c9f9d6; I-1–I-3 noise
+- Review round 2 (auto, the AC-8 delta): L-1 real (fix-1), L-2 → B-62; VERIFY rounds 2 and 3: fix-1 PASS (L-3, L-4 real → fix-2), fix-2 PASS, clean
+- Ship: Engin Demiroğ, 2026-12-16
+
+## Scorecard
 | Metric | Value |
 |---|---|
-| Spec revisions | |
-| Fix rounds | |
-| Review findings: real / noise / deferred | |
-| Regressions introduced | |
-| Bugs escaped to production | |
+| Spec revisions | 1 (+ AC-8 at the ship gate: B-60 taken in) |
+| Fix rounds | 2 (fix-1: L-1; fix-2: L-3, L-4 — all in the AC-8 delta, test-only) |
+| Review findings: real / noise / deferred | plan check 10 / 6 / 0 over 2 rounds; review 1 / 6 / 3 (B-61, B-62); VERIFY 2 / 3 / 0 |
+| Regressions introduced | 0 shipped; 1 caught during build (the stub pushed to the shared remote moved the pre-push fixture's main~1) |
+| Bugs escaped to production | — (at ship) |
 
 ## Self-critique (Analyst, hostile reader) — accepted as recommended, 2026-12-16
 - **G-1 — what "the selftest's input" is.** The selftest copies the ANEW core
