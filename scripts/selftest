@@ -697,8 +697,9 @@ if [ -f "$W/.anew-version" ]; then
   rm -f "$W/.anew-version"
   doctor;          exits 0 "missing .anew-version only warns"; has "WARN  .anew-version missing" "a missing version marker is reported"
 fi
-# The template itself (unconfigured AGENTS.md): the marker must match the newest CHANGELOG entry.
-if grep -q 'STATUS: NOT CONFIGURED' "$ROOT/AGENTS.md" 2>/dev/null && [ -f "$ROOT/CHANGELOG.md" ]; then
+# The template itself (.anew-dev/ is only there — an adopted project is unconfigured too until
+# bootstrap, and may have its own CHANGELOG; spec 0024, B-60): the marker matches the newest entry.
+if [ -f "$ROOT/.anew-dev/README.md" ] && [ -f "$ROOT/CHANGELOG.md" ]; then
   out="changelog: $(sed -n 's/^## \(v[0-9][0-9.]*\) .*/\1/p' "$ROOT/CHANGELOG.md" | head -n 1) · .anew-version: $(head -n 1 "$ROOT/.anew-version" 2>/dev/null | tr -d '\r')"
   [ "${out%% ·*}" = "changelog: ${out##*.anew-version: }" ]; report $? "template: .anew-version matches the newest CHANGELOG entry"
 fi
@@ -1045,6 +1046,10 @@ for fl in "docs/commands.md|ci: selftest skipped (ANEW files unchanged since <ba
 done
 out=$(grep -nE 'CI runs it after doctor|Runs in CI\.|Runs in CI next to doctor' "$ROOT/docs/commands.md" "$ROOT/scripts/selftest" "$ROOT/README.md" 2>/dev/null | grep -v 'grep -nE')
 [ -z "$out" ]; report $? "selftest rule: no text still says the selftest runs on every CI run"
+# AC-8 (B-60): no template-only check is told by an unconfigured AGENTS.md of the workspace — an
+# adopted project has one until bootstrap; the template is told by .anew-dev/README.md
+pat="'STATUS: NOT CONFIGURED' \"\$""ROOT/AGENTS.md\""; n=$(grep -cF -- "$pat" "$ROOT/scripts/selftest")
+[ "$n" -eq 0 ]; report $? "template-only checks are told by .anew-dev/, not by an unconfigured AGENTS.md (got $n)"
 
 # --- the wiring (spec 0021): GitHub's workflow calls scripts/ci; the other hosts' files exist ---
 echo "== CI wiring (spec 0021) =="
@@ -1731,8 +1736,9 @@ out=$(sh -c '. "$1"; for s in "C-1 x" "H-2 x" "M-3 x" "L-4 x" "I-5 x" "Info-6 x"
 [ -z "$out" ]; report $? "auto gates: sev() reads every severity as status's severity() does (Critical kept apart)"
 
 # AC-8: the rule is written where the gates are described — the template only: a project owns its
-# README, CHANGELOG, adapters and backlog (plan check round 2, M-6).
-if grep -q 'STATUS: NOT CONFIGURED' "$ROOT/AGENTS.md" 2>/dev/null; then
+# README, CHANGELOG, adapters and backlog (plan check round 2, M-6). The template is told by
+# .anew-dev/, not by an unconfigured AGENTS.md, which an adopted project also has (spec 0024, B-60).
+if [ -f "$ROOT/.anew-dev/README.md" ]; then
   while IFS='|' read -r f t; do
     [ -n "$f" ] || continue
     out=$(grep -c -F -- "$t" "$ROOT/$f" 2>&1); [ "${out:-0}" -gt 0 ] 2>/dev/null; report $? "auto gates: the rule is written in $f ($t)"

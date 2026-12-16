@@ -4,6 +4,8 @@
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0024-plan.md`
 - Self-critique: done (G-1–G-7 accepted as recommended — Engin Demiroğ, 2026-12-16)
+- Revised after approval (Engin Demiroğ, 2026-12-16, at the ship gate): + AC-8 — B-60, found in this
+  spec's BUILD, fixed in this release: the selftest passes in an adopted, not yet bootstrapped project
 - Source: the human, 2026-12-16: "selftest takes serious time; the field complains about it too."
   Measured on `main` (v2.2.1): `scripts/selftest` takes about 105 s in a Linux container (node:24,
   994 checks) and 37 minutes natively on Windows (Git Bash, the same 994 checks; process start
@@ -92,6 +94,10 @@ reads `skipped (… unchanged since <base>)`, `ok`, or `ok (… ran: <reason>)`.
   runs the selftest: `docs/commands.md` (`scripts/ci`, `scripts/selftest`), `docs/ci/README.md`,
   `workflows/upgrade.md` and CHANGELOG v2.3.0. None of them still says that every ci run runs the
   selftest.
+- [ ] AC-8 — In a project adopted but not yet bootstrapped (its `AGENTS.md` still unconfigured, its
+  own README and possibly its own CHANGELOG), `./scripts/selftest` passes. The template-only
+  checks (the CHANGELOG version, the rule-text scan) are told by `.anew-dev/README.md`, which only
+  the template has, and still run in the template.
 
 ## Definition of Done
 - [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
