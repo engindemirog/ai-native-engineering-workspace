@@ -965,6 +965,77 @@ hput specs/done/0004-old.md '# Spec 0004' '- Status: Shipped' 'edited on feat2';
 run sh "$H/scripts/ci" doctor
 exits 1 "ci doctor: a shipped spec edited on a branch, no host"; has "ci: FAIL — doctor" "… is a FAIL"
 
+
+# --- the selftest rule (spec 0024, AC-1, AC-2, AC-4, AC-5): the real ci and doctor in the clone
+# with a remote; its selftest is a stub that answers --input with the real script and otherwise
+# only says it ran. The stub is committed on main, so it is part of every base below. ---
+echo "== ci: the selftest rule (spec 0024) =="
+git -C "$H" checkout -q -f main
+cp "$H/scripts/selftest" "$H/scripts/selftest.real"
+printf '%s\n' '#!/bin/sh' '[ "${1:-}" = --input ] && exec sh "$(dirname "$0")/selftest.real" --input' \
+  'echo selftest-ran; exit ${STUB_st:-0}' > "$H/scripts/selftest"
+hcommit "selftest stub"; git -C "$H" push -q origin main
+git -C "$H" checkout -q -b st main
+hput src/app.txt 'application code'; hcommit "app change"
+hput specs/active/0099-x.md '# Spec 0099' '- Status: Draft'
+run sh "$H/scripts/ci" selftest
+exits 0 "ci selftest: only an application file and a spec changed"
+has "ci: selftest skipped (ANEW files unchanged since $(git -C "$H" rev-parse --short main))" "… skipped, said, against the base"
+hasnt "selftest-ran" "… the selftest did not run"; has "ci: green (1 step)" "… and a skipped selftest is green"
+rm -f "$H/specs/active/0099-x.md"
+hput scripts/x.sh 'echo x'; hcommit "a script"
+run sh "$H/scripts/ci" selftest
+has "selftest-ran" "ci selftest: a committed change to a script runs it"; has "ci: selftest ok" "… green"; has "changed: scripts/x.sh" "… naming what changed"
+git -C "$H" reset -q --hard HEAD~1
+for p in workflows/x.md prompts/x.md adapters/x.md docs/x.md; do
+  hput "$p" 'x'
+  run sh "$H/scripts/ci" selftest; has "changed: $p" "ci selftest: an untracked $p runs it"
+  rm -f "$H/$p"
+done
+printf 'v9.9.9\n' > "$H/.anew-version"
+run sh "$H/scripts/ci" selftest; has "changed: .anew-version" "ci selftest: an uncommitted .anew-version runs it"
+hput scripts/x.sh 'echo x'
+run env STUB_st=1 sh "$H/scripts/ci" selftest
+exits 1 "ci selftest: a red selftest"; has "ci: FAIL — selftest" "… makes ci red"
+rm -f "$H/scripts/x.sh"; git -C "$H" checkout -q -- .anew-version
+run sh "$H/scripts/ci" selftest; has "ci: selftest skipped" "… and with the changes undone it is skipped again"
+# AC-5: forcing a run; any other value refused
+run env ANEW_SELFTEST=always sh "$H/scripts/ci" selftest
+has "selftest-ran" "ANEW_SELFTEST=always runs it with nothing changed"; has "ci: selftest ok" "… green"; has "ANEW_SELFTEST=always" "… and says why"
+run env ANEW_SELFTEST=yes sh "$H/scripts/ci" selftest
+exits 2 "ANEW_SELFTEST=yes is refused"; has "ANEW_SELFTEST must be 'always' or unset" "… named"; hasnt "selftest-ran" "… before any step"
+# AC-4: whatever cannot be compared runs it, and says why
+run env ANEW_TARGET_REF=nosuch sh "$H/scripts/ci" selftest
+has "selftest-ran" "ci selftest: a target that is not a commit runs it"; has "ran: no comparison base — target 'nosuch' cannot be resolved" "… said"
+run env ANEW_BASE_REF=nosuch sh "$H/scripts/ci" selftest
+has "selftest-ran" "ci selftest: an ANEW_BASE_REF that is not a commit runs it"; has "ran: no comparison base — base ref 'nosuch' cannot be resolved" "… said"
+rm -rf "$TMP/st-nr"; cp -R "$H" "$TMP/st-nr"; git -C "$TMP/st-nr" remote remove origin
+run sh "$TMP/st-nr/scripts/ci" selftest
+has "selftest-ran" "ci selftest: no remote runs it"; has "ran: no comparison base — no comparison branch: no shared remote" "… said"
+rm -rf "$TMP/st-ng"; cp -R "$H" "$TMP/st-ng"; rm -rf "$TMP/st-ng/.git"
+run sh "$TMP/st-ng/scripts/ci" selftest
+has "selftest-ran" "ci selftest: no git runs it"; has "ran: no comparison base — not a git work tree" "… said"
+git clone -q -c core.autocrlf=false --depth 1 "file://$HB" "$TMP/st-sh" 2>/dev/null
+run sh "$TMP/st-sh/scripts/ci" selftest
+has "selftest-ran" "ci selftest: a depth-1 clone runs it"; has "ran: no comparison base — shallow clone" "… said"
+rm -rf "$TMP/st-u"; cp -R "$H" "$TMP/st-u"
+printf '%s\n' '#!/bin/sh' 'echo garbage' > "$TMP/st-u/scripts/doctor"
+run sh "$TMP/st-u/scripts/ci" selftest
+has "selftest-ran" "ci selftest: an unreadable base runs it"; has "ran: cannot read the base" "… said"
+git -C "$TMP/st-u" checkout -q -- scripts/doctor
+printf '%s\n' '#!/bin/sh' '[ "${1:-}" = --input ] && { echo scripts; exit 0; }' 'echo selftest-ran' > "$TMP/st-u/scripts/selftest"
+run sh "$TMP/st-u/scripts/ci" selftest
+has "selftest-ran" "ci selftest: an input without the marker runs it"; has "ran: cannot read the selftest input" "… said"
+git -C "$TMP/st-u" checkout -q -- scripts/selftest
+mkdir -p "$TMP/gitfail"; realgit=$(command -v git)
+printf '%s\n' '#!/bin/sh' 'for a in "$@"; do [ "$a" = diff ] && exit 1; done' "exec \"$realgit\" \"\$@\"" > "$TMP/gitfail/git"; chmod +x "$TMP/gitfail/git"
+run env PATH="$TMP/gitfail:$PATH" sh "$H/scripts/ci" selftest
+has "selftest-ran" "ci selftest: a failing git diff runs it"; has "ran: cannot diff against" "… said"
+run sh "$H/scripts/ci" doctor
+hasnt "ci: selftest" "ci doctor: no selftest line when the selftest is not chosen"
+# the shared remote's main as it was: later cases count from main~1
+git -C "$H" checkout -q -f main; git -C "$H" reset -q --hard HEAD~1; git -C "$H" push -q -f origin main
+
 # --- the wiring (spec 0021): GitHub's workflow calls scripts/ci; the other hosts' files exist ---
 echo "== CI wiring (spec 0021) =="
 Y="$ROOT/.github/workflows/check.yml"
