@@ -77,6 +77,92 @@ npx @anewdev/create-anew init     # one confirmation; existing files are kept; n
 Works for **new projects** (empty repo) and **existing codebases** (bootstrap detects your stack
 and adapts the rules to what's already there).
 
+## Getting started, step by step
+
+Türkçe: [README.tr.md](README.tr.md).
+
+You need Node ≥ 20, git and an AI tool (Claude Code, GitHub Copilot, Cursor or Codex). On Windows,
+also [Git for Windows](https://git-scm.com/download/win): the CLI finds its bash and works from
+PowerShell and cmd too. Without Node, use `install.sh` (Quickstart).
+
+Commands below are written `/name`. In Codex type `$name` instead (`$bootstrap`). With the
+`generic` adapter, paste the prompt (`prompts/bootstrap.md`, …). On Windows outside Git Bash,
+run the project's scripts through the CLI: `npx @anewdev/create-anew doctor` instead of
+`./scripts/doctor`.
+
+### A new project (greenfield)
+
+1. **Create the project with ANEW in it:** `npx @anewdev/create-anew init my-project`. The CLI
+   shows the target folder and the release, and asks once. Then it creates the folder, runs
+   `git init` and adds ANEW. (Already in an empty folder: `npx @anewdev/create-anew init`. Inside
+   another repository the target is that repository's top folder, and there is no `git init`.)
+2. **Connect your AI tool.** A new folder has no tool marker, so the CLI asks which one to
+   connect. Answer `claude-code`, `github-copilot`, `cursor`, `codex` or `generic`. Skipped it?
+   Run `npx @anewdev/create-anew init <tool>` in the project.
+3. **Commit what was added**, on the default branch: `git add .`, then
+   `git commit -m "chore: add ANEW"`. On Windows, first run the `git add --chmod=+x scripts/…`
+   line the CLI printed, so the scripts stay executable.
+4. **Run `/bootstrap`** in your AI tool. It first asks two languages: one for the conversation,
+   one for the documents. Then it interviews you one topic at a time, each question with its own
+   recommendation: product and goal, domain terms, sensitive areas, stack and versions,
+   architecture and module boundaries, conventions, testing, security, git rules, the
+   trivial-change policy, approvals (`auto` or `human`) and the mode (`lite` or `strict`).
+   It fills `docs/`, `AGENTS.md` and `scripts/check.conf` and commits them on `chore/bootstrap`.
+   With no code yet, `check.conf` holds the planned build and test steps as comments.
+5. **Approve the report and merge `chore/bootstrap`** (a PR, or as the report proposes). Then run
+   `./scripts/doctor`. A "no steps" warning is expected until the walking skeleton.
+6. **First feature: the walking skeleton** that bootstrap names. It is the smallest end-to-end
+   slice that creates the toolchain and turns the `check.conf` steps on:
+   `/new-feature "walking skeleton"` (lite) or `/analyze "walking skeleton"` (strict).
+7. **From then on** every piece of work goes spec → plan → build → independent review → verify →
+   ship. Under `Approvals: auto` you are asked twice per feature: to approve the spec and to ship.
+   Triage also comes to you in a sensitive area or on a Critical finding.
+
+### An existing project (brownfield)
+
+1. **Start clean:** commit or stash your work, so that `git status` will show only what ANEW adds.
+   Then create a branch: `git switch -c chore/anew`.
+2. **Add ANEW:** `npx @anewdev/create-anew init`, from anywhere in the repository. It targets the
+   repository's top folder, shows it, and asks once. It adds `AGENTS.md`, `.anew-version`,
+   `docs/`, `workflows/`, `prompts/`, `scripts/`, `adapters/`, the `specs/` templates,
+   `.gitattributes`, `.gitignore`, `.github/workflows/check.yml`, a PR template, and a short
+   `README.md` if you have none. **Nothing of yours is overwritten** and nothing is committed.
+   - A file you already have is kept. For `AGENTS.md`, `.gitignore` and `.gitattributes`, ANEW's
+     version is written beside yours as `<name>.anew`, for you to merge by hand.
+   - Your AI tool is found by its marker: `.claude/` or `CLAUDE.md`;
+     `.github/copilot-instructions.md` or `.github/prompts/`; `.cursor/`; `.codex/` or `.agents/`.
+     If it finds exactly one tool, the CLI asks to connect it. If it finds several or none, it asks
+     which one. Later: `npx @anewdev/create-anew init <tool>`.
+3. **Review, commit and merge `chore/anew`:** merge the `*.anew` files into yours and delete
+   them. Then commit (on Windows, with the printed `git add --chmod=+x scripts/…` line) and
+   merge the branch like any change.
+   - **CI:** if you already had `.github/workflows/check.yml`, yours was kept and ANEW's was not
+     added. If your CI lives in another file or on another host, ANEW's `check.yml` now runs beside
+     it: keep one, or call `./scripts/ci` from your own pipeline (`docs/commands.md`, `scripts/ci`).
+4. **Run `/bootstrap`.** This is the real adoption. It reads your code first: it finds the stack,
+   the build and test tooling and your conventions, and asks you to confirm them ("Java 21, Maven,
+   JUnit 5 — right?") instead of asking from scratch. Then it interviews you on everything code
+   cannot show: product and domain terms, **sensitive areas** (payments, authentication, …: every
+   fix round there is re-reviewed), module boundaries, testing, security, git and trivial-change
+   rules, approvals and the mode. `scripts/check.conf` gets your project's own build, test and lint
+   commands, and from then on "done" means they are green. Changes to build flags your team relies
+   on, and to the fast/full test split, are proposed, never imposed. It runs doctor, check and the
+   residue test, and commits on `chore/bootstrap`.
+5. **Approve the report and merge `chore/bootstrap`**, then run `./scripts/doctor`.
+6. **Daily work in an existing codebase:**
+   - a new capability: `/new-feature "…"` (lite) or `/analyze "…"` (strict);
+   - existing behavior must change: `/change "<request> <work item>"`. The request is triaged first
+     as trivial, a mini-spec or a bug. A mini-spec lists the **preserved behavior** around the
+     change, as regression criteria;
+   - broken behavior: `/fix-bug "…"`;
+   - structure only: `/refactor "…"`. Code without tests first gets **characterization tests**
+     that pin its current behavior.
+7. **Old code needs no specs:** ANEW governs the work from now on. The behavior a change touches is
+   pinned when that change happens.
+
+Later, a new ANEW release: `npx @anewdev/create-anew@latest upgrade` (it works on the branch
+`chore/anew-<tag>`). Then run `/upgrade <tag>` in your tool to merge the files you changed.
+
 ## The loop
 
 Every piece of work runs through a workflow, and every workflow follows the same spine:
