@@ -46,14 +46,14 @@ Every file in ANEW connects to one of these channels — plus one more thing pro
 
 ```bash
 # 1. Add ANEW to your project (an existing repository or an empty folder), and connect your AI tool:
-npx create-anew init              # one confirmation; existing files are kept; nothing is committed
+npx @anewdev/create-anew init     # one confirmation; existing files are kept; nothing is committed
 #    Without Node (Git Bash, macOS, Linux):
-#    curl -fsSL https://raw.githubusercontent.com/engindemirog/ai-native-engineering-workspace/v2.2.0/install.sh | sh -s -- v2.2.0
+#    curl -fsSL https://raw.githubusercontent.com/engindemirog/ai-native-engineering-workspace/v2.2.1/install.sh | sh -s -- v2.2.1
 #    By hand: git clone --branch <tag> the template, then <clone>/scripts/adopt <your repo>, then
 #    ./scripts/init claude-code   (or: github-copilot | cursor | codex | generic). Or use this
 #    template on GitHub; a pinned version (training): v1.24.1 (Versions and support). In VS Code
 #    the ANEW extension does it from its view: "Add ANEW to this project" or "New ANEW project".
-#    Later, a new release: npx create-anew upgrade (then /upgrade in your tool).
+#    Later, a new release: npx @anewdev/create-anew upgrade (then /upgrade in your tool).
 
 # 2. Open your AI tool and run the bootstrap workflow
 #    Claude Code / Cursor / Copilot:  /bootstrap    Codex:  $bootstrap
@@ -181,7 +181,7 @@ branch protection setting makes "no force-push" Enforced for every tool.
 | `scripts/selftest` | Proves `scripts/check`, `scripts/doctor`, `scripts/residue`, `scripts/status`, `scripts/gate`, `scripts/adopt`, `scripts/upgrade` and `scripts/number` behave as documented: every scenario in a throwaway copy outside the repo. Runs in CI. |
 | `scripts/init` | Installs an adapter; keeps existing files unless `--force`. |
 | `scripts/upgrade` | The mechanical part of an upgrade, run as the new release's copy: every ANEW file the project never changed replaced, added or removed; the rest kept, or listed to merge for `/upgrade`. |
-| `cli/`, `install.sh` | The `create-anew` npm package (`npx create-anew init` · `upgrade` · `anew <script>`) and its Node-free fallback: fetch a release by its git tag, ask once, run its own `scripts/adopt`, `scripts/upgrade` and `scripts/init`. Template-own: never copied into a project. |
+| `cli/`, `install.sh` | The `@anewdev/create-anew` npm package (`npx @anewdev/create-anew init` · `upgrade` · `anew <script>`) and its Node-free fallback: fetch a release by its git tag, ask once, run its own `scripts/adopt`, `scripts/upgrade` and `scripts/init`. Template-own: never copied into a project. |
 | `extensions/vscode/` | Optional VS Code extension: the whole human part of the process on a screen — set up (adapters, bootstrap), upgrade, start work, approve, triage, ship — read from `scripts/status --json`, every decision written through `scripts/gate` (the one file it writes itself is a deferred finding's backlog entry). Needs Node only to build; using ANEW never does. A team that doesn't want it deletes the folder. |
 | `CHANGELOG.md` | What changed between versions of the workspace, for template users upgrading their copy. |
 | `.anew-version` | The ANEW version this workspace is based on — the starting point of every upgrade (CHANGELOG, "How to upgrade"). `scripts/doctor` prints it. |

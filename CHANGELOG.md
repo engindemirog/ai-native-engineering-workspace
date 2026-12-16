@@ -38,6 +38,26 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.2.1 — The CLI under a name npm accepts: @anewdev/create-anew
+
+A current release (not in `1.24.x`). A fix: v2.2.0's CLI never reached npm — npm refused the name
+`create-anew` as too close to an existing package, `create-a-new` — so the command v2.2.0 printed
+could not run for anyone. The package is now `@anewdev/create-anew`; what it does is unchanged.
+
+- **The command:** `npx @anewdev/create-anew init` · `npx @anewdev/create-anew upgrade` ·
+  `npx @anewdev/create-anew <script>`; pinned: `npx @anewdev/create-anew@2.2.1 …`. Installed
+  globally (`npm i -g @anewdev/create-anew`) the commands are still `anew` and `create-anew`.
+- **One documented form:** the `npm create` form is no longer documented (it named the refused
+  package); `npx @anewdev/create-anew …` is the one way to call it.
+- The CLI's help, its `Next:` lines and refusals, `install.sh`'s message, README, `docs/commands.md`
+  (section G says why the name is scoped) and `cli/README.md` name the scoped package; a test keeps
+  the refused form out of them.
+
+### Upgrading
+
+- Nothing to change in a project: the CLI and `install.sh` are the template's own and never copied.
+  To take v2.2.1: `npx @anewdev/create-anew upgrade`.
+
 ## v2.2.0 — ANEW into a project, and up to date, with one command
 
 A current release (not in `1.24.x`). Someone who has never used ANEW adds it to a project with one

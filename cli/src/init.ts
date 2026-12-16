@@ -28,7 +28,7 @@ export function detect(dir: string, exists: (f: string) => boolean = existsSync)
 }
 
 export function nextLine(tool: Tool | null): string {
-  if (tool === null) return `Next: npx create-anew init <tool> (${TOOLS.join('|')}), then /bootstrap in it`;
+  if (tool === null) return `Next: npx @anewdev/create-anew init <tool> (${TOOLS.join('|')}), then /bootstrap in it`;
   if (tool === 'generic') return 'Next: run the bootstrap prompt (prompts/bootstrap.md) in your tool — adapters/generic/README.md';
   return `Next: ${tool === 'codex' ? '$bootstrap' : '/bootstrap'} in ${NAMES[tool]}`;
 }
@@ -89,7 +89,7 @@ export async function init(args: string[], c: Ctx): Promise<number> {
   if (hasAnew(target)) {
     const v = readFileSync(path.join(target, '.anew-version'), 'utf8').split(/\r?\n/)[0].trim();
     if (o.tool === null) {
-      c.io.err(`anew init: ANEW ${v} is already in ${target}; connect a tool: npx create-anew init <${TOOLS.join('|')}>${top && top !== given ? ` (from ${given})` : ''}`);
+      c.io.err(`anew init: ANEW ${v} is already in ${target}; connect a tool: npx @anewdev/create-anew init <${TOOLS.join('|')}>${top && top !== given ? ` (from ${given})` : ''}`);
       return 1;
     }
     const code = connect(c, target, o.tool, o.force);
@@ -99,7 +99,7 @@ export async function init(args: string[], c: Ctx): Promise<number> {
 
   if (!o.yes && !tty) {
     const gitBash = process.platform === 'win32' && process.env.MSYSTEM;
-    c.io.err(`anew init: no terminal to ask in — run with --yes${gitBash ? ' (Git Bash: or winpty npx create-anew init)' : ''}`);
+    c.io.err(`anew init: no terminal to ask in — run with --yes${gitBash ? ' (Git Bash: or winpty npx @anewdev/create-anew init)' : ''}`);
     return 1;
   }
 

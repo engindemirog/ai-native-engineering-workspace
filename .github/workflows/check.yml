@@ -70,6 +70,6 @@ jobs:
       - name: Typecheck and tests (anew init, upgrade and install.sh against a local release source)
         if: hashFiles('cli/src/anew.ts') != '' && hashFiles('.anew-dev/README.md') != ''
         run: npm test
-      - name: Pack the npm tarball (create-anew)
+      - name: Pack the npm tarball (@anewdev/create-anew)
         if: hashFiles('cli/src/anew.ts') != '' && hashFiles('.anew-dev/README.md') != ''
         run: npm run pack

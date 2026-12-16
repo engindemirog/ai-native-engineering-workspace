@@ -35,7 +35,7 @@ Always available, outside the loop:
 | Request lanes | `/change` (existing behavior) · `/fix-bug` (broken behavior) · `/refactor` (structure only) |
 | Setup · record · recover | `/bootstrap` · `/upgrade` · `/adr` · `/recover` |
 | Editor (optional) | the VS Code extension (`extensions/vscode/`) — a screen over `scripts/status`, `scripts/gate`, `scripts/init`, `scripts/adopt` and `scripts/upgrade` |
-| CLI (optional, Node) | `npx create-anew init` · `npx create-anew upgrade` · `anew <script>` — fetch a release by git tag and run its `scripts/adopt`, `scripts/upgrade`, `scripts/init`; `install.sh` without Node |
+| CLI (optional, Node) | `npx @anewdev/create-anew init` · `npx @anewdev/create-anew upgrade` · `anew <script>` — fetch a release by git tag and run its `scripts/adopt`, `scripts/upgrade`, `scripts/init`; `install.sh` without Node |
 
 ## How to read this page
 
@@ -630,15 +630,16 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
 - **Common mistake:** expecting it to drive the agent — it opens a session with your command and
   shows the next step on every row that waits for the agent; the agent's segments and their stops are unchanged.
 
-## G — The ANEW CLI: `create-anew` and `install.sh`
+## G — The ANEW CLI: `@anewdev/create-anew` and `install.sh`
 
 The CLI fetches, asks and calls the release's own scripts — `scripts/adopt`, `scripts/upgrade`,
 `scripts/init`; it holds no gate, status or doctor logic of its own. Needs Node ≥ 20, git and a
-POSIX shell (Windows: Git for Windows). The npm package is `create-anew` — the name `anew` on npm
-belongs to another project, so the command is always written `npx create-anew …` (or `anew …`
-once installed globally: `npm i -g create-anew`).
+POSIX shell (Windows: Git for Windows). The npm package is `@anewdev/create-anew` — npm refused the
+unscoped name `create-anew` as too close to an existing package, `create-a-new` (v2.2.1) — so the
+command is always written `npx @anewdev/create-anew …` (or `anew …` once installed globally:
+`npm i -g @anewdev/create-anew`). Pinned: `npx @anewdev/create-anew@<version> …`.
 
-### `npx create-anew init [<folder> | <tool>]`
+### `npx @anewdev/create-anew init [<folder> | <tool>]`
 - **What it does:** ANEW into a project and the AI tool connected, in one command: the release
   tag of the CLI's own version (`--to <tag>`, `--to latest`) is read with `git ls-remote --tags`
   from the template (`--from <git url>`: a mirror, a GitLab copy, a local path), cloned one commit
@@ -649,20 +650,20 @@ once installed globally: `npm i -g create-anew`).
   the argument). One `Next:` line: `/bootstrap` in that tool.
 - **When to use it:** once per project — an existing repository, an empty folder, or a folder
   that does not exist yet (created and `git init` after the confirmation). Where ANEW already is,
-  `npx create-anew init <tool>` connects another tool.
+  `npx @anewdev/create-anew init <tool>` connects another tool.
 - **Reads / writes:** writes what `scripts/adopt` and `scripts/init` write (existing files kept);
   the target is the git work tree's top when run inside one. Nothing is committed; the temp
   folder always goes.
 - **Stops at:** the confirmation; the `Next:` line.
 - **Lite / Strict:** no difference — it runs before a mode exists.
 - **Refusal:** `no terminal to ask in — run with --yes`; `ANEW <v> is already in <folder>; connect
-  a tool: npx create-anew init <tool>`; `no release <tag> in <source> — nearest: …`; `the release
+  a tool: npx @anewdev/create-anew init <tool>`; `no release <tag> in <source> — nearest: …`; `the release
   <tag> has no scripts/adopt (needs v1.30 or later)`; without git or a POSIX shell, the message
   names what to install (Windows: Git for Windows). Answering "no" writes nothing.
-- **Common mistake:** `npm create anew@2.2.0 init --yes` — npm takes `--yes` itself; put the CLI's
-  options after `--`: `npm create anew@2.2.0 -- init --yes`.
+- **Common mistake:** PowerShell 5.1 with scripts blocked (`npx.ps1 cannot be loaded`) — run
+  `npx.cmd @anewdev/create-anew init`.
 
-### `npx create-anew upgrade`
+### `npx @anewdev/create-anew upgrade`
 - **What it does:** the project's release (`.anew-version`) and the target (the CLI's version,
   `--to`) cloned into `.git/anew-upgrade/` (never committed), shown, confirmed once; on the branch
   `chore/anew-<tag>` (created, or switched to) the target's `scripts/upgrade` replaces every ANEW
@@ -676,18 +677,18 @@ once installed globally: `npm i -g create-anew`).
 - **Refusal:** before anything is downloaded — no ANEW project here; `this project is not
   bootstrapped yet`; `uncommitted changes — commit or stash them first`; no terminal without
   `--yes`; a target not newer than the project.
-- **Common mistake:** an old `npx` cache — `npx create-anew@latest upgrade` takes the newest CLI.
+- **Common mistake:** an old `npx` cache — `npx @anewdev/create-anew@latest upgrade` takes the newest CLI.
 
 ### `anew <script> [args]`
 - **What it does:** runs the project's own `./scripts/<script>` (`status`, `gate`, `doctor`, `ci`,
   `number`, …) in the nearest folder up holding `AGENTS.md` and `.anew-version`, with the POSIX
   shell, its exit code returned — a Windows terminal needs no `sh -c`.
 - **Refusal (exit 2):** an unknown name lists the project's scripts; outside an ANEW project it
-  points at `npx create-anew init`. A script above the project's root is never run.
+  points at `npx @anewdev/create-anew init`. A script above the project's root is never run.
 - **Common mistake:** expecting the CLI to have its own status — it only runs the project's.
 
 ### `install.sh` — without Node
-- **What it does:** `npx create-anew init` with sh and git only (Git Bash, macOS, Linux):
+- **What it does:** `npx @anewdev/create-anew init` with sh and git only (Git Bash, macOS, Linux):
   `curl -fsSL https://raw.githubusercontent.com/engindemirog/ai-native-engineering-workspace/<tag>/install.sh | sh -s -- <tag> [<folder>] [--yes] [--tool <name>] [--from <git url>]`
   — the same steps, the same files, the confirmation read from the terminal (`/dev/tty`).
 - **Refusal:** like `init`'s, except: a missing tag is `cannot fetch <tag> from <source>` (no nearest tags named); where ANEW already is it refuses and points at `./scripts/init <tool>` (no tool argument; `--tool` only before adopt).
@@ -702,8 +703,8 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 
 | Command | One line | Stops at | Lite | Strict |
 |---|---|---|---|---|
-| `npx create-anew init` | ANEW into a project and the tool connected | One confirmation · `Next:` | Same | Same |
-| `npx create-anew upgrade` | A new release on `chore/anew-<tag>` | One confirmation · `/upgrade <tag>` | Same | Same |
+| `npx @anewdev/create-anew init` | ANEW into a project and the tool connected | One confirmation · `Next:` | Same | Same |
+| `npx @anewdev/create-anew upgrade` | A new release on `chore/anew-<tag>` | One confirmation · `/upgrade <tag>` | Same | Same |
 | `scripts/adopt` | Bring the ANEW core into a project | Written / kept, next step | Same | Same |
 | `scripts/upgrade` | The unchanged ANEW files to a new release | Replaced / kept / merge, a summary | Same | Same |
 | `scripts/init` | Install an adapter | Prints next step | Same | Same |

@@ -12,12 +12,11 @@ export const VERSION: string = pkg.version;
 
 export const HELP = `create-anew ${VERSION} — ANEW into a project, and up to date, with one command
 
-  npx create-anew init [<folder>]     add ANEW (release v${VERSION} by default) and connect your AI tool
-  npx create-anew upgrade             upgrade this project to the CLI's release (or --to <tag>)
-  npx create-anew <script> [args]     run this project's ./scripts/<script> (status, gate, doctor, ci, …)
+  npx @anewdev/create-anew init [<folder>]     add ANEW (release v${VERSION} by default) and connect your AI tool
+  npx @anewdev/create-anew upgrade             upgrade this project to the CLI's release (or --to <tag>)
+  npx @anewdev/create-anew <script> [args]     run this project's ./scripts/<script> (status, gate, doctor, ci, …)
 
-  With npm create, options go after --:  npm create anew@${VERSION} -- init --yes
-  Installed globally (npm i -g create-anew) the command is: anew init | upgrade | status | …
+  Installed globally (npm i -g @anewdev/create-anew) the command is: anew init | upgrade | status | …
 
 Options
   --to <tag>|latest   the release to fetch (default: v${VERSION}; latest = the newest release tag)
