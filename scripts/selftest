@@ -26,7 +26,8 @@ unset ANEW_BASE_REF ANEW_TARGET_REF ANEW_DESCRIPTION_FILE ANEW_SELFTEST GITHUB_B
   CI_MERGE_REQUEST_TARGET_BRANCH_NAME BITBUCKET_PR_DESTINATION_BRANCH SYSTEM_PULLREQUEST_TARGETBRANCH
 if [ -n "${ANEW_SELFTEST_ACTIVE:-}" ]; then echo "selftest: selftest inside selftest — refused" >&2; exit 2; fi
 ANEW_SELFTEST_ACTIVE=1; export ANEW_SELFTEST_ACTIVE
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+case $0 in */*) _d=${0%/*} ;; *) _d=. ;; esac
+ROOT=$(CDPATH= cd -- "$_d/.." && pwd)
 passed=0
 failed=0
 tmpl_ver=0; tmpl_scan=0   # the template-only checks that ran (AC-8 of spec 0024); never from the caller
@@ -38,8 +39,13 @@ run()    { out=$("$@" 2>&1); rc=$?; }
 report() { if [ "$1" -eq 0 ]; then passed=$((passed + 1)); echo "ok    $2"
            else failed=$((failed + 1)); echo "FAIL  $2"; printf '%s\n' "$out" | sed 's/^/      | /'; fi; }
 exits()  { [ "$rc" -eq "$1" ]; report $? "$2 (exit $1)"; }
-has()    { printf '%s\n' "$out" | grep -qF -- "$1"; report $? "$2"; }
-hasnt()  { if printf '%s\n' "$out" | grep -qF -- "$1"; then report 1 "$2"; else report 0 "$2"; fi; }
+# has/hasnt: does $out hold the text $1, as grep -F would find it in a line — with the shell's own
+# matching, no process (spec 0025). A pattern with a line break is refused: grep -F would read it as
+# several patterns. NL holds one line break.
+NL='
+'
+has()    { case $1 in *"$NL"*) report 1 "$2 — a pattern with a line break is refused (has/hasnt)"; return ;; esac; case $out in *"$1"*) report 0 "$2" ;; *) report 1 "$2" ;; esac; }
+hasnt()  { case $1 in *"$NL"*) report 1 "$2 — a pattern with a line break is refused (has/hasnt)"; return ;; esac; case $out in *"$1"*) report 1 "$2" ;; *) report 0 "$2" ;; esac; }
 
 # --- scripts/check: a bare copy of the script with a conf per scenario ---
 C="$TMP/check"
@@ -329,7 +335,7 @@ git -C "$W" -c user.name=selftest -c user.email=selftest@example.invalid commit 
 BASE=$(git -C "$W" rev-parse HEAD)
 reset()  { git -C "$W" reset -q --hard "$BASE"; git -C "$W" clean -qfdx; }
 commit() { git -C "$W" add -A; git -C "$W" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm "$1"; }
-put()    { mkdir -p "$(dirname "$W/$1")"; f=$1; shift; printf '%s\n' "$@" > "$W/$f"; }
+put()    { _pd=$W/$1; mkdir -p "${_pd%/*}"; f=$1; shift; printf '%s\n' "$@" > "$W/$f"; }
 # CI's base-ref and event variables would point doctor at refs and a payload the fixture doesn't
 # have; doctor_pr <payload> sets the event payload on purpose.
 doctor() { run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0" "$@"' "$W/scripts/doctor" "$@"; }
@@ -785,7 +791,7 @@ git -C "$HB" symbolic-ref HEAD refs/heads/main
 git clone -q -c core.autocrlf=false "$HB" "$H" 2>/dev/null
 git -C "$H" config core.autocrlf false; git -C "$H" config core.safecrlf false
 git -C "$H" config user.name selftest; git -C "$H" config user.email selftest@example.invalid
-hput()    { mkdir -p "$(dirname "$H/$1")"; f=$1; shift; printf '%s\n' "$@" > "$H/$f"; }
+hput()    { _pd=$H/$1; mkdir -p "${_pd%/*}"; f=$1; shift; printf '%s\n' "$@" > "$H/$f"; }
 hcommit() { git -C "$H" add -A; git -C "$H" commit -qm "$1"; }
 hdoc()    { run sh "$H/scripts/doctor" "$@"; }
 hput specs/done/0004-old.md '# Spec 0004' '- Status: Shipped' '- [x] AC-1 — x'; hcommit "ship 0004"
@@ -1902,13 +1908,13 @@ mkdir -p "$A"
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$A" && tar -xf - )
 grep -q 'STATUS: NOT CONFIGURED' "$A/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$A/AGENTS.md"
 for f in .github/workflows/check.yml .github/pull_request_template.md specs/backlog.md; do
-  [ -f "$A/$f" ] || { mkdir -p "$(dirname "$A/$f")"; printf 'x\n' > "$A/$f"; }   # a project may have dropped one
+  [ -f "$A/$f" ] || { _pd=$A/$f; mkdir -p "${_pd%/*}"; printf 'x\n' > "$A/$f"; }   # a project may have dropped one
 done
 listed() { ( cd "$1" && find . -path ./.git -prune -o -type f -print | sed 's|^\./||' | LC_ALL=C sort ); }
 expected=$( { listed "$A"; echo README.md; } | LC_ALL=C sort)
 # the template's own files: never copied
 for f in .anew-dev/plans/0001-plan.md extensions/vscode/package.json cli/package.json install.sh CHANGELOG.md LICENSE .claude/settings.local.json README.md; do
-  mkdir -p "$(dirname "$A/$f")"; printf 'own:%s\n' "$f" > "$A/$f"
+  _pd=$A/$f; mkdir -p "${_pd%/*}"; printf 'own:%s\n' "$f" > "$A/$f"
 done
 E="$TMP/adopt-empty"; mkdir -p "$E"
 run sh "$A/scripts/adopt" "$E"
@@ -1987,7 +1993,7 @@ mkdir -p "$UB" "$UP"
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$UB" && tar -xf - )
 grep -q 'STATUS: NOT CONFIGURED' "$UB/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$UB/AGENTS.md"
 for f in .github/workflows/check.yml .github/pull_request_template.md specs/backlog.md; do
-  [ -f "$UB/$f" ] || { mkdir -p "$(dirname "$UB/$f")"; printf 'x\n' > "$UB/$f"; }
+  [ -f "$UB/$f" ] || { _pd=$UB/$f; mkdir -p "${_pd%/*}"; printf 'x\n' > "$UB/$f"; }
 done
 printf 'v9.0\n' > "$UB/.anew-version"; printf 'gone\n' > "$UB/prompts/gone.md"
 cp -R "$UB" "$UN"
@@ -2199,6 +2205,29 @@ out=; for f in workflows/segments.md workflows/refactor.md workflows/incident.md
 [ -z "$out" ]; report $? "number: the rule names scripts/number in segments.md, refactor.md, incident.md, spec.md, adr.md, decisions/README.md, git.md, analyst.md"
 out=$(grep -cE '^### `scripts/number`|runs `scripts/number (spec|adr)`' "$ROOT/docs/commands.md")
 [ "$out" -ge 3 ]; report $? "number: docs/commands.md has its section, and /analyze and /adr run it"
+
+# --- process starts (spec 0025): on Windows each started process costs 20–66 ms, and the selftest
+# starts tens of thousands. The helpers and doctor's path handling use the shell's own matching and
+# parameter expansion; these cases keep it so.
+echo "== process starts (spec 0025) =="
+defs=$(grep -E '^(has|hasnt)\(\)' "$ROOT/scripts/selftest")
+[ "$(printf '%s\n' "$defs" | grep -c '}$')" -eq 2 ]; report $? "has and hasnt are one line each"
+! printf '%s\n' "$defs" | grep -qE '\| *grep|grep -'; report $? "has and hasnt start no grep"
+r=$(grep -vE '^[[:space:]]*#' "$ROOT/scripts/doctor" | grep -nE '(^|[^[:alnum:]_])(basename|dirname)([^[:alnum:]_]|$)')
+[ -z "$r" ]; report $? "doctor calls neither basename nor dirname${r:+: $r}"
+# the whole region, from holds() to the reference loop's verdict (VERIFY L-1: grep behind a variable)
+r=$(sed -n '/^holds() /,/command reference covers every command/p' "$ROOT/scripts/doctor")
+n=$(printf '%s\n' "$r" | grep -c 'command reference covers every command')
+r=$(printf '%s\n' "$r" | grep -vE '^[[:space:]]*#' | grep -n grep)
+[ "$n" -eq 1 ] && [ -z "$r" ]; report $? "doctor's parity and reference loops start no grep${r:+: $r}"
+r=$(sed -n '/^holds() /,/}$/p' "$ROOT/scripts/doctor")
+[ -n "$r" ] && ! printf '%s\n' "$r" | grep -qE '\| *grep|grep -'; report $? "doctor's holds() is there and starts no grep"
+r=$( out="a${NL}b"; has "a${NL}b" probe )
+case $r in "FAIL  probe — a pattern with a line break is refused (has/hasnt)"*) rc=0 ;; *) rc=1 ;; esac; report $rc "has refuses a pattern with a line break"
+r=$( out=x; hasnt "a${NL}b" probe )
+case $r in "FAIL  probe — a pattern with a line break is refused (has/hasnt)"*) rc=0 ;; *) rc=1 ;; esac; report $rc "hasnt refuses a pattern with a line break"
+reset; rm -f "$W"/specs/active/[0-9]*.md "$W"/specs/done/[0-9]*.md "$W"/specs/plans/[0-9]*.md
+doctor; hasnt "duplicate spec number" "no specs: no duplicate spec number"
 
 # Open questions (spec 0018, AC-6): the rule stands in every place that writes or gates a spec,
 # and PLAN's refusal text is the same where it is stated.

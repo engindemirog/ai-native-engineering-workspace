@@ -38,6 +38,24 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.3.1 — A faster self-test: fewer process starts
+
+A current release (not in `1.24.x`). On Windows (Git Bash) every started process costs about
+20–66 ms, and one selftest run started 52,825 of them. Measured, the same Windows machine idle:
+the selftest took 2027 s at v2.3.0 and **1479 s** now (−27%; doctor's section 681 → 303 s); in a
+Linux container it starts **40,093** processes instead of 52,825. No behavior, output or rule changes;
+no check removed or weakened.
+
+- **`scripts/doctor`** takes file names with the shell's parameter expansion instead of
+  `basename`/`dirname`, reads `docs/commands.md` once for the command-reference check, and reads
+  each Codex skill's `agents/openai.yaml` with the shell's `read` — doctor runs in every ci run,
+  so every project gains, not only the selftest. Its output is byte-for-byte the same (compared
+  over every doctor call the selftest makes).
+- **`scripts/selftest`**: `has`/`hasnt` match with `case` instead of `grep` (a pattern with a
+  line break is refused); the fixture helpers without `dirname`; a new section guards both.
+- Left for later, measured: `scripts/status` (about 15,700 process starts over 214 runs) and
+  running the selftest's sections in parallel (B-59).
+
 ## v2.3.0 — The self-test runs when what it tests changed
 
 A current release (not in `1.24.x`, which has no `scripts/ci`). `scripts/selftest` proves ANEW's own
