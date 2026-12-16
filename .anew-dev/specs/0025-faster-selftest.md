@@ -1,9 +1,9 @@
 # Spec 0025 — A faster self-test: fewer process starts
 
-- Status: Draft
+- Status: Approved
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0025-plan.md` (after approval)
-- Self-critique: done (G-1–G-6 below, awaiting the human)
+- Self-critique: done (G-1–G-6 accepted as recommended — Engin Demiroğ, 2026-12-16)
 - Source: B-59 and the human, 2026-12-16: "measure first, start with B-59." Measured at `c535a04`
   (v2.3.0):
   - `scripts/selftest` takes 1847 s on Windows (Git Bash, 1063 checks, 0 failed) and 94 s in a
@@ -98,7 +98,7 @@ doctor in every ci run, finish sooner, most on Windows.
 - [ ] Docs / ADRs updated if behavior or architecture changed
 - [ ] Spec moved to `specs/done/` (it becomes immutable there)
 
-## Self-critique (Analyst, hostile reader)
+## Self-critique (Analyst, hostile reader) — accepted as recommended, 2026-12-16
 - **G-1 — how much in this spec.** Three steps were measured: (1) the builtin replacements here,
   about 10,000+ fewer process starts and low risk; (2) `scripts/status` reading each file in one
   pass, about 10,000 more, but status decides the gates under `Approvals: auto`; (3) parallel
