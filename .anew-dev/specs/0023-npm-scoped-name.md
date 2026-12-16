@@ -1,6 +1,6 @@
 # Spec 0023 — The CLI under a name npm accepts: `@anewdev/create-anew` (mini)
 
-- Status: Approved
+- Status: In progress
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0023-plan.md`
 - Self-critique: done (G-1–G-6 accepted as recommended — Engin Demiroğ, 2026-12-16)
