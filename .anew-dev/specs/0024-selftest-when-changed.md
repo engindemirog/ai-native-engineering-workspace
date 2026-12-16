@@ -1,9 +1,9 @@
 # Spec 0024 — The self-test runs when what it tests changed
 
-- Status: Draft
+- Status: Approved
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0024-plan.md`
-- Self-critique: pending (the human's answer to G-1–G-7)
+- Self-critique: done (G-1–G-7 accepted as recommended — Engin Demiroğ, 2026-12-16)
 - Source: the human, 2026-12-16: "selftest takes serious time; the field complains about it too."
   Measured on `main` (v2.2.1): `scripts/selftest` takes about 105 s in a Linux container (node:24,
   994 checks) and 37 minutes natively on Windows (Git Bash, the same 994 checks; process start
@@ -109,7 +109,7 @@ reads `skipped (… unchanged since <base>)`, `ok`, or `ok (… ran: <reason>)`.
 | Regressions introduced | |
 | Bugs escaped to production | |
 
-## Self-critique (Analyst, hostile reader)
+## Self-critique (Analyst, hostile reader) — accepted as recommended, 2026-12-16
 - **G-1 — what "the selftest's input" is.** The selftest copies the ANEW core
   (`AGENTS.md`, `README.md`, `.anew-version`, `docs/`, `workflows/`, `prompts/`, `scripts/`,
   `adapters/`, the `specs/` templates). It also reads a few files directly: `CHANGELOG.md`,
