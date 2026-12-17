@@ -1,7 +1,7 @@
 # Spec 0026 — A faster status: fewer process starts
 
 - Status: Approved
-- Approved by / on: Engin Demirog, 2026-12-17 (G-1–G-6; G-7 the same day)
+- Approved by / on: Engin Demirog, 2026-12-17 (G-1–G-6; G-7 and G-3's amendment the same day)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0026-plan.md` (after approval)
 - Self-critique: done (G-1–G-7 below, decided by the human)
@@ -48,7 +48,7 @@ Deliberately not done here (G-1):
    are copies kept the same text in `scripts/gate` (and `approvals` in `scripts/doctor`): the same
    change is made in every copy, and nothing else in gate or doctor (G-7).
 2. **One process per field.** `field` and `approved_value` read the first `- <label>:` line and
-   trim it with one `awk` instead of `sed -n … | head -n 1 | sed …`. The value is the same for
+   trim it with one `sed` instead of `sed -n … | head -n 1 | sed …`. The value is the same for
    every line the old pipeline accepted (G-3).
 3. **No process for a plain JSON string.** `jstr` prints a string with no character that needs
    escaping (backslash, double quote, a control character, a line break) with `printf`; only the
@@ -80,7 +80,7 @@ on Windows.
   itself, so a CRLF file reads as before. The copies in gate and doctor are changed the same way and
   stay the same text (selftest's copy checks); each changed function gives the same output as its
   v2.3.1 text for every spec, plan and AGENTS.md in the repository and for CRLF fixtures.
-- [ ] AC-2 — `field` and `approved_value` are one `awk` each after `clean`. For the labels status
+- [ ] AC-2 — `field` and `approved_value` are one `sed` each after `clean`. For the labels status
   reads, they return the same value as before for: a value with leading or trailing spaces or
   tabs, an empty value, a missing label, the label twice (the first wins), a CRLF file, a label
   inside an HTML comment or a fence (not read, as before).
@@ -121,7 +121,9 @@ on Windows.
   labels status reads (`Status`, `Approved by / on`) hold no regex character, so a literal prefix
   match is the same. sed's `[[:space:]]` and awk's are the same class. *Recommendation:* the awk
   matches the literal prefix `- <label>:`, strips leading `[[:space:]]*` and trailing
-  `[[:space:]]*`, prints the first and exits. AC-2 lists the cases.
+  `[[:space:]]*`, prints the first and exits. AC-2 lists the cases. *Amended (the human,
+  2026-12-17, plan check round 1 M-1):* one `sed`, not one `awk` — awk's `[[:space:]]` is not
+  sed's (U+00A0 under gawk, U+2003/U+3000 under mawk), so only sed's own class keeps every value.
 - **G-4 — JSON strings.** A shell `case` can tell whether a string holds a backslash, a double
   quote or a line break. Control characters need a bracket expression of the bytes 1–31, built
   once with `printf`. *Recommendation:* the fast path only when none is present; any doubt goes
