@@ -1,6 +1,6 @@
 # Spec 0026 — A faster status: fewer process starts
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: Engin Demirog, 2026-12-17 (G-1–G-6; G-7 and G-3's amendment the same day)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0026-plan.md` (after approval)

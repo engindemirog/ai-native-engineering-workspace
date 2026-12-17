@@ -38,6 +38,32 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.3.2 — A faster status: fewer process starts
+
+A current release (not in `1.24.x`). `scripts/status` runs in every `/status` and in every
+`scripts/gate` call, and it read each spec and plan through small pipelines — about 85 started
+processes per run. Measured in a Linux container over one selftest run: status started **12,091**
+processes instead of 18,131 (−6,040); the whole selftest 33,967 instead of 40,096. On Windows the
+same machine ran the selftest in 1374 s instead of 1415 s (auto gates 178 → 134 s, fix rounds
+146 → 136, status 164 → 155, gate 183 → 175). No behavior, output or rule changes; no check removed
+or weakened.
+
+- **`scripts/status`** drops the CR inside its awks instead of a `tr` before each, reads a
+  `- Label: value` line with one `sed` instead of three processes, prints a JSON string that needs
+  no escaping without starting a process, and takes file names without `basename`/`dirname`. Its
+  text and `--json` output and its exit code are byte-for-byte v2.3.1's: compared over every status
+  call the selftest makes (214) and over fixtures with CRLF files, comments, fences, padded values,
+  non-ASCII spaces and control bytes, on Windows and Linux.
+- **`scripts/gate`, `scripts/doctor`**: the copies of `clean_in`, `approvals` and `plancheck` change
+  the same way (they stay the same text as status's).
+- **`scripts/selftest`**: a new section runs status's readers with only logging `awk` and `sed`
+  shims on the PATH, so a `tr`, `head` or `basename` that comes back goes red.
+- Correction: v2.3.1's figure of about 15,700 process starts for status undercounted it (a
+  process could be counted before its parent's record); the method used here counts 18,131 for
+  v2.3.1.
+- Left for later (B-59): status still starts about 56 processes per run — reading each file once
+  would cut most; running the selftest's sections in parallel.
+
 ## v2.3.1 — A faster self-test: fewer process starts
 
 A current release (not in `1.24.x`). On Windows (Git Bash) every started process costs about
