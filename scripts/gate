@@ -234,8 +234,8 @@ nc_lines() {
 # "bad:<value>" (read as human by every caller: fail-closed).
 approvals() {
   [ -f "$ROOT/AGENTS.md" ] || { echo auto; return 0; }
-  tr -d '\r' < "$ROOT/AGENTS.md" | awk '
-    { line = $0; out = ""
+  < "$ROOT/AGENTS.md" awk '
+    { gsub(/\r/, ""); line = $0; out = ""
       while (line != "") {
         if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
                      line = substr(line, i + 3); incom = 0; continue }
@@ -249,7 +249,7 @@ approvals() {
         for (k = 1; k <= n; k++) if ((p = index(v, cut[k])) > 0) v = substr(v, 1, p - 1)
         gsub(/^[ \t]+|[ \t]+$/, "", v)
         print ((v == "auto" || v == "human") ? v : "bad:" v); found = 1; exit } }
-    END { if (!found) print "auto" }'
+    END { if (!found) print "auto" }' || echo auto
 }
 # sensitive <spec>: exit 0 when the spec declares a sensitive area (doctor's reading of the declaration).
 sensitive() {
@@ -282,7 +282,8 @@ sev() {
 # plancheck <plan>: the plan-check record — "<rounds><TAB><cksum of the newest round, or ->", then
 # the finding of each real or investigate row of the newest round. Comments and fences dropped.
 plancheck() {
-  tr -d '\r' < "$1" | awk -F'|' '
+  < "$1" awk -F'|' '
+    { gsub(/\r/, "") }
     !incom && /^[ \t]*```/ { fence = !fence; next }
     fence { next }
     { line = $0; out = ""
@@ -301,12 +302,13 @@ plancheck() {
       if (++row == 1) next
       v = tolower($3); gsub(/^[ \t*]+|[ \t*]+$/, "", v)
       if (v ~ /^(real|investigate)/) { f = $2; gsub(/^[ \t]+|[ \t]+$/, "", f); r[++n] = f } }
-    END { printf "%d\t%s\n", k, (k ? ck : "-"); for (i = 1; i <= n; i++) print r[i] }'
+    END { printf "%d\t%s\n", k, (k ? ck : "-"); for (i = 1; i <= n; i++) print r[i] }' || printf '0\t-\n'
 }
 # clean_in and region: scripts/status's reading of a plan's approved content; plan_cksum is its
 # cksum, recorded in a plan-check round heading so an edit after the check is seen.
 clean_in() {
-  tr -d '\r' | awk -v keep="${1:-}" '
+  awk -v keep="${1:-}" '
+    { gsub(/\r/, "") }
     !incom && !fence && /^[ \t]*```[^`]*$/ { fence = 1; if (keep != "") print; next }
     fence { if ($0 ~ /^[ \t]*```+[ \t]*$/) fence = 0; if (keep != "") print; next }
     { line = $0; out = ""
