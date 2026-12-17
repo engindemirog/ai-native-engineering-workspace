@@ -52,8 +52,8 @@ or weakened.
   `- Label: value` line with one `sed` instead of three processes, prints a JSON string that needs
   no escaping without starting a process, and takes file names without `basename`/`dirname`. Its
   text and `--json` output and its exit code are byte-for-byte v2.3.1's: compared over every status
-  call the selftest makes (214) and over fixtures with CRLF files, comments, fences, padded values,
-  non-ASCII spaces and control bytes, on Windows and Linux.
+  call the selftest makes (214, on Linux) and over fixtures with CRLF files, comments, fences, padded
+  values, non-ASCII spaces and control bytes (on Windows and Linux).
 - **`scripts/gate`, `scripts/doctor`**: the copies of `clean_in`, `approvals` and `plancheck` change
   the same way (they stay the same text as status's).
 - **`scripts/selftest`**: a new section runs status's readers with only logging `awk` and `sed`

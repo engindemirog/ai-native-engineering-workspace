@@ -2244,7 +2244,7 @@ S=$ROOT/scripts/status
     sed -n -e "/^$f() {\$/,/^}/p" -e "/^$f() { .*}\$/p" "$S"
   done; } > "$P/fns.sh"
 # a fence closes on its CRLF line only when the CR is dropped: else the Status after it is lost
-printf -- '```\r\n- Status: Fenced\r\n```\r\n- Status:  Approved \t\r\n- Approved by / on: selftest, 2026-12-17\r\n## Plan check\r\n### Plan check round 1\r\n' > "$P/f.md"
+printf -- '```\r\n- Status: Fenced\r\n```\r\n- Status:  Approved \t\r\n- Approved by / on: selftest, 2026-12-17\r\n## Plan check\r\n### Plan check round 1 — plan 42\r\n' > "$P/f.md"
 printf 'Approvals: human\r\n' > "$P/AGENTS.md"
 r=$(sh -c 'P=$1; PATH=$P/bin; ROOT=$P; . "$P/fns.sh"
   cnt() { n=0; while IFS= read -r _l; do n=$((n + 1)); done < "$P/log"; : > "$P/log"; printf %s "$n"; }
@@ -2254,7 +2254,7 @@ r=$(sh -c 'P=$1; PATH=$P/bin; ROOT=$P; . "$P/fns.sh"
   v=$(approvals); printf "approvals=[%s]%s " "$v" "$(cnt)"
   v=$(plancheck "$P/f.md" | { IFS= read -r l; printf %s "$l"; }); printf "plancheck=[%s]%s " "$v" "$(cnt)"
   v=$(jstr "plain — é ] ! -"); printf "jstr=[%s]%s" "$v" "$(cnt)"' sh "$P" 2>&1)
-x="field=[Approved]2 approved_value=[x, y]1 approvals=[human]1 plancheck=[1$(printf '\t')-]1 jstr=[\"plain — é ] ! -\"]0"
+x="field=[Approved]2 approved_value=[x, y]1 approvals=[human]1 plancheck=[1$(printf '\t')42]1 jstr=[\"plain — é ] ! -\"]0"
 if [ "$r" = "$x" ]; then rc=0; r=""; else rc=1; fi
 report $rc "status: field, approved_value, approvals, plancheck read a CRLF file with one process each after clean, jstr a plain string with none${r:+ — got: $r}"
 # jstr: fixed expected strings, then every byte 1–31 and 127, inside and at the end, against a fixed
@@ -2284,7 +2284,7 @@ r=$(sh -c '. "$1/fns.sh"
 [ -z "$r" ]; report $? "status: jstr prints what v2.3.1's awk printed for quotes, backslashes, every control byte, DEL and non-ASCII text${r:+ — $r}"
 # no extra process by an absolute path, no basename or dirname, no tr -d '\r' feeding a pipe
 r=$(grep -vE '^[[:space:]]*#' "$S" | grep -nE "(^|[^[:alnum:]_])(basename|dirname)([^[:alnum:]_]|\$)|(^|[[:space:]|;(])/(usr/)?bin/|tr -d '\\\\r'([^|]*\|[^|]*awk| *\| *\$)")
-[ -z "$r" ]; report $? "status calls no basename, dirname or command by /bin path, and no tr -d '\\r' feeds an awk${r:+: $r}"
+[ -z "$r" ]; report $? "status calls no basename, dirname or command by /bin path, and no tr -d of the CR feeds an awk${r:+: $r}"
 
 # Open questions (spec 0018, AC-6): the rule stands in every place that writes or gates a spec,
 # and PLAN's refusal text is the same where it is stated.

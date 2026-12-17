@@ -3,7 +3,7 @@
 # with its stage, who acts next and the next step, in the words of workflows/segments.md.
 # Read-only: it writes no file and keeps no state; the files stay the only record.
 # Exit 0 = the workspace was read (warnings included), exit 2 = usage.
-case $0 in */*) _d=${0%/*} ;; *) _d=. ;; esac
+case $0 in */*|*\\*) _d=${0%[/\\]*} ;; *) _d=. ;; esac  # a / or, from Windows, a \ (review L-1)
 ROOT=$(CDPATH= cd -- "$_d/.." && pwd)
 usage() { echo "usage: scripts/status [--json]" >&2; exit 2; }
 json=0
