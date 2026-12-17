@@ -1,9 +1,10 @@
 # Spec 0026 — A faster status: fewer process starts
 
-- Status: Draft
+- Status: Approved
+- Approved by / on: Engin Demirog, 2026-12-17 (G-1–G-6; G-7 the same day)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0026-plan.md` (after approval)
-- Self-critique: done (G-1–G-6 below, awaiting the human)
+- Self-critique: done (G-1–G-7 below, decided by the human)
 - Source: B-59, next step after spec 0025 (the human, 2026-12-16: "devam et"). Measured at 0025's
   build (strace in node:24, one selftest run):
   - `scripts/status` started **15,686 processes over 214 runs**, about 73 per run. It is the
@@ -43,7 +44,9 @@ Deliberately not done here (G-1):
 
 ## Requirements
 1. **CR dropped inside the awk.** Where status pipes `tr -d '\r'` into an `awk` (`clean_in`,
-   `approvals`, `plancheck`), the awk removes the CR itself, so the `tr` is gone (G-2).
+   `approvals`, `plancheck`), the awk removes the CR itself, so the `tr` is gone (G-2). These three
+   are copies kept the same text in `scripts/gate` (and `approvals` in `scripts/doctor`): the same
+   change is made in every copy, and nothing else in gate or doctor (G-7).
 2. **One process per field.** `field` and `approved_value` read the first `- <label>:` line and
    trim it with one `awk` instead of `sed -n … | head -n 1 | sed …`. The value is the same for
    every line the old pipeline accepted (G-3).
@@ -66,15 +69,17 @@ on Windows.
 
 ## Constraints & out of scope
 - POSIX sh and POSIX awk (gawk, mawk, busybox awk and BSD awk), no new dependency.
-- Out of scope: status's logic, its stages, messages and JSON shape; `scripts/gate`; the other
-  scripts (G-1).
+- Out of scope: status's logic, its stages, messages and JSON shape; `scripts/gate` and the other
+  scripts, apart from the copies of `clean_in`, `approvals` and `plancheck` (G-1, G-7).
 - `docs/` do not change: no command, output or rule changes.
 - LTS: `main` only.
 - Release: v2.3.2 (G-6).
 
 ## Acceptance criteria
 - [ ] AC-1 — status has no `tr -d '\r' |` feeding an awk; each of those awks removes CR bytes
-  itself, so a CRLF file reads as before.
+  itself, so a CRLF file reads as before. The copies in gate and doctor are changed the same way and
+  stay the same text (selftest's copy checks); each changed function gives the same output as its
+  v2.3.1 text for every spec, plan and AGENTS.md in the repository and for CRLF fixtures.
 - [ ] AC-2 — `field` and `approved_value` are one `awk` each after `clean`. For the labels status
   reads, they return the same value as before for: a value with leading or trailing spaces or
   tabs, an empty value, a missing label, the label twice (the first wins), a CRLF file, a label
@@ -126,4 +131,9 @@ on Windows.
   v2.3.1's status in the same tree and compared. *Recommendation:* as in spec 0025 (AC-2 there),
   plus fixtures for the changed lines, the count of calls recorded.
 - **G-6 — version.** Speed only. *Recommendation:* v2.3.2 (patch).
+- **G-7 — the copies (found when planning).** `clean_in`, `approvals` and `plancheck` are copies
+  of `scripts/gate`'s (`approvals` also of `scripts/doctor`'s), and the selftest keeps them the
+  same text (spec 0019). Without changing the copies, Requirement 1 cannot be met, and the rest
+  (about 3,300) misses AC-7. *Decision (the human, 2026-12-17):* the same change in every copy;
+  nothing else in gate or doctor changes.
 - **Size:** 7 criteria, one capability. *Recommendation:* one spec.
