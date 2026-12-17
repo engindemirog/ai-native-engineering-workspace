@@ -45,8 +45,10 @@ A current release (not in `1.24.x`). `scripts/status` runs in every `/status` an
 processes per run. Measured in a Linux container over one selftest run: status started **12,091**
 processes instead of 18,131 (−6,040); the whole selftest 33,967 instead of 40,096. On Windows the
 same machine ran the selftest in 1374 s instead of 1415 s (auto gates 178 → 134 s, fix rounds
-146 → 136, status 164 → 155, gate 183 → 175). No behavior, output or rule changes; no check removed
-or weakened.
+146 → 136, status 164 → 155, gate 183 → 175). No behavior or rule changes; no check removed or
+weakened. The output is the same, apart from two malformed inputs (B-65): a file that ends in a
+bare CR after its last line feed (Linux), and in `--json` on Windows an invalid UTF-8 byte next to
+non-ASCII text, printed as is instead of as U+FFFD.
 
 - **`scripts/status`** drops the CR inside its awks instead of a `tr` before each, reads a
   `- Label: value` line with one `sed` instead of three processes, prints a JSON string that needs
