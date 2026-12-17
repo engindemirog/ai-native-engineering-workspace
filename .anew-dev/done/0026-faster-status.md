@@ -1,6 +1,6 @@
 # Spec 0026 — A faster status: fewer process starts
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: Engin Demirog, 2026-12-17 (G-1–G-6; G-7 and G-3's amendment the same day)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0026-plan.md` (after approval)
@@ -76,36 +76,36 @@ on Windows.
 - Release: v2.3.2 (G-6).
 
 ## Acceptance criteria
-- [ ] AC-1 — status has no `tr -d '\r' |` feeding an awk; each of those awks removes CR bytes
+- [x] AC-1 — status has no `tr -d '\r' |` feeding an awk; each of those awks removes CR bytes
   itself, so a CRLF file reads as before. The copies in gate and doctor are changed the same way and
   stay the same text (selftest's copy checks); each changed function gives the same output as its
   v2.3.1 text for every spec, plan and AGENTS.md in the repository and for CRLF fixtures.
-- [ ] AC-2 — `field` and `approved_value` are one `sed` each after `clean`. For the labels status
+- [x] AC-2 — `field` and `approved_value` are one `sed` each after `clean`. For the labels status
   reads, they return the same value as before for: a value with leading or trailing spaces or
   tabs, an empty value, a missing label, the label twice (the first wins), a CRLF file, a label
   inside an HTML comment or a fence (not read, as before).
-- [ ] AC-3 — `jstr` starts no process for a string without a backslash, a double quote, a
+- [x] AC-3 — `jstr` starts no process for a string without a backslash, a double quote, a
   control character or a line break, and prints exactly what its awk printed for every string.
-- [ ] AC-4 — status calls neither `basename` nor `dirname`.
-- [ ] AC-5 — Status's text output, `--json` output and exit code are byte-for-byte v2.3.1's: over
+- [x] AC-4 — status calls neither `basename` nor `dirname`.
+- [x] AC-5 — Status's text output, `--json` output and exit code are byte-for-byte v2.3.1's: over
   every status call of the selftest (each rerun with v2.3.1's status in the same tree), and over
   fixtures built for AC-1–AC-3 (CRLF, comments, fences, padded and empty values, JSON strings
   with quotes, backslashes, tabs, control characters and non-ASCII text). The number of calls
   compared is recorded.
-- [ ] AC-6 — Selftest checks fail if `field`/`approved_value` run more than one process, if a
+- [x] AC-6 — Selftest checks fail if `field`/`approved_value` run more than one process, if a
   `tr -d '\r'` feeds an awk, or if status calls `basename`/`dirname`. The check names are the same
   as at v2.3.1, apart from the added ones; every check passes on Windows and in node:24.
-- [ ] AC-7 — Measured: status's process starts over one selftest run (strace, node:24) fall by at
+- [x] AC-7 — Measured: status's process starts over one selftest run (strace, node:24) fall by at
   least 5,000 from 15,686; the Windows selftest's total and its status, gate, auto-gates and
   fix-rounds sections are recorded before and after. CHANGELOG v2.3.2 states the numbers; B-59 is
   updated with what is left.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Self-critique (Analyst, hostile reader)
 - **G-1 — how far.** The largest gain would be to read each file once and derive every field,
