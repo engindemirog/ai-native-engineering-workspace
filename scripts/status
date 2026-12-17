@@ -3,7 +3,8 @@
 # with its stage, who acts next and the next step, in the words of workflows/segments.md.
 # Read-only: it writes no file and keeps no state; the files stay the only record.
 # Exit 0 = the workspace was read (warnings included), exit 2 = usage.
-ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+case $0 in */*|*\\*) _d=${0%[/\\]*} ;; *) _d=. ;; esac  # a / or, from Windows, a \ (review L-1)
+ROOT=$(CDPATH= cd -- "$_d/.." && pwd)
 usage() { echo "usage: scripts/status [--json]" >&2; exit 2; }
 json=0
 [ $# -le 1 ] || usage
@@ -15,6 +16,8 @@ esac
 
 if git -C "$ROOT" rev-parse --verify -q HEAD >/dev/null 2>&1; then has_git=1; else has_git=0; fi
 TAB=$(printf '\t')
+# The bytes 1–31: a JSON string holding none of them, no backslash and no quote needs no escaping.
+CTL=$(printf '\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\020\021\022\023\024\025\026\027\030\031\032\033\034\035\036\037')
 
 # The file as status reads its records: CR stripped, HTML comments and fenced blocks dropped — a
 # template comment holds example headings and evidence lines that are not records. "clean_in keep"
@@ -22,7 +25,8 @@ TAB=$(printf '\t')
 # the fence and its info string, and closes on a line of backticks alone.
 clean() { clean_in < "$1"; }
 clean_in() {
-  tr -d '\r' | awk -v keep="${1:-}" '
+  awk -v keep="${1:-}" '
+    { gsub(/\r/, "") }
     !incom && !fence && /^[ \t]*```[^`]*$/ { fence = 1; if (keep != "") print; next }
     fence { if ($0 ~ /^[ \t]*```+[ \t]*$/) fence = 0; if (keep != "") print; next }
     { line = $0; out = ""
@@ -37,8 +41,8 @@ clean_in() {
       print out }'
 }
 # field <file> <label>: the value of the first "- <label>: …" line, trimmed.
-field() { clean "$1" | sed -n "s|^- $2:[[:space:]]*||p" | head -n 1 | sed 's/[[:space:]]*$//'; }
-approved_value() { sed -n 's|^- Approved by / on:[[:space:]]*||p' | head -n 1 | sed 's/[[:space:]]*$//'; }
+field() { clean "$1" | sed -n "\\|^- $2:|{ s|^- $2:[[:space:]]*||; s/[[:space:]]*\$//; p; q; }"; }
+approved_value() { sed -n '\|^- Approved by / on:|{ s|^- Approved by / on:[[:space:]]*||; s/[[:space:]]*$//; p; q; }'; }
 # section <heading prefix>: the lines of the "## <prefix>…" section of a cleaned file on stdin.
 section() { awk -v h="## $1" 'index($0, "## ") == 1 { ins = (index($0, h) == 1); next } ins'; }
 
@@ -108,8 +112,8 @@ severity() {
 # "bad:<value>" (read as human by every caller: fail-closed).
 approvals() {
   [ -f "$ROOT/AGENTS.md" ] || { echo auto; return 0; }
-  tr -d '\r' < "$ROOT/AGENTS.md" | awk '
-    { line = $0; out = ""
+  < "$ROOT/AGENTS.md" awk '
+    { gsub(/\r/, ""); line = $0; out = ""
       while (line != "") {
         if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
                      line = substr(line, i + 3); incom = 0; continue }
@@ -123,7 +127,7 @@ approvals() {
         for (k = 1; k <= n; k++) if ((p = index(v, cut[k])) > 0) v = substr(v, 1, p - 1)
         gsub(/^[ \t]+|[ \t]+$/, "", v)
         print ((v == "auto" || v == "human") ? v : "bad:" v); found = 1; exit } }
-    END { if (!found) print "auto" }'
+    END { if (!found) print "auto" }' || echo auto
 }
 # sensitive <spec>: exit 0 when the spec declares a sensitive area (doctor's reading of the declaration).
 sensitive() {
@@ -156,7 +160,8 @@ sev() {
 # plancheck <plan>: the plan-check record — "<rounds><TAB><cksum of the newest round, or ->", then
 # the finding of each real or investigate row of the newest round. Comments and fences dropped.
 plancheck() {
-  tr -d '\r' < "$1" | awk -F'|' '
+  < "$1" awk -F'|' '
+    { gsub(/\r/, "") }
     !incom && /^[ \t]*```/ { fence = !fence; next }
     fence { next }
     { line = $0; out = ""
@@ -175,7 +180,7 @@ plancheck() {
       if (++row == 1) next
       v = tolower($3); gsub(/^[ \t*]+|[ \t*]+$/, "", v)
       if (v ~ /^(real|investigate)/) { f = $2; gsub(/^[ \t]+|[ \t]+$/, "", f); r[++n] = f } }
-    END { printf "%d\t%s\n", k, (k ? ck : "-"); for (i = 1; i <= n; i++) print r[i] }'
+    END { printf "%d\t%s\n", k, (k ? ck : "-"); for (i = 1; i <= n; i++) print r[i] }' || printf '0\t-\n'
 }
 # docfile <workspace-relative path>: exit 0 when the path is documentation (spec 0020, G-2): under
 # docs/, specs/ or .anew-dev/, or a top-level *.md. Anything else — code, tests, configuration,
@@ -391,8 +396,10 @@ notes=""
 note() { notes="$notes$1
 "; }
 # jstr <text>: a JSON string; a multi-line text is one string with \n, other control characters
-# are \u00XX. jarr <lines>: an array of them.
+# are \u00XX; a text with nothing to escape is printed without starting a process (spec 0026).
+# jarr <lines>: an array of them.
 jstr() {
+  case $1 in *[\\\"$CTL]*) ;; *) printf '"%s"' "$1"; return 0 ;; esac
   printf '%s' "$1" | awk '
     BEGIN { for (i = 1; i < 32; i++) ctl = ctl sprintf("%c", i); printf "\"" }
     { s = $0; o = ""
@@ -448,7 +455,7 @@ PC
 }
 for spec in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
   [ -f "$spec" ] || continue
-  b=$(basename "$spec" .md)
+  b=${spec##*/}; b=${b%.md}
   n=${b%%-*}
   name=${b#*-}
   plan="$ROOT/specs/plans/$n-plan.md"
