@@ -1781,7 +1781,8 @@ hq_plan() {  # hq_plan <prose line or empty>: spec 0001 Approved, its plan with 
   reset; appr auto; mkspec 0001 Approved
   put specs/plans/0001-plan.md "# Plan 0001 — demo" "" "- Spec: \`specs/active/0001-demo.md\`" "- Status: Draft" \
     "- Approved by / on: —" "" "## Files to change or add" "- app.txt" "$1" "" "## Plan check" \
-    "### Plan check round 1 — auto, 2026-01-01" "" "### Plan check round 2 — auto, 2026-01-02" "" "## Build evidence"
+    "### Plan check round 1 — auto, 2026-01-01" "" "### Plan check round 2 — auto, 2026-01-02" \
+    "| Finding | Verdict | Note |" "|---|---|---|" "| C-1 the plan loses data | real | fix the plan |" "" "## Build evidence"
   commit "fixture"; }
 hq_plan "Never write the opener literally, as in \`<!--\`."
 out=$(sh -c '. "$1/fns.sh"; plancheck "$2"' sh "$UC" "$W/specs/plans/0001-plan.md" | head -n 1 | cut -f1)
