@@ -53,7 +53,7 @@ or weakened.
   the same in the three scripts; `clean_in`, `plancheck`, `approvals` and gate's `set_line` use it.
   Everything else reads as v2.3.3: compared over every `*.md` blob in this repository's history
   (824 at the build, 830 at the review; on mawk, gawk, busybox awk and one-true-awk) and over
-  200,000 generated documents per awk —
+  200,000 generated documents per awk — apart from the label-line exception under Upgrading,
   every difference is a file with an opener in inline code.
 - **`scripts/doctor`** names a comment left open — one that opens outside inline code (and, in
   specs and plans, outside fenced blocks) in `AGENTS.md`, a spec in `specs/active/` or a plan in
