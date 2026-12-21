@@ -7,6 +7,35 @@
 # An agent runs it on its own only with --auto (docs/roles/README.md).
 # Exit 0 = written, 1 = refused (stage or state), 2 = bad input or usage.
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# The comment reading of one line of a record (spec 0028), the same text in status, gate and doctor
+# (selftest checks): left to right, inline code (a backtick run closed by a run of the same length on
+# the line, CommonMark) is text and kept; a comment opener outside it opens a comment; inside a comment
+# a backtick is text. incom carries an open comment to the next line; opened is the line it opened on.
+# No single quote may appear in it.
+UNCOMMENT_AWK='
+  function close_at(s, r,   k, t, pos) {
+    pos = 0
+    while ((k = index(s, r)) > 0) {
+      t = substr(s, k); match(t, /^`+/)
+      if (RLENGTH == length(r)) return pos + k + RLENGTH
+      pos += k + RLENGTH - 1; s = substr(s, k + RLENGTH)
+    }
+    return 0 }
+  function uncomment(line,   out, c, b, r, j) {
+    out = ""
+    while (line != "") {
+      if (incom) { c = index(line, "-->"); if (!c) return out
+                   line = substr(line, c + 3); incom = 0; continue }
+      c = index(line, "<!--"); b = index(line, "`")
+      if (!c && !b) return out line
+      if (c && (!b || c < b)) { out = out substr(line, 1, c - 1); line = substr(line, c + 4); incom = 1; opened = NR; continue }
+      out = out substr(line, 1, b - 1); line = substr(line, b)
+      match(line, /^`+/); r = substr(line, 1, RLENGTH); line = substr(line, RLENGTH + 1)
+      j = close_at(line, r)
+      if (j) { out = out r substr(line, 1, j - 1); line = substr(line, j) } else out = out r
+    }
+    return out }
+'
 usage() {
   cat >&2 <<'EOF'
 usage: scripts/gate approve-spec NNNN
@@ -105,20 +134,17 @@ at() { refuse "$n is at $stage${who:+ ($who)}; $cmd decides $1"; }
 # becomes "- <label>: <value>"; a comment that opens on it and spans lines is dropped up to its
 # "-->". Exit 3 when there is no such line.
 set_line() {
-  tr -d '\r' | GATE_VAL="- $1: $2" awk -v lab="- $1:" '
+  tr -d '\r' | GATE_VAL="- $1: $2" awk -v lab="- $1:" "$UNCOMMENT_AWK"'
     skip { if (index($0, "-->")) { skip = 0; r = substr($0, index($0, "-->") + 3)
                                                 if (r !~ /^[ \t]*$/) print r }
                         next }
     done == 0 && !incom && !fence && index($0, lab) == 1 {
       print ENVIRON["GATE_VAL"]; done = 1
-      o = index($0, "<!--"); if (o && !index(substr($0, o), "-->")) skip = 1
+      uncomment($0); if (incom) skip = 1; incom = 0   # a comment left open on it (not one in inline code, spec 0028)
       next }
     { print
       if (/^[ \t]*```/) fence = !fence
-      line = $0
-      while (line != "") {
-        if (incom) { i = index(line, "-->"); if (!i) break; line = substr(line, i + 3); incom = 0; continue }
-        i = index(line, "<!--"); if (!i) break; line = substr(line, i + 4); incom = 1 } }
+      uncomment($0) }
     END { if (!done) exit 3 }'
 }
 # Every new content is prepared in $T before any target is touched; a refusal up to the commit
@@ -234,13 +260,8 @@ nc_lines() {
 # "bad:<value>" (read as human by every caller: fail-closed).
 approvals() {
   [ -f "$ROOT/AGENTS.md" ] || { echo auto; return 0; }
-  < "$ROOT/AGENTS.md" awk '
-    { gsub(/\r/, ""); line = $0; out = ""
-      while (line != "") {
-        if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
-                     line = substr(line, i + 3); incom = 0; continue }
-        i = index(line, "<!--"); if (!i) { out = out line; break }
-        out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1 }
+  < "$ROOT/AGENTS.md" awk "$UNCOMMENT_AWK"'
+    { gsub(/\r/, ""); out = uncomment($0)
       t = tolower(out); sub(/^[ \t>#]*/, "", t); sub(/^([-*+]|[0-9]+[.)])[ \t]+/, "", t)
       gsub(/[*_]/, "", t); sub(/^[ \t]+/, "", t)
       if (index(t, "approvals:") == 1) {
@@ -282,17 +303,11 @@ sev() {
 # plancheck <plan>: the plan-check record — "<rounds><TAB><cksum of the newest round, or ->", then
 # the finding of each real or investigate row of the newest round. Comments and fences dropped.
 plancheck() {
-  < "$1" awk -F'|' '
+  < "$1" awk -F'|' "$UNCOMMENT_AWK"'
     { gsub(/\r/, "") }
     !incom && /^[ \t]*```/ { fence = !fence; next }
     fence { next }
-    { line = $0; out = ""
-      while (line != "") {
-        if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
-                     line = substr(line, i + 3); incom = 0; continue }
-        i = index(line, "<!--"); if (!i) { out = out line; break }
-        out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1 }
-      $0 = out }
+    { $0 = uncomment($0) }
     index($0, "## ") == 1 { ins = (index($0, "## Plan check") == 1); next }
     !ins { next }
     tolower($0) ~ /^### +plan check round/ { k++; n = 0; row = 0; ck = "-"; c = $0
@@ -307,18 +322,11 @@ plancheck() {
 # clean_in and region: scripts/status's reading of a plan's approved content; plan_cksum is its
 # cksum, recorded in a plan-check round heading so an edit after the check is seen.
 clean_in() {
-  awk -v keep="${1:-}" '
+  awk -v keep="${1:-}" "$UNCOMMENT_AWK"'
     { gsub(/\r/, "") }
     !incom && !fence && /^[ \t]*```[^`]*$/ { fence = 1; if (keep != "") print; next }
     fence { if ($0 ~ /^[ \t]*```+[ \t]*$/) fence = 0; if (keep != "") print; next }
-    { line = $0; out = ""
-      while (line != "") {
-        if (incom) { i = index(line, "-->"); if (!i) { line = ""; break }
-                     line = substr(line, i + 3); incom = 0; continue }
-        i = index(line, "<!--")
-        if (!i) { out = out line; break }
-        out = out substr(line, 1, i - 1); line = substr(line, i + 4); incom = 1
-      }
+    { out = uncomment($0)
       if (out ~ /^[ \t]*$/ && $0 !~ /^[ \t]*$/) next
       print out }'
 }

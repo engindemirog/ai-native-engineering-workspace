@@ -1759,6 +1759,65 @@ out=$(sh -c '. "$1"; for s in "C-1 x" "H-2 x" "M-3 x" "L-4 x" "I-5 x" "Info-6 x"
   a=$(sev "$s"); b=$(severity "$s"); case "$a" in critical) a=high ;; esac; [ "$a" = "$b" ] || echo "differs: $s ($a / $b)"; done' sh "$TMP/fn-sev")
 [ -z "$out" ]; report $? "auto gates: sev() reads every severity as status's severity() does (Critical kept apart)"
 
+
+# --- comments and inline code (spec 0028): a comment opener in inline code is text for every reader of
+# records; the shared UNCOMMENT_AWK is the same text in status, gate and doctor ---
+echo "== comments and inline code (spec 0028) =="
+for t in gate doctor; do
+  sed -n "/^UNCOMMENT_AWK='/,/^'\$/p" "$ROOT/scripts/status" > "$TMP/uc-status"; sed -n "/^UNCOMMENT_AWK='/,/^'\$/p" "$ROOT/scripts/$t" > "$TMP/uc-$t"
+  out=$(diff "$TMP/uc-status" "$TMP/uc-$t"); [ -s "$TMP/uc-status" ] && [ -z "$out" ]; report $? "comments: status's and $t's UNCOMMENT_AWK are the same text"
+done
+UC="$TMP/uc"; mkdir -p "$UC"
+{ sed -n "/^UNCOMMENT_AWK='/,/^'\$/p" "$ROOT/scripts/status"
+  for f in clean clean_in approvals plancheck; do sed -n -e "/^$f() {\$/,/^}/p" -e "/^$f() { .*}\$/p" "$ROOT/scripts/status"; done; } > "$UC/fns.sh"
+# each line: an opener in single and double backticks (text), a real comment after closed inline code,
+# an unmatched backtick before a real comment, a backtick inside a comment, a comment spanning lines (CRLF)
+printf 'a `<!--` b\r\na ``x <!-- y`` b\r\nc `k` <!-- x --> d\r\n` <!-- k --> m\r\np <!-- `q --> r\r\ns <!-- open\r\nhidden\r\n--> t\r\n' > "$UC/in.md"
+printf 'a `<!--` b\na ``x <!-- y`` b\nc `k`  d\n`  m\np  r\ns \n t\n' > "$UC/want"
+out=$(sh -c '. "$1/fns.sh"; clean "$1/in.md"' sh "$UC"); printf '%s\n' "$out" > "$UC/got"
+cmp -s "$UC/got" "$UC/want"; report $? "comments: clean keeps inline code, drops real comments (CRLF)"
+# the HQ case: prose names the opener in backticks before ## Plan check with two rounds
+hq_plan() {  # hq_plan <prose line or empty>: spec 0001 Approved, its plan with two plan-check rounds, committed
+  reset; appr auto; mkspec 0001 Approved
+  put specs/plans/0001-plan.md "# Plan 0001 — demo" "" "- Spec: \`specs/active/0001-demo.md\`" "- Status: Draft" \
+    "- Approved by / on: —" "" "## Files to change or add" "- app.txt" "$1" "" "## Plan check" \
+    "### Plan check round 1 — auto, 2026-01-01" "" "### Plan check round 2 — auto, 2026-01-02" "" "## Build evidence"
+  commit "fixture"; }
+hq_plan "Never write the opener literally, as in \`<!--\`."
+out=$(sh -c '. "$1/fns.sh"; plancheck "$2"' sh "$UC" "$W/specs/plans/0001-plan.md" | head -n 1 | cut -f1)
+[ "$out" = 2 ]; report $? "comments: plancheck sees both rounds after prose naming the opener in backticks (got $out)"
+status; hq_row=$(printf '%s\n' "$out" | grep '^0001')
+gate triage 0001 --plan --auto
+exits 0 "comments: the HQ case — gate records the next plan-check round"
+grep -q '^### Plan check round 3 — auto' "$W/specs/plans/0001-plan.md"; report $? "… as round 3"
+hq_plan ""; status; [ -n "$hq_row" ] && [ "$(printf '%s\n' "$out" | grep '^0001')" = "$hq_row" ]; report $? "… and status reads that plan as it reads one without the sentence"
+# approvals: an opener in inline code before the Approvals line does not hide it
+mkdir -p "$UC/ag"; printf 'Write `<!--` as text.\r\n**Approvals: human**\r\n' > "$UC/ag/AGENTS.md"
+out=$(sh -c 'ROOT=$1/ag; . "$1/fns.sh"; approvals' sh "$UC"); [ "$out" = human ]; report $? "comments: approvals reads the rule after an opener in inline code (got $out)"
+# set_line, through gate approve-plan: an opener in inline code before the Approved line, and on it
+reset; appr human; mkspec 0001 Approved
+put specs/plans/0001-plan.md "# Plan 0001 — demo" "Never \`<!--\` here." "- Spec: \`specs/active/0001-demo.md\`" "- Status: Draft" \
+  "- Approved by / on: — see \`<!--\` notes" "" "## Files to change or add" "- app.txt" "" "## Build evidence"
+commit "fixture"
+gate approve-plan 0001
+exits 0 "comments: gate approves a plan whose prose names the opener in backticks before the Approved line"
+grep -q "^- Approved by / on: selftest, $TODAY\$" "$W/specs/plans/0001-plan.md"; report $? "… the Approved line written"
+grep -q '^## Files to change or add$' "$W/specs/plans/0001-plan.md"; report $? "… and the lines after it kept (an opener in inline code on it opens no comment)"
+# doctor: a comment left open in a plan, a spec or AGENTS.md (there also inside a fence: approvals reads none)
+reset; doctor; has "ok    no comment left open in AGENTS.md, specs/active/ and specs/plans/ (1 file(s))" "comments: doctor says no comment is left open, with its count"
+put specs/plans/0001-plan.md "# Plan 0001 — demo" "" "x <!-- never closed" "## Triage"
+doctor;          has "WARN  specs/plans/0001-plan.md:3: a comment opens here and never closes" "comments: doctor names a comment left open in a plan, with its line"
+doctor --strict; has "FAIL  specs/plans/0001-plan.md:3: a comment opens here and never closes" "… a FAIL with --strict"
+reset; put specs/active/0002-demo.md "# Spec 0002" "- Status: Draft" "<!-- open"
+doctor;          has "WARN  specs/active/0002-demo.md:3: a comment opens here" "comments: … and in a spec"
+reset; al=$(($(wc -l < "$W/AGENTS.md") + 2)); printf '%s\n' '```html' '<!-- header partial' '```' >> "$W/AGENTS.md"
+doctor;          has "WARN  AGENTS.md:$al: a comment opens here" "comments: … and in AGENTS.md, also inside a fence"
+reset; put specs/plans/0001-plan.md "# Plan 0001" "a <!-- closed --> b" "c \`<!--\` d" '```' '<!-- in a fence' '```' "e"
+put specs/done/0003-old.md "# Spec 0003" "- Status: Shipped" "<!-- open"
+printf '<!-- open\n' >> "$W/specs/plans/README.md"; printf '<!-- open\n' >> "$W/specs/plans/TEMPLATE.md"
+doctor;          hasnt "a comment opens here" "comments: doctor is silent for a closed comment, inline code, a fence, specs/done/, the plans README and TEMPLATE"
+has "ok    no comment left open in AGENTS.md, specs/active/ and specs/plans/ (2 file(s))" "… and counts what it read"
+reset
 # AC-8: the rule is written where the gates are described — the template only: a project owns its
 # README, CHANGELOG, adapters and backlog (plan check round 2, M-6). The template is told by
 # .anew-dev/, not by an unconfigured AGENTS.md, which an adopted project also has (spec 0024, B-60).
@@ -2255,7 +2314,7 @@ for p in awk sed; do
   printf '#!/bin/sh\necho %s >> "%s"\nexec "%s" "$@"\n' "$p" "$P/log" "$(command -v "$p")" > "$P/bin/$p"; chmod +x "$P/bin/$p"
 done
 S=$ROOT/scripts/status
-{ sed -n '/^CTL=/p' "$S"
+{ sed -n '/^CTL=/p' "$S"; sed -n "/^UNCOMMENT_AWK='/,/^'\$/p" "$S"   # spec 0028
   for f in clean clean_in field approved_value approvals plancheck jstr; do
     sed -n -e "/^$f() {\$/,/^}/p" -e "/^$f() { .*}\$/p" "$S"
   done; } > "$P/fns.sh"
