@@ -1809,6 +1809,36 @@ gate approve-plan 0001
 exits 0 "comments: gate approves a plan whose prose names the opener in backticks before the Approved line"
 grep -q "^- Approved by / on: selftest, $TODAY\$" "$W/specs/plans/0001-plan.md"; report $? "… the Approved line written"
 grep -q '^## Files to change or add$' "$W/specs/plans/0001-plan.md"; report $? "… and the lines after it kept (an opener in inline code on it opens no comment)"
+# AC-1 for each reader (review round 1, M-1): the four cases — an opener in single and double backticks,
+# (the openers in inline code come last: under a reading that takes them as comments, nothing closes them before the line under test)
+# a real comment after closed inline code, an unmatched backtick before a real comment, a backtick
+# inside a comment — read by plancheck, approvals, set_line and clean_in keep
+UC4_1='a `<!--` b'; UC4_2='a ``x <!-- y`` b'; UC4_3='c `k` <!-- x --> d'; UC4_4='` <!-- k --> m'; UC4_5='p <!-- `q --> r'
+put specs/plans/0001-plan.md "# Plan 0001 — demo" "$UC4_3" "$UC4_4" "$UC4_5" "$UC4_1" "$UC4_2" "## Plan check" \
+  "### Plan check round 1 — auto, 2026-01-01" "\` <!-- open" "### Plan check round 9 — hidden" "-->" "### Plan check round 2 — auto, 2026-01-02"
+out=$(sh -c '. "$1/fns.sh"; plancheck "$2"' sh "$UC" "$W/specs/plans/0001-plan.md" | head -n 1 | cut -f1)
+[ "$out" = 2 ]; report $? "comments: plancheck reads the four cases — two rounds, the one in a real comment after a lone backtick hidden (got $out)"
+printf '%s\r\n' "$UC4_3" "$UC4_4" "$UC4_5" "$UC4_1" "$UC4_2" '**Approvals: human**' > "$UC/ag/AGENTS.md"
+out=$(sh -c 'ROOT=$1/ag; . "$1/fns.sh"; approvals' sh "$UC"); [ "$out" = human ]; report $? "comments: approvals reads the rule after the four cases (got $out)"
+printf '%s\r\n' '` <!-- open' '**Approvals: human**' '-->' 'Write `<!--` as text.' > "$UC/ag/AGENTS.md"
+out=$(sh -c 'ROOT=$1/ag; . "$1/fns.sh"; approvals' sh "$UC"); [ "$out" != human ]; report $? "comments: … and not one in a real comment opened after a lone backtick (got $out)"
+printf '%s\n' "$UC4_1" "$UC4_2" '```' "$UC4_1" '```' "$UC4_3" > "$UC/k.md"
+printf '%s\n' "$UC4_1" "$UC4_2" '```' "$UC4_1" '```' 'c `k`  d' > "$UC/kwant"
+sh -c '. "$1/fns.sh"; clean_in keep < "$1/k.md"' sh "$UC" > "$UC/kgot"; cmp -s "$UC/kgot" "$UC/kwant"; report $? "comments: clean_in keep reads inline code as text and keeps a fence verbatim"
+# set_line's label line: a lone backtick then a real opener skips to the close; a backtick inside a closed comment does not
+reset; appr human; mkspec 0001 Approved
+put specs/plans/0001-plan.md "# Plan 0001 — demo" "$UC4_3" "$UC4_4" "$UC4_5" "$UC4_1" "$UC4_2" "- Spec: \`specs/active/0001-demo.md\`" \
+  "- Status: Draft" "- Approved by / on: — \` <!-- the old" "comment -->" "" "## Files to change or add" "- app.txt" "" "## Build evidence"
+commit "fixture"; gate approve-plan 0001
+exits 0 "comments: gate approves after the four cases, a real comment opened after a lone backtick on the Approved line"
+grep -q "^- Approved by / on: selftest, $TODAY\$" "$W/specs/plans/0001-plan.md" && ! grep -q '^comment -->$' "$W/specs/plans/0001-plan.md" \
+  && grep -q '^## Files to change or add$' "$W/specs/plans/0001-plan.md"; report $? "… the line written, the comment's rest dropped, the lines after it kept"
+reset; appr human; mkspec 0001 Approved
+put specs/plans/0001-plan.md "# Plan 0001 — demo" "- Spec: \`specs/active/0001-demo.md\`" "- Status: Draft" \
+  "- Approved by / on: — <!-- \`q -->" "" "## Files to change or add" "- app.txt" "" "## Build evidence"
+commit "fixture"; gate approve-plan 0001
+exits 0 "comments: gate approves a plan whose Approved line holds a backtick inside a closed comment"
+grep -q "^- Approved by / on: selftest, $TODAY\$" "$W/specs/plans/0001-plan.md" && grep -q '^## Files to change or add$' "$W/specs/plans/0001-plan.md"; report $? "… and keeps the lines after it"
 # doctor: a comment left open in a plan, a spec or AGENTS.md (there also inside a fence: approvals reads none)
 reset; doctor; has "ok    no comment left open in AGENTS.md, specs/active/ and specs/plans/ (1 file(s))" "comments: doctor says no comment is left open, with its count"
 put specs/plans/0001-plan.md "# Plan 0001 — demo" "" "x <!-- never closed" "## Triage"
