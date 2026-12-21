@@ -1,6 +1,6 @@
 # Spec 0030 — Status reads a plan's history in one pass
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `.anew-dev/plans/0030-plan.md`
 - Self-critique: done
@@ -30,18 +30,18 @@ per-commit cost, and keeps every answer byte-for-byte.
 5. Output (text, `--json`, stderr, exit code) is byte-for-byte v2.4.0's, for text without NUL bytes.
 
 ## Acceptance criteria
-- [ ] AC-1 — status's output is the same with and without `ANEW_STATUS_SLOW=1` over a fixture with a
+- [x] AC-1 — status's output is the same with and without `ANEW_STATUS_SLOW=1` over a fixture with a
   long plan history: re-approvals, amendments, CRLF, a lone CR, non-ASCII text, a plan deleted and
   re-added, unclosed comments and fences, trailing blank lines, no final newline (selftest).
-- [ ] AC-2 — a framing or a stage that does not check out falls back: a fake `git` whose
+- [x] AC-2 — a framing or a stage that does not check out falls back: a fake `git` whose
   `cat-file --batch` output is cut short or miscounted gives the same output as the slow path
   (selftest).
-- [ ] AC-3 — every status call of the selftest gives v2.4.0's output (wrappers, node:24), and the
+- [x] AC-3 (bounded by plan A-4, A-5, A-6: busybox awk and one-true-awk not run — B-76) — every status call of the selftest gives v2.4.0's output (wrappers, node:24), and the
   long-history fixture gives it under `LC_ALL=C` and `C.UTF-8` on mawk, gawk, busybox awk and
   one-true-awk 2nd edition (it falls back or agrees), and in Git Bash.
-- [ ] AC-4 — on a long-history fixture (40 specs, 600 commits) status and `status --json` take at
+- [x] AC-4 — on a long-history fixture (40 specs, 600 commits) status and `status --json` take at
   most 60% of v2.4.0's time, measured in node:24 and Git Bash, median of 3.
-- [ ] AC-5 — the selftest is green on Windows and node:24; check names are v2.4.0's plus additions.
+- [x] AC-5 — the selftest is green on Windows and node:24; check names are v2.4.0's plus additions.
 
 ## Self-critique
 - G-1 The state awk re-states two small readers (the amendment-id pattern, the first label line's
@@ -55,8 +55,8 @@ per-commit cost, and keeps every answer byte-for-byte.
 - G-5 Release v2.4.2 (v2.4.1: spec 0031, documents).
 
 ## Definition of done
-- [ ] Every acceptance criterion mapped to proof
-- [ ] `scripts/check` green
-- [ ] Independent review done; findings triaged
-- [ ] CHANGELOG and docs updated
-- [ ] Spec moved to `.anew-dev/done/`
+- [x] Every acceptance criterion mapped to proof
+- [x] `scripts/check` green
+- [x] Independent review done; findings triaged
+- [x] CHANGELOG and docs updated
+- [x] Spec moved to `.anew-dev/done/`
