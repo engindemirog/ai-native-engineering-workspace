@@ -2531,7 +2531,7 @@ r=$(grep -vE '^[[:space:]]*#' "$S" | grep -nE "(^|[^[:alnum:]_])(basename|dirnam
 echo "== history in one pass (spec 0030) =="
 # nw: out and so without gawk's "Invalid multibyte data" warnings — v2.4.0 printed one per version read;
 # the one-pass reading discards its own stderr (plan 0030, A-5). Every other line, and stdout, compared.
-nw() { out=$(printf '%s\n' "$out" | grep -v 'warning: Invalid multibyte data detected'); so=$(printf '%s\n' "$so" | grep -v 'warning: Invalid multibyte data detected'); }
+nw() { out=$(printf '%s\n' "$out" | LC_ALL=C grep -v -F 'warning: Invalid multibyte data detected'); so=$(printf '%s\n' "$so" | LC_ALL=C grep -v -F 'warning: Invalid multibyte data detected'); }
 reset
 G=$TMP/g30; rm -rf "$G"; mkdir -p "$G/bin"; RG=$(command -v git)
 cat > "$G/cut.awk" <<'CUT'

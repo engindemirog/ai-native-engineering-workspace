@@ -43,9 +43,9 @@ file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2�
 A current release (not in `1.24.x`). Reported from the field: `scripts/status` slowed down as a
 project's history grew — it read every active plan at every commit that touched it, about a dozen
 process starts per commit (28 s for `status --json` on 63 specs). It now reads a plan's whole
-history with one `git cat-file --batch` and gives the same answer, byte for byte. On a workspace of
-40 specs and 600 commits (node:24, median of 3): `status` 41.9 s → 4.7 s, `status --json`
-29.8 s → 6.1 s.
+history with one `git cat-file --batch` and gives the same answer (two deliberate exceptions below).
+On a workspace of 40 specs and 600 commits (median of 3): `status` 41.9 s → 4.7 s and `status --json`
+29.8 s → 6.1 s in node:24; 17.4 min → 1.4 min and 21.4 min → 2.1 min in Git Bash.
 
 - `scripts/status`: one `git cat-file --batch` pass per plan; an awk frames its output by byte count
   under `LC_ALL=C` (with `BINMODE=1`, so gawk on Windows keeps the CR). The pass fails closed:
@@ -53,6 +53,8 @@ history with one `git cat-file --batch` and gives the same answer, byte for byte
     that does not count bytes, or a version holding the byte 1 → the old reading, one commit at a time;
   - so does any later stage whose counts do not check out.
   `ANEW_STATUS_SLOW=1` forces the old reading. Text with NUL bytes is out of scope.
+  Run under mawk and gawk (Git Bash); not yet under busybox awk or one-true-awk (B-76) — an awk that
+  does not count bytes reads the slow way.
 - `scripts/status`: amendment ids are read byte-wise (`LC_ALL=C`): in a UTF-8 locale, an amendment line
   edited to hold a byte that is not UTF-8 (a Latin-1 or cp1254 letter) read as a new amendment and
   moved the plan baseline.
