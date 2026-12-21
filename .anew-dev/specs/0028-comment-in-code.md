@@ -1,6 +1,6 @@
 # Spec 0028 — A comment opener in inline code is text, not a comment
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: Engin Demirog, 2026-12-21 (delegated: "hepsini uygula. bana sormadan senin önerilerinle ilerle ve bitir" — G-1–G-5 as recommended)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0028-plan.md` (after approval)
