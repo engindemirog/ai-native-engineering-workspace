@@ -68,7 +68,7 @@ was approved without a warning; every other spec reads exactly as before.
 
 ## Constraints & out of scope
 - POSIX sh and awk; no new dependency.
-- Out of scope: making tracking mandatory; the VS Code extension's guidance for bug-lane rows (B-67: it routes
+- Out of scope: making tracking mandatory; the VS Code extension's guidance for bug-lane rows (B-70: it routes
   BUILD to `/build`); a check of the spec's sections changing after approval in the bug lane (no approval
   baseline; the review reads the spec).
 - LTS: `main` only (no gate or status on `lts/1.24`).
