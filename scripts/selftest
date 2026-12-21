@@ -1850,8 +1850,8 @@ reset; al=$(($(wc -l < "$W/AGENTS.md") + 2)); printf '%s\n' '```html' '<!-- head
 doctor;          has "WARN  AGENTS.md:$al: a comment opens here" "comments: … and in AGENTS.md, also inside a fence"
 reset; put specs/plans/0001-plan.md "# Plan 0001" "a <!-- closed --> b" "c \`<!--\` d" '```' '<!-- in a fence' '```' "e"
 put specs/done/0003-old.md "# Spec 0003" "- Status: Shipped" "<!-- open"
-printf '<!-- open\n' >> "$W/specs/plans/README.md"; printf '<!-- open\n' >> "$W/specs/plans/TEMPLATE.md"
-doctor;          hasnt "a comment opens here" "comments: doctor is silent for a closed comment, inline code, a fence, specs/done/, the plans README and TEMPLATE"
+printf '<!-- open\n' >> "$W/specs/plans/README.md"; printf '<!-- open\n' >> "$W/specs/plans/TEMPLATE.md"; printf 'Write `<!--` as text.\n' >> "$W/AGENTS.md"
+doctor;          hasnt "a comment opens here" "comments: doctor is silent for a closed comment, inline code (in a plan and in AGENTS.md), a fence, specs/done/, the plans README and TEMPLATE"
 has "ok    no comment left open in AGENTS.md, specs/active/ and specs/plans/ (2 file(s))" "… and counts what it read"
 reset
 # AC-8: the rule is written where the gates are described — the template only: a project owns its
