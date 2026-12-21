@@ -1983,7 +1983,7 @@ has "0001 is in the bug lane — it has no plan to approve; its fix record (spec
 gate triage 0001 --plan --finding "M-1 x" real "y"; exits 1 "bug lane: gate triage --plan is refused"
 has "0001 is in the bug lane" "… naming why"
 [ "$(commits)" -eq "$c0" ] && [ -z "$(git -C "$W" status --porcelain)" ]; report $? "… and nothing is written"
-bfx "In progress" repro; bgreen; commit "evidence"
+bfx Approved repro; bspec "In progress"; commit "build"; bgreen; commit "evidence"  # approved, then built: a real flow
 gate triage 0001 --review --finding "I-1 wording" noise "none"
 exits 0 "bug lane: gate triage --review records a round"
 plan_file | grep -q "^### Review round 1 — selftest, $TODAY$"; report $? "… in the fix record"
