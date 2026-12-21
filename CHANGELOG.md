@@ -56,6 +56,8 @@ history with one `git cat-file --batch` and gives the same answer, byte for byte
 - `scripts/status`: amendment ids are read byte-wise (`LC_ALL=C`): in a UTF-8 locale, an amendment line
   edited to hold a byte that is not UTF-8 (a Latin-1 or cp1254 letter) read as a new amendment and
   moved the plan baseline.
+- `scripts/status`: the one-pass reading discards its own stderr: under gawk in a UTF-8 locale, fewer
+  "Invalid multibyte data" warnings for records holding a byte that is not UTF-8 (B-75).
 - `scripts/selftest`: + section "history in one pass" (29 checks): a long-history fixture (CRLF, a lone
   CR, trailing blank lines, no final newline, an empty version, unclosed comments and fences,
   non-ASCII text, a plan deleted and re-added, amendments under a heading) read the same both ways,

@@ -2529,6 +2529,9 @@ r=$(grep -vE '^[[:space:]]*#' "$S" | grep -nE "(^|[^[:alnum:]_])(basename|dirnam
 # one `git cat-file --batch` and gives v2.4.0's answer; whatever does not check out reads the slow
 # way (ANEW_STATUS_SLOW=1 forces it). A git shim logs every start and can cut the batch output. ---
 echo "== history in one pass (spec 0030) =="
+# nw: out and so without gawk's "Invalid multibyte data" warnings — v2.4.0 printed one per version read;
+# the one-pass reading discards its own stderr (plan 0030, A-5). Every other line, and stdout, compared.
+nw() { out=$(printf '%s\n' "$out" | grep -v 'warning: Invalid multibyte data detected'); so=$(printf '%s\n' "$so" | grep -v 'warning: Invalid multibyte data detected'); }
 reset
 G=$TMP/g30; rm -rf "$G"; mkdir -p "$G/bin"; RG=$(command -v git)
 cat > "$G/cut.awk" <<'CUT'
@@ -2600,7 +2603,7 @@ hb=$(git -C "$W" symbolic-ref -q --short HEAD); cp "$P1" "$G/p1"; git -C "$W" ch
 for c in $(git -C "$W" log --format=%H "$BASE..HEAD"); do
   git -C "$W" checkout -q "$c"
   run env ANEW_STATUS_SLOW=1 sh "$W/scripts/status"; so=$out; run sh "$W/scripts/status"
-  [ "$out" = "$so" ] || r="$r $(git -C "$W" log -1 --format=%s "$c" | cut -d' ' -f1)"
+  nw; [ "$out" = "$so" ] || r="$r $(git -C "$W" log -1 --format=%s "$c" | cut -d' ' -f1)"
 done
 git -C "$W" checkout -q "$hb"; cp "$G/p1" "$P1"
 [ -z "$r" ]; report $? "history: status at every commit of the fixture gives the slow path's output${r:+ — differs at:$r}"
@@ -2608,13 +2611,13 @@ st30() {  # st30 [args…]: status through the shim (log emptied first)
   : > "$G/log"; run env PATH="$G/bin:$PATH" sh "$W/scripts/status" "$@"; }
 for a in "" --json; do
   run env ANEW_STATUS_SLOW=1 sh "$W/scripts/status" $a; so=$out; src=$rc
-  st30 $a; [ "$out" = "$so" ] && [ "$rc" = "$src" ]; report $? "history: status ${a:-(text)} gives the same output, warnings and exit code as the slow path"
+  st30 $a; nw; [ "$out" = "$so" ] && [ "$rc" = "$src" ]; report $? "history: status ${a:-(text)} gives the same output, warnings and exit code as the slow path"
   r=$(grep -c 'cat-file --batch' "$G/log"); [ "$r" -eq 6 ]; report $? "history: status ${a:-(text)} reads each plan's history with one cat-file pass (got $r)"
   r=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/' "$G/log"); [ "$r" -eq 0 ]; report $? "history: status ${a:-(text)} reads no plan version the slow way — also the plan deleted and re-added (got $r)"
 done
 out=$so; has "amended (A-3)" "history: the fixture holds an amendment"; has "the plan changed after approval" "… a plan changed after approval"
 run env LC_ALL=C.UTF-8 ANEW_STATUS_SLOW=1 sh "$W/scripts/status"; so=$out; run env LC_ALL=C.UTF-8 sh "$W/scripts/status"
-[ "$out" = "$so" ]; report $? "history: under a UTF-8 locale too, the same output as the slow path (a byte that is not UTF-8 in an amendment line)"
+nw; [ "$out" = "$so" ]; report $? "history: under a UTF-8 locale too, the same output as the slow path (a byte that is not UTF-8 in an amendment line)"
 has "WARN  the plan changed after approval (@$(git -C "$W" rev-parse --short HEAD~2)): Ordered steps" "… an edited amendment line is no new amendment"
 has "the spec changed after approval" "… and a spec changed after approval"
 : > "$G/log"; run env ANEW_STATUS_SLOW=1 PATH="$G/bin:$PATH" sh "$W/scripts/status"; slow=$(grep -c . "$G/log")
@@ -2628,7 +2631,7 @@ done
 # a committed version holding the byte 1 (the fast path's own marker): that plan alone reads the slow way
 printf '%s\n' "- note $(printf '\001') x" >> "$W/specs/plans/0006-plan.md"; commit "h24 0006 holds byte 1"
 run env ANEW_STATUS_SLOW=1 sh "$W/scripts/status"; so=$out; st30
-[ "$out" = "$so" ]; report $? "history: a version holding the byte 1 reads the slow way, same output"
+nw; [ "$out" = "$so" ]; report $? "history: a version holding the byte 1 reads the slow way, same output"
 r=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/0006' "$G/log"); r2=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/000[1-5]' "$G/log")
 [ "$r" -gt 0 ] && [ "$r2" -eq 0 ]; report $? "… that plan alone (slow reads: 0006 $r, the others $r2)"
 for f in clean_in region; do

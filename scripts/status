@@ -431,8 +431,8 @@ history_fast() {
     | git -C "$ROOT" cat-file --batch 2>/dev/null | LC_ALL=C awk -v BINMODE=1 -v n="$hf_n" "$FRAME_AWK" 2>/dev/null)
   case "$hf_s" in *"$SENT"OK" $hf_n") ;; *) return 1 ;; esac
   hf_s=${hf_s%"$SENT"OK*}
-  hf_r=$({ printf '%s' "$hf_s" | clean_in "" "$SENT" | sed "$TAG_SED"
-           printf '%s' "$hf_s" | clean_in keep "$SENT" | region plan "$SENT" | sed 's/^/R/'; } \
+  hf_r=$({ { printf '%s' "$hf_s" | clean_in "" "$SENT" | sed "$TAG_SED"
+           printf '%s' "$hf_s" | clean_in keep "$SENT" | region plan "$SENT" | sed 's/^/R/'; } 2>/dev/null; } \
     | awk -v n="$hf_n" "$STATE_AWK" 2>/dev/null)
   case "$hf_r" in *"$SENT"OK) ;; *) return 1 ;; esac
   hf_r=${hf_r%"$SENT"OK}
