@@ -38,6 +38,46 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.3.4 — A comment opener in inline code is text
+
+A current release (not in `1.24.x`, whose readers are older). Reported from the field: a plan whose
+prose named the comment opener in backticks — "never write `` `<!--` `` literally" — hid everything
+after it from `scripts/status` and `scripts/gate`: the plan-check rounds below it were not seen, and
+`gate triage NNNN --plan --auto` wrote round 1 again where round 3 was due. The readers took every
+`<!--` as a comment, also inside inline code, where Markdown shows it as text. No check is removed
+or weakened.
+
+- **`scripts/status`, `scripts/gate`, `scripts/doctor`** read a line of a record as CommonMark does:
+  left to right, the first of a comment opener or a backtick run wins, and a run closes at the next
+  run of the same length on the line (an unmatched run is text). One awk text, `UNCOMMENT_AWK`, is
+  the same in the three scripts; `clean_in`, `plancheck`, `approvals` and gate's `set_line` use it.
+  Everything else reads as v2.3.3: compared over every `*.md` blob in this repository's history
+  (824 at the build, 830 at the review; on mawk, gawk, busybox awk and one-true-awk) and over
+  200,000 generated documents per awk — apart from the label-line exception under Upgrading,
+  every difference is a file with an opener in inline code.
+- **`scripts/doctor`** names a comment left open — one that opens outside inline code (and, in
+  specs and plans, outside fenced blocks) in `AGENTS.md`, a spec in `specs/active/` or a plan in
+  `specs/plans/` and never closes, which hides the rest of its file: a gate (WARN; FAIL under
+  `--strict`), with the file and the line it opens on.
+
+### Upgrading
+
+- `scripts/status`, `scripts/gate`, `scripts/doctor`: behavior: + `UNCOMMENT_AWK` (the comment
+  reading of one line); `clean_in`, `plancheck`, `approvals` (and gate's `set_line`) read through
+  it. One exception on gate's label line: `<!-- a --> <!-- b` (a closed comment, then one left
+  open) now skips to the close, as one left open alone always did.
+- `scripts/doctor`: + check "no comment left open in AGENTS.md, specs/active/ and specs/plans/".
+  `doctor --strict` (and so `scripts/ci`) now fails on such a comment: close it, or write the
+  opener in backticks.
+- A plan in flight whose prose names the opener in inline code reads differently now: its
+  recorded plan-check cksum changes, and gate asks for a new plan-check round before approval.
+- `scripts/selftest`: + section "comments and inline code" (26 checks: the same-text checks of
+  `UNCOMMENT_AWK` in status, gate and doctor; `clean` and `clean_in keep` on inline code; plancheck,
+  approvals and gate's `set_line` after an opener in inline code and after the four cases; the HQ
+  case — gate records round 3, status reads the plan as without the sentence; doctor's check: its ok
+  line and count, a plan, a spec, AGENTS.md also inside a fence, silence for closed, inline code,
+  fenced, shipped, README and TEMPLATE). The spec-0026 harness loads `UNCOMMENT_AWK`.
+
 ## v2.3.3 — The selftest judges ANEW, not the project's check
 
 A current release (not in `1.24.x`, which has no pre-push cases). Reported from the field: once a

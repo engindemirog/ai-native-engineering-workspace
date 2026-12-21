@@ -1,6 +1,6 @@
 {
   "name": "@anewdev/create-anew",
-  "version": "2.3.3",
+  "version": "2.3.4",
   "description": "ANEW into a project, and up to date, with one command: npx @anewdev/create-anew init / upgrade (calls the release's own scripts).",
   "license": "MIT",
   "type": "module",
