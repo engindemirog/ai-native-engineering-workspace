@@ -38,6 +38,53 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.4.0 — The bug lane has a record the gate and status can read
+
+A current release (not in `1.24.x`). Reported from the field: under `Approvals: auto` a bug fix had
+no record that `scripts/status` and `scripts/gate` could follow — the bug workflow has no plan, but
+both read the plan's approval, so a tracked fix stood at PLAN, and `gate approve-plan` asked for a
+plan that the workflow never writes. A tracked fix now has a lane and a record of its own. Every
+spec without the lane reads as in v2.3.4; no check is removed or weakened.
+
+- **`specs/TEMPLATE-mini.md`** has a `- Lane:` line (`—`); **`- Lane: bug`** makes a mini-spec a
+  tracked fix (`workflows/bug-fix.md`, Tracked fix), approved as any spec.
+- **`specs/plans/TEMPLATE-fix.md`** (new): the fix record, `specs/plans/NNNN-plan.md` — Reproduction,
+  Diagnosis, Criterion ↔ test map, Build evidence, Amendments, Triage. No Status or approval line:
+  the approved spec and the recorded red reproduction stand in for plan approval (AGENTS.md rule 2).
+- **`scripts/status`**: a bug-lane row reads `fix record:` (`present` or `—`); `Approved` without a
+  reproduction → REPRODUCE (QA); with one → BUILD, whose next step says the Developer sets
+  `In progress` before the first change; `In progress` without a record or a reproduction →
+  unclear; then REVIEW, FIX ROUND, VERIFY and SHIP as for any spec. A lane that was not in the spec
+  at its newest approval commit is a warning (re-approve the spec with it, or remove it).
+- **`scripts/gate`** refuses `approve-plan` and `triage --plan` in the bug lane, naming the record.
+- **`scripts/doctor`** asks a bug-lane record for its reproduction, not for a plan approval: "build
+  started without a reproduction" (a gate). It requires `specs/plans/TEMPLATE-fix.md`.
+- The lane and the reproduction are read by one pair of functions, `lane_of` and `repro_in`, the
+  same text in the three scripts. Status and doctor were compared with v2.3.4 over every call the
+  selftest makes (Linux): the 220 status and 222 doctor calls without a bug-lane spec are
+  byte-for-byte the same (text, errors, exit code).
+- **Documents**: `workflows/bug-fix.md` (Tracked fix: when, how, who sets In progress, commit
+  labels, a reasoned close), `workflows/segments.md`, `docs/commands.md` (status, gate,
+  `/fix-bug`), `docs/conventions.md` (`Lane:` is a protocol word).
+
+### Upgrading
+
+- New file `specs/plans/TEMPLATE-fix.md` (`scripts/upgrade` and `scripts/adopt` copy it): doctor
+  fails on a missing core file, so copy it with the scripts.
+- `specs/TEMPLATE-mini.md`: + the `- Lane:` line.
+- `scripts/status`: behavior: + `lane_of`, `repro_in`, `lane_at_approval`; `gate`'s `clean_in`
+  moves up next to `section`, `lane_of` and `repro_in` (the same text as status's); `doctor` gains
+  copies of `clean_in` and `section`. A spec without `- Lane: bug` reads as before.
+- `scripts/gate`: behavior: the bug-lane refusal of `approve-plan` and `triage --plan`.
+- `scripts/doctor`: behavior: for an In progress bug-lane spec, the reproduction check in place of
+  the plan-approval check.
+- `scripts/selftest`: + section "bug lane" (51 checks: same text of the four readers in status,
+  gate and doctor; every state of the lane in text and `--json`; the lane read exactly, not in a
+  comment or a fence; the lane-at-approval warning after an approval, after a re-approval, and its
+  absence; the gate's refusals, review and VERIFY rounds in the record; doctor's checks); INPUT and
+  the fixture lists take `specs/plans/TEMPLATE-fix.md`.
+- The VS Code extension does not know the lane yet (B-70): use `/fix-bug` for a bug-lane row.
+
 ## v2.3.4 — A comment opener in inline code is text
 
 A current release (not in `1.24.x`, whose readers are older). Reported from the field: a plan whose
