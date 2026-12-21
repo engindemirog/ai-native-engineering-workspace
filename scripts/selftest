@@ -1777,21 +1777,26 @@ printf 'a `<!--` b\na ``x <!-- y`` b\nc `k`  d\n`  m\np  r\ns \n t\n' > "$UC/wan
 out=$(sh -c '. "$1/fns.sh"; clean "$1/in.md"' sh "$UC"); printf '%s\n' "$out" > "$UC/got"
 cmp -s "$UC/got" "$UC/want"; report $? "comments: clean keeps inline code, drops real comments (CRLF)"
 # the HQ case: prose names the opener in backticks before ## Plan check with two rounds
-hq_plan() {  # hq_plan <prose line or empty>: spec 0001 Approved, its plan with two plan-check rounds, committed
+hq_plan() {  # hq_plan <prose line or empty> [crit]: spec 0001 Approved, its plan with two plan-check rounds
+  # (crit: round 2 holds a Critical finding, so status's reading depends on seeing it), committed
   reset; appr auto; mkspec 0001 Approved
   put specs/plans/0001-plan.md "# Plan 0001 — demo" "" "- Spec: \`specs/active/0001-demo.md\`" "- Status: Draft" \
     "- Approved by / on: —" "" "## Files to change or add" "- app.txt" "$1" "" "## Plan check" \
-    "### Plan check round 1 — auto, 2026-01-01" "" "### Plan check round 2 — auto, 2026-01-02" \
-    "| Finding | Verdict | Note |" "|---|---|---|" "| C-1 the plan loses data | real | fix the plan |" "" "## Build evidence"
+    "### Plan check round 1 — auto, 2026-01-01" "" "### Plan check round 2 — auto, 2026-01-02" "" "## Build evidence"
+  [ "${2:-}" != crit ] || sed 's/^### Plan check round 2 — auto, 2026-01-02$/&\
+| Finding | Verdict | Note |\
+|---|---|---|\
+| C-1 the plan loses data | real | fix the plan |/' "$W/specs/plans/0001-plan.md" > "$W/.p" && mv "$W/.p" "$W/specs/plans/0001-plan.md"
   commit "fixture"; }
-hq_plan "Never write the opener literally, as in \`<!--\`."
+HQ="Never write the opener literally, as in \`<!--\`."
+hq_plan "$HQ"
 out=$(sh -c '. "$1/fns.sh"; plancheck "$2"' sh "$UC" "$W/specs/plans/0001-plan.md" | head -n 1 | cut -f1)
 [ "$out" = 2 ]; report $? "comments: plancheck sees both rounds after prose naming the opener in backticks (got $out)"
-status; hq_row=$(printf '%s\n' "$out" | grep '^0001')
 gate triage 0001 --plan --auto
 exits 0 "comments: the HQ case — gate records the next plan-check round"
 grep -q '^### Plan check round 3 — auto' "$W/specs/plans/0001-plan.md"; report $? "… as round 3"
-hq_plan ""; status; [ -n "$hq_row" ] && [ "$(printf '%s\n' "$out" | grep '^0001')" = "$hq_row" ]; report $? "… and status reads that plan as it reads one without the sentence"
+hq_plan "$HQ" crit; status; hq_row=$(printf '%s\n' "$out" | grep '^0001')
+hq_plan "" crit; status; [ -n "$hq_row" ] && [ "$(printf '%s\n' "$out" | grep '^0001')" = "$hq_row" ]; report $? "… and status reads that plan as it reads one without the sentence"
 # approvals: an opener in inline code before the Approvals line does not hide it
 mkdir -p "$UC/ag"; printf 'Write `<!--` as text.\r\n**Approvals: human**\r\n' > "$UC/ag/AGENTS.md"
 out=$(sh -c 'ROOT=$1/ag; . "$1/fns.sh"; approvals' sh "$UC"); [ "$out" = human ]; report $? "comments: approvals reads the rule after an opener in inline code (got $out)"
