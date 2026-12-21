@@ -174,7 +174,8 @@ A screenshot proves a criterion only against the spec's "User experience": every
    caching anything. The report is authoring, never evidence.
 11. **Heavy tests run in their own group, with their own worker limit.** Tests that need a
    container, a database or a browser form a group of their own — a separate step, selected by a
-   selector, the steps' selectors together selecting every test (rule 4) — whose worker limit is
+   selector, the steps' selectors together selecting every test, each in exactly one step (rule 4:
+   the full-only step's selector leaves the heavy group out) — whose worker limit is
    written in that step's check.conf line (for example a test runner's max-workers option) instead
    of being inherited from the unit tests' default. The limit starts low — for e2e at Resource
    hygiene's default of one worker (rule 4 there), for other heavy groups at one worker too — and

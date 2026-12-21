@@ -47,8 +47,9 @@ changes.
 - `docs/testing.md`, "Two speeds, one contract": rule 10 — when the full profile takes more than a
   few minutes, read the test tool's per-file timing report (the median of 3 runs) before splitting,
   moving or caching; rule 11 — tests that need a container, a database or a browser run as their
-  own step, selected by a selector, with a worker limit in their check.conf line that starts low
-  and is raised on a measured median; under R-03, starvation is the first cause to check.
+  own step, selected by a selector (each test in exactly one step), with a worker limit in their
+  check.conf line that starts low and is raised on a measured median; under R-03, starvation is the
+  first cause to check.
 - `prompts/bootstrap.md`, step 3d: a heavy group gets its own step and worker limit.
 
 ### Upgrading
