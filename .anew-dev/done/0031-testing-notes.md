@@ -1,6 +1,6 @@
 # Spec 0031 — docs/testing.md: time the full profile per file, and give heavy tests their own workers
 
-- Status: In progress
+- Status: Shipped
 - Mode: lite
 - Plan: `.anew-dev/plans/0031-plan.md`
 - Self-critique: done
@@ -26,8 +26,8 @@ testing rules, which every project's bootstrap fills in; ANEW names no tool (ANE
 4. No script changes; the selftest stays green with its check names unchanged.
 
 ## Acceptance criteria
-- [ ] AC-1 — `docs/testing.md` holds both rules, numbered in "Two speeds, one contract", with no tool required.
-- [ ] AC-2 — the selftest is green (node:24, Windows); check names unchanged.
+- [x] AC-1 — `docs/testing.md` holds both rules, numbered in "Two speeds, one contract", with no tool required.
+- [x] AC-2 — the selftest is green (node:24, Windows); check names unchanged.
 
 ## Self-critique
 - G-1 A rule, not a script: timing reports differ per tool; the project's bootstrap names its own.
@@ -35,8 +35,8 @@ testing rules, which every project's bootstrap fills in; ANEW names no tool (ANE
 - G-3 Release v2.4.1 (documents only).
 
 ## Definition of done
-- [ ] Every acceptance criterion mapped to proof
-- [ ] `scripts/check` green
-- [ ] Independent review done; findings triaged
-- [ ] CHANGELOG updated
-- [ ] Spec moved to `.anew-dev/done/`
+- [x] Every acceptance criterion mapped to proof
+- [x] `scripts/check` green
+- [x] Independent review done; findings triaged
+- [x] CHANGELOG updated
+- [x] Spec moved to `.anew-dev/done/`
