@@ -1,6 +1,6 @@
 # Spec 0027 — The selftest judges ANEW, not the project's check
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: Engin Demirog, 2026-12-21 (delegated: "hepsini uygula. bana sormadan senin önerilerinle ilerle ve bitir" — G-1–G-4 as recommended)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0027-plan.md` (after approval)
@@ -51,24 +51,24 @@ with check steps.
 - Release: v2.3.3 (G-4).
 
 ## Acceptance criteria
-- [ ] AC-1 — No fixture built from the workspace holds `scripts/check.conf`: the doctor workspace, the
+- [x] AC-1 — No fixture built from the workspace holds `scripts/check.conf`: the doctor workspace, the
   adopt source and the upgrade base take their files from one function, which leaves it out.
-- [ ] AC-2 — The three pre-push cases that expect a green ci also check `ci: check skipped`.
-- [ ] AC-3 — A selftest check goes red if the selftest builds a fixture from the workspace other than
+- [x] AC-2 — The three pre-push cases that expect a green ci also check `ci: check skipped`.
+- [x] AC-3 — A selftest check goes red if the selftest builds a fixture from the workspace other than
   through that function, or if the function keeps `scripts/check.conf` (a fixture repository holding one
   is listed through it).
-- [ ] AC-4 — The report's reproduction in a project copy (`build [fast]: test -f src/app.txt` with
+- [x] AC-4 — The report's reproduction in a project copy (`build [fast]: test -f src/app.txt` with
   `src/app.txt` committed, then a change under `docs/`): `./scripts/ci --base <base>` is red at v2.3.2
   with the six named cases, and green with this change — in node:24 (Linux) and in Git Bash.
-- [ ] AC-5 — The template's selftest is green on Windows and in node:24; its check names are those of
+- [x] AC-5 — The template's selftest is green on Windows and in node:24; its check names are those of
   v2.3.2 plus the added ones.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Self-critique (Analyst, hostile reader)
 - **G-1 — leave the conf out, or stub it.** The report stubs the conf as `fixture [fast]: true` in
