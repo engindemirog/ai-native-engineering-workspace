@@ -471,10 +471,11 @@ PC
 }
 # lane_at_approval <specrel>: "<sha> <lane>" at the newest commit where the spec's Status became Approved
 # from another value (spec 0029, plan check M-9): a later In progress keeps it, a re-approval replaces it.
-# The spec is followed through renames (review L-1). Exit 1 when no commit holds the spec Approved.
+# The spec is followed through renames (review L-1), in topological order (same-second commits
+# merged with --no-ff, review round 2 L-1). Exit 1 when no commit holds the spec Approved.
 lane_at_approval() {
   la_c=""; la_cp=""; la_prev=""
-  for la in $(git -C "$ROOT" log --follow --format='C%H' --name-only -- "$1" 2>/dev/null \
+  for la in $(git -C "$ROOT" log --follow --topo-order --format='C%H' --name-only -- "$1" 2>/dev/null \
       | awk '/^C/ { c = substr($0, 2); next } NF && c { r[++n] = c ":" $0; c = "" } END { while (n) print r[n--] }'); do
     la_s=$(git -C "$ROOT" show "$la" 2>/dev/null | clean_in | sed -n '/^- Status:/{ s/^- Status:[[:space:]]*//; s/[[:space:]]*$//; p; q; }')
     [ "$la_s" = Approved ] && [ "$la_prev" != Approved ] && la_c=$la

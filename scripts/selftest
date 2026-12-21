@@ -1972,6 +1972,13 @@ status; hasnt "the lane changed after spec approval" "bug lane: re-approved with
 reset; appr human; bspec Approved "- Lane: —"; commit "approved"; bspec Draft "- Lane: —"; commit "draft"
 bspec Approved "- Lane: —"; commit "re-approved without the lane"; bspec Approved; brec "$REPRO"; commit "lane added"
 status; has "the lane changed after spec approval (@" "bug lane: a lane added after a re-approval is warned"
+# the lane added on a branch merged with --no-ff, every commit in the same second: read in topological order
+reset; appr human; GIT_COMMITTER_DATE="2026-01-01T00:00:00"; GIT_AUTHOR_DATE=$GIT_COMMITTER_DATE; export GIT_COMMITTER_DATE GIT_AUTHOR_DATE
+bspec Approved "- Lane: —"; commit "approved, no lane"
+git -C "$W" checkout -q -b lanex; bspec Approved; brec "$REPRO"; commit "lane added"
+git -C "$W" checkout -q -; git -C "$W" -c user.name=selftest -c user.email=selftest@example.invalid merge -q --no-ff -m merge lanex
+unset GIT_COMMITTER_DATE GIT_AUTHOR_DATE; git -C "$W" branch -q -D lanex
+status; has "the lane changed after spec approval (@" "bug lane: a lane added on a branch merged in the same second is warned"
 bfx Approved repro; status; hasnt "the lane changed after spec approval" "bug lane: approved with the lane — no warning"
 reset; appr human; bspec Approved; brec "$REPRO"
 status; has "the spec approval is not committed yet: its lane cannot be checked" "bug lane: an uncommitted approval is a note"
