@@ -10,6 +10,7 @@
   <!-- Open questions: [NEEDS CLARIFICATION: <question>] where the answer will go, as in TEMPLATE.md;
        none may be left at approval. -->
 - Sensitive area: none <!-- or the area's name (docs/domain.md): every fix round that touches more than documentation is then re-reviewed; an empty value reads as sensitive -->
+- Lane: — <!-- bug: a tracked bug fix (workflows/bug-fix.md, Tracked fix): its specs/plans/NNNN-plan.md is a fix record (specs/plans/TEMPLATE-fix.md), with no plan approval; CB-1 is the reported behavior fixed, mapped to the red test. Any other value: the lane of /change or /refactor. -->
 - Source: <!-- MANDATORY — the work item key (ticket / issue / request id). No key, no mini-spec. -->
 - Design: <!-- UI change only — link to the new design (and the states it changes); never a copy in the repo. -->
 - Supersedes: <!-- optional — <NNNN>/AC-x of the shipped spec whose behavior this replaces. specs/done/ is never edited. -->

@@ -36,6 +36,23 @@ UNCOMMENT_AWK='
     }
     return out }
 '
+# clean_in, section, lane_of, repro_in: scripts/status's readers of records, the same text (selftest checks);
+# defined before the state reading, which needs the lane (spec 0029).
+clean_in() {
+  awk -v keep="${1:-}" "$UNCOMMENT_AWK"'
+    { gsub(/\r/, "") }
+    !incom && !fence && /^[ \t]*```[^`]*$/ { fence = 1; if (keep != "") print; next }
+    fence { if ($0 ~ /^[ \t]*```+[ \t]*$/) fence = 0; if (keep != "") print; next }
+    { out = uncomment($0)
+      if (out ~ /^[ \t]*$/ && $0 !~ /^[ \t]*$/) next
+      print out }'
+}
+section() { awk -v h="## $1" 'index($0, "## ") == 1 { ins = (index($0, h) == 1); next } ins'; }
+# lane_of <spec>: its "- Lane:" value outside comments and fences, trimmed (spec 0029); bug = a tracked fix.
+lane_of() { clean_in < "$1" | sed -n '/^- Lane:/{ s/^- Lane:[[:space:]]*//; s/[[:space:]]*$//; p; q; }'; }
+# repro_in <fix record>: exit 0 when its ## Reproduction holds an entry — a line outside comments; a
+# fenced block counts (the failing output is pasted there).
+repro_in() { clean_in keep < "$1" | section "Reproduction" | grep -q '[^[:space:]]'; }
 usage() {
   cat >&2 <<'EOF'
 usage: scripts/gate approve-spec NNNN
@@ -107,6 +124,11 @@ b=$(basename "$spec")
 specrel="specs/active/$b"
 plan="$ROOT/specs/plans/$n-plan.md"
 planrel="specs/plans/$n-plan.md"
+# The bug lane (spec 0029): its fix record has no plan approval and no plan check.
+bug=0; [ "$(lane_of "$spec")" = bug ] && bug=1
+if [ "$bug" -eq 1 ] && { [ "$cmd" = approve-plan ] || [ "$kind" = plan ]; }; then
+  refuse "$n is in the bug lane — it has no plan to approve; its fix record ($planrel) holds the reproduction, the build evidence and the triage"
+fi
 
 # The row of scripts/status --json for this spec (the documented shape, docs/commands.md): a key
 # with its unescaped quotes cannot occur inside a JSON string, so plain index() cuts are safe.
@@ -127,7 +149,7 @@ jget() {  # jget <key>: the string value of <key> in $row, JSON escapes for quot
 stage=$(jget stage); who=$(jget who)
 spec_status=$(jget spec_status)
 case "$row" in *'"warnings":[]'*) warned=0 ;; *) warned=1 ;; esac
-case "$row" in *"the plan approval is not committed yet"*) uncommitted=1 ;; *) uncommitted=0 ;; esac
+case "$row" in *"the plan approval is not committed yet"*|*"the spec approval is not committed yet"*) uncommitted=1 ;; *) uncommitted=0 ;; esac
 at() { refuse "$n is at $stage${who:+ ($who)}; $cmd decides $1"; }
 
 # set_line <label> <value> (stdin → stdout): the first "- <label>:" line outside comments and fences
@@ -319,17 +341,8 @@ plancheck() {
       if (v ~ /^(real|investigate)/) { f = $2; gsub(/^[ \t]+|[ \t]+$/, "", f); r[++n] = f } }
     END { printf "%d\t%s\n", k, (k ? ck : "-"); for (i = 1; i <= n; i++) print r[i] }' || printf '0\t-\n'
 }
-# clean_in and region: scripts/status's reading of a plan's approved content; plan_cksum is its
+# region (with clean_in, above): scripts/status's reading of a plan's approved content; plan_cksum is its
 # cksum, recorded in a plan-check round heading so an edit after the check is seen.
-clean_in() {
-  awk -v keep="${1:-}" "$UNCOMMENT_AWK"'
-    { gsub(/\r/, "") }
-    !incom && !fence && /^[ \t]*```[^`]*$/ { fence = 1; if (keep != "") print; next }
-    fence { if ($0 ~ /^[ \t]*```+[ \t]*$/) fence = 0; if (keep != "") print; next }
-    { out = uncomment($0)
-      if (out ~ /^[ \t]*$/ && $0 !~ /^[ \t]*$/) next
-      print out }'
-}
 region() {
   awk -v kind="$1" '
     function flush() { if (crit != "") { c = crit; sub(/^[ \t]*- \[[ xX]\][ \t]*/, "- ", c)
@@ -477,7 +490,7 @@ OPEN
     [ "$stage" != "VERIFY" ] || refuse "$n is at VERIFY${who:+ ($who)}; $cmd decides SHIP — a clean VERIFY is recorded with ./scripts/gate triage $n --verify (no --finding)"
     [ "$stage" = "SHIP" ] || at "SHIP"
     [ "$warned" -eq 0 ] || refuse "$n has a status warning — clear it first (scripts/status)"
-    [ "$uncommitted" -eq 0 ] || refuse "$n: the plan approval is not committed yet"
+    [ "$uncommitted" -eq 0 ] || refuse "$n: the $([ "$bug" -eq 1 ] && echo spec || echo plan) approval is not committed yet"
     git -C "$ROOT" ls-files --error-unmatch -- "$specrel" >/dev/null 2>&1 || refuse "$specrel is not committed"
     donerel="specs/done/$b"
     [ ! -e "$ROOT/$donerel" ] || refuse "$donerel already exists"

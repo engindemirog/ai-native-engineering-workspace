@@ -44,6 +44,8 @@ the review report. The next role starts a **new session** and reads them.
 
 The CHANGE lane of `change-request.md` runs these same segments with `specs/TEMPLATE-mini.md`
 as the spec (Source mandatory, changed + preserved criteria); entry checks and gates are identical.
+The bug lane (a tracked fix, `bug-fix.md`, `- Lane: bug`) runs REPRODUCE in place of PLAN: its
+`specs/plans/NNNN-plan.md` is a fix record with no plan approval; REVIEW, VERIFY and SHIP as usual.
 
 Step 10 (ship) belongs to the human; step 7 (triage) is a **[GATE: approvals]** (the human's
 under `Approvals: human`, in a sensitive area, or for a round with a Critical finding); step 8 (fix rounds) is the Developer applying

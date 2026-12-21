@@ -9,7 +9,8 @@
 - Chat language (interviews, sessions): <!-- e.g. Turkish -->
 - Document language (docs/, specs, plans, ADRs, review and verify reports): <!-- e.g. Turkish -->
 - Always English (protocol, not prose): ANEW core files, template headings and field labels,
-  `Status:` values (Draft / Approved / In progress / Shipped), `Approved by / on:`, `Source:`.
+  `Status:` values (Draft / Approved / In progress / Shipped), `Approved by / on:`, `Source:`,
+  `Lane:` and its value `bug`.
 - Code identifiers, branch names, commit messages: <!-- default English; decide consciously -->
 - Agent messages (handoff summaries, refusals, `Next:` lines): chat language; command names, file
   paths and protocol fields verbatim.

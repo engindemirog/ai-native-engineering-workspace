@@ -34,6 +34,22 @@ UNCOMMENT_AWK='
     }
     return out }
 '
+# clean_in, section, lane_of, repro_in: scripts/status's readers of records, the same text (selftest checks; spec 0029).
+clean_in() {
+  awk -v keep="${1:-}" "$UNCOMMENT_AWK"'
+    { gsub(/\r/, "") }
+    !incom && !fence && /^[ \t]*```[^`]*$/ { fence = 1; if (keep != "") print; next }
+    fence { if ($0 ~ /^[ \t]*```+[ \t]*$/) fence = 0; if (keep != "") print; next }
+    { out = uncomment($0)
+      if (out ~ /^[ \t]*$/ && $0 !~ /^[ \t]*$/) next
+      print out }'
+}
+section() { awk -v h="## $1" 'index($0, "## ") == 1 { ins = (index($0, h) == 1); next } ins'; }
+# lane_of <spec>: its "- Lane:" value outside comments and fences, trimmed (spec 0029); bug = a tracked fix.
+lane_of() { clean_in < "$1" | sed -n '/^- Lane:/{ s/^- Lane:[[:space:]]*//; s/[[:space:]]*$//; p; q; }'; }
+# repro_in <fix record>: exit 0 when its ## Reproduction holds an entry — a line outside comments; a
+# fenced block counts (the failing output is pasted there).
+repro_in() { clean_in keep < "$1" | section "Reproduction" | grep -q '[^[:space:]]'; }
 fails=0
 warns=0
 strict=0
@@ -136,7 +152,7 @@ for f in \
   docs/architecture.md docs/domain.md docs/conventions.md docs/testing.md docs/security.md docs/git.md \
   docs/decisions/README.md docs/decisions/TEMPLATE.md \
   docs/roles/README.md docs/roles/analyst.md docs/roles/developer.md docs/roles/reviewer.md docs/roles/qa.md \
-  specs/TEMPLATE.md specs/TEMPLATE-mini.md specs/plans/TEMPLATE.md \
+  specs/TEMPLATE.md specs/TEMPLATE-mini.md specs/plans/TEMPLATE.md specs/plans/TEMPLATE-fix.md \
   specs/active/README.md specs/plans/README.md specs/done/README.md \
   workflows/README.md workflows/bootstrap.md workflows/feature-development.md workflows/bug-fix.md \
   workflows/refactor.md workflows/incident.md workflows/segments.md workflows/change-request.md \
@@ -360,7 +376,13 @@ for p in "$ROOT/specs/plans/"[0-9]*-plan.md; do
     ""|"-"|"—") approved=0 ;;
     *) approved=1 ;;
   esac
-  if [ "$status" = "In progress" ] && [ "$approved" -eq 0 ]; then
+  # the bug lane (spec 0029): a fix record has no approval; its recorded reproduction stands in for it
+  bug=0
+  if [ "$status" = "In progress" ]; then [ "$(lane_of "$spec")" = bug ] && bug=1; fi
+  prel="specs/plans/$n-plan.md"
+  if [ "$bug" -eq 1 ]; then
+    repro_in "$p" || gate "build started without a reproduction (spec $n is in the bug lane; $prel has no ## Reproduction entry)"
+  elif [ "$status" = "In progress" ] && [ "$approved" -eq 0 ]; then
     gate "build started without recorded plan approval (spec $n is In progress, plan has no 'Approved by / on')"
   fi
 done

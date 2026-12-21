@@ -12,7 +12,7 @@ set -u
 # a workspace file outside it is added here (and to the direct-read table in the INPUT case).
 INPUT='AGENTS.md README.md CHANGELOG.md .anew-version .gitattributes .gitignore .github docs workflows
 prompts scripts adapters specs/TEMPLATE.md specs/TEMPLATE-mini.md specs/backlog.md
-specs/active/README.md specs/done/README.md specs/plans/README.md specs/plans/TEMPLATE.md .anew-dev/README.md'
+specs/active/README.md specs/done/README.md specs/plans/README.md specs/plans/TEMPLATE.md specs/plans/TEMPLATE-fix.md .anew-dev/README.md'
 # input_files <dir>: the files of INPUT in <dir>, the one list every fixture built from the workspace takes
 # (spec 0027). The project's scripts/check.conf is left out: its steps need the project's code, which no
 # fixture holds, and the template has none — so every fixture is what it is in the template.
@@ -324,7 +324,7 @@ exits 0 "residue (Windows): no MSYS ps still measures"; has "  not from check  8
 W="$TMP/ws"
 mkdir -p "$W"
 input_files "$ROOT" \
-  | grep -E '^(AGENTS\.md|README\.md|\.anew-version|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
+  | grep -E '^(AGENTS\.md|README\.md|\.anew-version|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|(active|done|plans)/README\.md|plans/TEMPLATE(-fix)?\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$W" && tar -xf - )
 git -C "$W" init -q
 git -C "$W" config core.autocrlf false   # the fixture is throwaway: no line-ending conversion noise
@@ -1903,6 +1903,133 @@ SCAN
 fi
 
 
+# --- the bug lane (spec 0029): a mini spec with "- Lane: bug" has a fix record in specs/plans/ (from
+# specs/plans/TEMPLATE-fix.md) and no plan approval; status, gate and doctor read the lane and the
+# reproduction with the same functions ---
+echo "== bug lane (spec 0029) =="
+fnof() { sed -n -e "/^$1() {\$/,/^}/p" -e "/^$1() { .*}\$/p" "$ROOT/scripts/$2"; }
+for t in gate doctor; do
+  for f in clean_in section lane_of repro_in; do
+    fnof "$f" status > "$TMP/bl-status"; fnof "$f" "$t" > "$TMP/bl-$t"
+    out=$(diff "$TMP/bl-status" "$TMP/bl-$t"); [ -s "$TMP/bl-status" ] && [ -z "$out" ]; report $? "bug lane: status's and $t's $f are the same text"
+  done
+done
+appr human
+bspec() {  # bspec <status> [lane line]: mini spec 0001, the lane line (default "- Lane: bug") after its header
+  put specs/active/0001-demo.md "# Spec 0001 — demo" "" "- Status: $1" "- Mode: lite" \
+    "- Plan: \`specs/plans/0001-plan.md\`" "- Self-critique: done" "- Sensitive area: none" "${2:-- Lane: bug}" "- Source: T-1" "" \
+    "## Changed behavior" "- [ ] CB-1 — it changes" "" "## Preserved behavior" "- [ ] PB-1 — it stays"; }
+brec() {  # brec [line…]: the fix record from the template, the lines as its ## Reproduction entry
+  sed 's/NNNN/0001/g; s/<name>/demo/' "$W/specs/plans/TEMPLATE-fix.md" > "$W/.r"
+  : > "$W/.e"; for l; do printf '%s\n' "$l" >> "$W/.e"; done
+  awk -v e="$W/.e" '{ print } /^## Reproduction$/ { while ((getline l < e) > 0) print l }' "$W/.r" > "$W/specs/plans/0001-plan.md"
+  rm -f "$W/.r" "$W/.e"; }
+# bgreen: green evidence at HEAD (a fixture commits AGENTS.md and the record after the base)
+bgreen() { awk -v g="- CHECK GREEN (full, 1 steps, 1 s) @$(git -C "$W" rev-parse HEAD)" '{ print } /^## Build evidence$/ { print g }' "$W/specs/plans/0001-plan.md" > "$W/.p"; mv "$W/.p" "$W/specs/plans/0001-plan.md"; }
+REPRO='- red: t_reported fails — sh test/t.sh'
+bfx() {  # bfx <status> <record: none|empty|repro|fenced> [lane line]: committed
+  reset; appr human; bspec "$1" "${3:-}"
+  case $2 in empty) brec ;; repro) brec "$REPRO" ;; fenced) brec '```' 'FAIL t_reported' '```' ;; esac
+  commit "fixture"; }
+
+# AC-2: every state of the lane
+bfx Draft none;     status; has "spec: Draft · fix record: —  →  ANALYZE (human)" "bug lane: Draft without a record is ANALYZE"
+bfx Draft empty;    status; has "unclear: a fix record exists but the spec is Draft" "bug lane: Draft with a record is unclear"
+bfx Approved none;  status; has "fix record: —  →  REPRODUCE (QA)" "bug lane: Approved without a record is REPRODUCE (QA)"
+has "write the red reproduction into specs/plans/0001-plan.md (from specs/plans/TEMPLATE-fix.md)" "… next names the record and its template"
+hasnt "/plan —" "… and no plan step"
+status --json; has '"plan_status":"—","stage":"REPRODUCE","who":"QA"' "bug lane: status --json reads REPRODUCE (QA)"
+bfx Approved empty; status; has "fix record: present  →  REPRODUCE (QA)" "bug lane: a record copied from the template is no reproduction"
+bfx Approved repro; status; has "fix record: present  →  BUILD (Developer)" "bug lane: Approved with a reproduction is BUILD"
+has "set the spec to Status: In progress before the first change" "… next says who sets In progress, and when"
+has "commits [plan 0001/<step>]" "… and the fix's commit labels"
+status --json; has '"plan_status":"present","stage":"BUILD","who":"Developer"' "bug lane: status --json reads BUILD (Developer)"
+bfx Approved fenced; status; has "→  BUILD (Developer)" "bug lane: a reproduction only in a fenced block counts"
+bfx "In progress" none;  status; has "unclear: the spec is In progress but has no fix record" "bug lane: In progress without a record is unclear"
+bfx "In progress" empty; status; has "unclear: build started but the fix record has no reproduction" "bug lane: In progress without a reproduction is unclear"
+bfx "In progress" repro; status; has "→  BUILD (Developer)" "bug lane: In progress without evidence is BUILD"; has "next: finish the fix; record ./scripts/check (full) in ## Build evidence" "… finish the fix"
+hasnt "plan's steps" "… not the plan's steps"
+bfx "In progress" repro; bgreen; commit "evidence"; status
+has "fix record: present  →  REVIEW" "bug lane: green evidence leads to REVIEW, as a plan"
+hasnt "WARN" "… with no warning (no plan drift, the lane approved with the spec)"
+status --json; has '"spec_status":"In progress","plan_status":"present","stage":"REVIEW"' "bug lane: status --json reads In progress at REVIEW"
+gate triage 0001 --review --finding "M-1 the fix misses a path" real "open"
+status; has "→  FIX ROUND (Developer)" "bug lane: an open real finding in the record is a FIX ROUND"
+
+# the lane is exactly "bug", outside comments and fences
+bfx Approved repro "- Lane: Bug"; status; has "plan: —  →  PLAN (human)" "bug lane: '- Lane: Bug' is not the bug lane"
+bfx Approved repro "<!-- - Lane: bug -->"; status; has "plan: —  →  PLAN (human)" "bug lane: a lane line in a comment is not read"
+bfx Approved repro '```'; printf '%s\n' '- Lane: bug' '```' >> "$W/specs/active/0001-demo.md"; commit "fence"
+status; has "plan: —  →  PLAN (human)" "bug lane: a lane line in a fenced block is not read"
+
+# the lane at approval (plan check M-1, M-9)
+reset; appr human; bspec Approved "- Lane: —"; commit "approved, no lane"
+bspec Approved; brec "$REPRO"; commit "lane added"
+status; has "the lane changed after spec approval (@" "bug lane: a lane added after the approval is warned"
+has "get the spec re-approved with the lane" "… with the way out"
+bspec Draft; commit "back to draft"; bspec Approved; commit "re-approved with the lane"
+status; hasnt "the lane changed after spec approval" "bug lane: re-approved with the lane — no warning"
+reset; appr human; bspec Approved "- Lane: —"; commit "approved"; bspec Draft "- Lane: —"; commit "draft"
+bspec Approved "- Lane: —"; commit "re-approved without the lane"; bspec Approved; brec "$REPRO"; commit "lane added"
+status; has "the lane changed after spec approval (@" "bug lane: a lane added after a re-approval is warned"
+# the lane added on a branch merged with --no-ff, every commit in the same second: read in topological order
+reset; appr human; GIT_COMMITTER_DATE="2026-01-01T00:00:00"; GIT_AUTHOR_DATE=$GIT_COMMITTER_DATE; export GIT_COMMITTER_DATE GIT_AUTHOR_DATE
+bspec Approved "- Lane: —"; commit "approved, no lane"
+git -C "$W" checkout -q -b lanex; bspec Approved; brec "$REPRO"; commit "lane added"
+git -C "$W" checkout -q -; git -C "$W" -c user.name=selftest -c user.email=selftest@example.invalid merge -q --no-ff -m merge lanex
+unset GIT_COMMITTER_DATE GIT_AUTHOR_DATE; git -C "$W" branch -q -D lanex
+status; has "the lane changed after spec approval (@" "bug lane: a lane added on a branch merged in the same second is warned"
+bfx Approved repro; status; hasnt "the lane changed after spec approval" "bug lane: approved with the lane — no warning"
+reset; appr human; bspec Approved; brec "$REPRO"
+status; has "the spec approval is not committed yet: its lane cannot be checked" "bug lane: an uncommitted approval is a note"
+
+# AC-3: gate — no plan approval, no plan check; review, VERIFY and ship as any spec
+bfx Approved repro; c0=$(commits)
+gate approve-plan 0001; exits 1 "bug lane: gate approve-plan is refused"
+has "0001 is in the bug lane — it has no plan to approve; its fix record (specs/plans/0001-plan.md) holds" "… naming why"
+gate triage 0001 --plan --finding "M-1 x" real "y"; exits 1 "bug lane: gate triage --plan is refused"
+has "0001 is in the bug lane" "… naming why"
+[ "$(commits)" -eq "$c0" ] && [ -z "$(git -C "$W" status --porcelain)" ]; report $? "… and nothing is written"
+bfx Approved repro; bspec "In progress"; commit "build"; bgreen; commit "evidence"  # approved, then built: a real flow
+gate triage 0001 --review --finding "I-1 wording" noise "none"
+exits 0 "bug lane: gate triage --review records a round"
+plan_file | grep -q "^### Review round 1 — selftest, $TODAY$"; report $? "… in the fix record"
+gate triage 0001 --verify --finding "I-2 nothing" noise "none"
+exits 0 "bug lane: gate triage --verify records a round"
+plan_file | grep -q "^### VERIFY round 1 — selftest, $TODAY$"; report $? "… in the fix record"
+status; has "→  SHIP (human)" "bug lane: after VERIFY the stage is SHIP"
+gate ship 0001; exits 0 "bug lane: gate ship ships a tracked fix"
+[ -f "$W/specs/done/0001-demo.md" ] && [ ! -f "$W/specs/active/0001-demo.md" ]; report $? "… the spec moved to specs/done/"
+git -C "$W" log -1 --format=%s | grep -qF "gate: ship 0001"; report $? "… in one commit"
+bfx "In progress" repro; appr auto; commit "auto"; bgreen; commit "evidence"
+gate triage 0001 --review --auto --finding "I-1 wording" noise "none"
+exits 0 "bug lane: gate triage --review --auto records the reviewer's round"
+plan_file | grep -q "^### Review round 1 — auto, $TODAY$"; report $? "… as auto, in the fix record"
+appr human
+# a spec approval never committed: the lane cannot be checked, and ship refuses
+reset; appr human; bspec Draft; commit "draft"; bspec "In progress"; brec "$REPRO"; bgreen; commit "build"
+gate triage 0001 --review; gate triage 0001 --verify; status
+has "the spec approval is not committed yet: its lane cannot be checked" "bug lane: a spec never committed Approved is a note"
+gate ship 0001; exits 1 "bug lane: gate ship refuses it"; has "0001: the spec approval is not committed yet" "… naming why"
+# a renamed spec is followed to its approval (review L-1)
+reset; appr human; bspec Approved "- Lane: —"; commit "approved, no lane"
+bspec Approved; mv "$W/specs/active/0001-demo.md" "$W/specs/active/0001-demo2.md"; brec "$REPRO"; commit "renamed, lane added"
+status; has "the lane changed after spec approval (@" "bug lane: the lane at approval is read through a rename"
+# a shallow clone cannot see the approval: a note, not a pass
+bfx Approved repro; rm -rf "$TMP/shallow"; git clone -q --depth 1 "file://$W" "$TMP/shallow" 2>/dev/null
+run sh "$TMP/shallow/scripts/status"; has "a shallow clone: the lane at the spec's approval cannot be checked" "bug lane: a shallow clone is a note"
+rm -rf "$TMP/shallow"
+
+# AC-4: doctor — the reproduction stands in for the plan approval
+bfx "In progress" repro; doctor
+hasnt "without recorded plan approval" "bug lane: doctor does not ask a fix record for a plan approval"
+hasnt "build started without a reproduction" "… and finds its reproduction"
+bfx "In progress" empty; doctor
+has "build started without a reproduction (spec 0001 is in the bug lane; specs/plans/0001-plan.md has no ## Reproduction entry)" "bug lane: doctor names a build without a reproduction"
+doctor --strict; exits 1 "bug lane: … a gate under --strict"
+bfx "In progress" empty "- Lane: —"; doctor
+has "build started without recorded plan approval" "bug lane: … the same record without the lane is a plan without approval"
+
 # --- fix rounds (spec 0020): status reads what a closed round's fix touched; gate follows status;
 # a clean VERIFY is recorded and gate ship says how ---
 echo "== fix rounds (spec 0020) =="
@@ -2015,7 +2142,7 @@ echo "== scripts/adopt =="
 A="$TMP/adopt-src"
 mkdir -p "$A"
 input_files "$ROOT" \
-  | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
+  | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE(-fix)?\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$A" && tar -xf - )
 grep -q 'STATUS: NOT CONFIGURED' "$A/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$A/AGENTS.md"
 for f in .github/workflows/check.yml .github/pull_request_template.md specs/backlog.md; do
@@ -2100,7 +2227,7 @@ echo "== scripts/upgrade =="
 UB="$TMP/up-base"; UN="$TMP/up-new"; UP="$TMP/up-project"
 mkdir -p "$UB" "$UP"
 input_files "$ROOT" \
-  | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
+  | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE(-fix)?\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$UB" && tar -xf - )
 grep -q 'STATUS: NOT CONFIGURED' "$UB/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$UB/AGENTS.md"
 for f in .github/workflows/check.yml .github/pull_request_template.md specs/backlog.md; do
