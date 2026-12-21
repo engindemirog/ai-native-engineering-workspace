@@ -22,7 +22,7 @@ usage() {
 # The core: single files, and folders copied whole (spec 0013, R1).
 FILES="AGENTS.md .anew-version .gitattributes .gitignore .github/workflows/check.yml .github/pull_request_template.md
 specs/TEMPLATE.md specs/TEMPLATE-mini.md specs/backlog.md specs/active/README.md specs/done/README.md
-specs/plans/README.md specs/plans/TEMPLATE.md"
+specs/plans/README.md specs/plans/TEMPLATE.md specs/plans/TEMPLATE-fix.md"
 DIRS="docs workflows prompts scripts adapters"
 
 case "${1:-}" in -h|--help) usage; exit 0 ;; esac

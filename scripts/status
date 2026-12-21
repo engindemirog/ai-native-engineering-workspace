@@ -67,6 +67,11 @@ field() { clean "$1" | sed -n "\\|^- $2:|{ s|^- $2:[[:space:]]*||; s/[[:space:]]
 approved_value() { sed -n '\|^- Approved by / on:|{ s|^- Approved by / on:[[:space:]]*||; s/[[:space:]]*$//; p; q; }'; }
 # section <heading prefix>: the lines of the "## <prefix>…" section of a cleaned file on stdin.
 section() { awk -v h="## $1" 'index($0, "## ") == 1 { ins = (index($0, h) == 1); next } ins'; }
+# lane_of <spec>: its "- Lane:" value outside comments and fences, trimmed (spec 0029); bug = a tracked fix.
+lane_of() { clean_in < "$1" | sed -n '/^- Lane:/{ s/^- Lane:[[:space:]]*//; s/[[:space:]]*$//; p; q; }'; }
+# repro_in <fix record>: exit 0 when its ## Reproduction holds an entry — a line outside comments; a
+# fenced block counts (the failing output is pasted there).
+repro_in() { clean_in keep < "$1" | section "Reproduction" | grep -q '[^[:space:]]'; }
 
 # The newest triage round of a plan: a first line "<review|verify><TAB><heading>", then one
 # "<finding><TAB><note>" line per real finding, and one "@investigate<TAB><finding>" line per
@@ -437,7 +442,7 @@ emit() {  # emit <n> <name> <spec status> <plan status> <stage> <who> <next> <wa
   if [ "$5" = "shipped" ]; then
     printf '%s  %s  shipped\n' "$1" "$2"
   else
-    printf '%s  %s  spec: %s · plan: %s  →  %s%s\n' "$1" "$2" "$3" "${pshow:-$4}" "$5" "${6:+ ($6)}"
+    printf '%s  %s  spec: %s · %s: %s  →  %s%s\n' "$1" "$2" "$3" "${plabel:-plan}" "${pshow:-$4}" "$5" "${6:+ ($6)}"
     [ -n "$7" ] && printf '      next: %s\n' "$7"
   fi
   printf '%s' "$8" | while IFS= read -r w; do [ -n "$w" ] && printf '      WARN  %s\n' "$w"; done
@@ -464,6 +469,19 @@ $(printf '%s\n' "$pc" | sed 1d)
 PC
   printf '%s' "$why"
 }
+# lane_at_approval <specrel>: "<sha> <lane>" at the newest commit where the spec's Status became Approved
+# from another value (spec 0029, plan check M-9): a later In progress keeps it, a re-approval replaces it.
+# Exit 1 when no commit holds the spec Approved.
+lane_at_approval() {
+  la_c=""; la_prev=""
+  for la in $(git -C "$ROOT" log --reverse --format=%H -- "$1" 2>/dev/null); do
+    la_s=$(git -C "$ROOT" show "$la:$1" 2>/dev/null | clean_in | sed -n '/^- Status:/{ s/^- Status:[[:space:]]*//; s/[[:space:]]*$//; p; q; }')
+    [ "$la_s" = Approved ] && [ "$la_prev" != Approved ] && la_c=$la
+    la_prev=$la_s
+  done
+  [ -n "$la_c" ] || return 1
+  printf '%s %s\n' "$la_c" "$(git -C "$ROOT" show "$la_c:$1" | clean_in | sed -n '/^- Lane:/{ s/^- Lane:[[:space:]]*//; s/[[:space:]]*$//; p; q; }')"
+}
 for spec in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
   [ -f "$spec" ] || continue
   b=${spec##*/}; b=${b%.md}
@@ -476,7 +494,15 @@ for spec in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
     "$ROOT/specs/done/"*) emit "$n" "$name" "Shipped" "" "shipped" "" "" ""; continue ;;
   esac
   st=$(field "$spec" "Status")
-  if [ -f "$plan" ]; then
+  # The bug lane (spec 0029): its file in specs/plans/ is a fix record with no approval; the recorded
+  # reproduction stands in for it.
+  bug=0; plabel=plan
+  [ "$(lane_of "$spec")" = bug ] && bug=1
+  if [ "$bug" -eq 1 ]; then
+    plabel="fix record"; appr=""
+    if [ -f "$plan" ]; then pst=present; if repro_in "$plan"; then approved=1; else approved=0; fi
+    else pst="—"; approved=0; fi
+  elif [ -f "$plan" ]; then
     pst=$(field "$plan" "Status")
     appr=$(field "$plan" "Approved by / on")
     case "$appr" in ""|"-"|"—") approved=0 ;; *) approved=1 ;; esac
@@ -493,7 +519,21 @@ for spec in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
     tri_r="TRIAGE — human"
   fi
   stage=""; who=""; next=""
-  case "$st" in
+  if [ "$bug" -eq 1 ]; then
+    case "$st" in
+      Draft) [ ! -f "$plan" ] || stage="unclear: a fix record exists but the spec is Draft" ;;
+      Approved)
+        if [ "$approved" -eq 0 ]; then stage="REPRODUCE"; who="QA"
+          next="write the red reproduction into $planrel (from specs/plans/TEMPLATE-fix.md) — the bug lane has no plan and no plan approval"
+        else stage="BUILD"; who="Developer"
+          next="/fix-bug: set the spec to Status: In progress before the first change, then diagnose and fix (commits [plan $n/<step>]); record ./scripts/check (full) in ## Build evidence"
+        fi ;;
+      "In progress")
+        if [ ! -f "$plan" ]; then stage="unclear: the spec is In progress but has no fix record"
+        elif [ "$approved" -eq 0 ]; then stage="unclear: build started but the fix record has no reproduction"; fi ;;
+    esac
+  fi
+  [ -n "$stage" ] || case "$st" in
     Draft)
       if [ -f "$plan" ]; then stage="unclear: a plan exists but the spec is Draft"
       else stage="ANALYZE"; who="human"; next="approve the spec (end of /analyze)"; fi ;;
@@ -515,6 +555,7 @@ for spec in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
       elif [ "$approved" -eq 0 ]; then stage="unclear: build started but the plan has no Approved by / on"
       elif ! clean "$plan" | section "Build evidence" | grep -qF 'CHECK GREEN (full,'; then
         stage="BUILD"; who="Developer"; next="finish the plan's steps; record ./scripts/check (full) in ## Build evidence"
+        [ "$bug" -eq 0 ] || next="finish the fix; record ./scripts/check (full) in ## Build evidence"
       else
         ew=$(evidence_age "$plan")
         [ -n "$ew" ] && warns="$warns$ew
@@ -582,7 +623,15 @@ ROUND
       fi ;;
     *) stage="unclear: spec status '${st:-none}' is not Draft, Approved or In progress" ;;
   esac
-  [ "$approved" -eq 1 ] && drift "$spec" "specs/active/$b.md" "$plan" "$planrel"
+  [ "$approved" -eq 1 ] && [ "$bug" -eq 0 ] && drift "$spec" "specs/active/$b.md" "$plan" "$planrel"
+  if [ "$bug" -eq 1 ] && [ "$has_git" -eq 1 ] && [ "$st" != Draft ]; then
+    if la=$(lane_at_approval "specs/active/$b.md"); then
+      [ "${la#* }" = bug ] || warns="${warns}the lane changed after spec approval (@$(git -C "$ROOT" rev-parse --short "${la%% *}")): the bug lane skips the plan gate — get the spec re-approved with the lane, or remove the lane
+"
+    else infos="${infos}the spec approval is not committed yet: its lane cannot be checked
+"
+    fi
+  fi
   emit "$n" "$name" "${st:-—}" "${pst:-—}" "$stage" "$who" "$next" "$warns" "$infos"
 done
 if [ "$json" -eq 1 ]; then
