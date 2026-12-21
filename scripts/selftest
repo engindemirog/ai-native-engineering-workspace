@@ -2577,13 +2577,22 @@ put specs/active/0004-demo.md "# Spec 0004 — demo" "" "- Status: Approved" "- 
   "- Self-critique: done" "" "## Intent" "Other intent." "" "## Requirements" "1. It works." "" "## Acceptance criteria" "- [ ] AC-1 — it works"
 commit "h17 0004 spec changed"
 hp 0001-plan.md "selftest, 2026-12-05" "Write app.txt four times." "- A-1 — twice" "- A-2 — thrice" "- A-3 — four"   # uncommitted
+# every state of the history: status at each fixture commit, fast and slow (the working tree as committed)
+hb=$(git -C "$W" symbolic-ref -q --short HEAD); cp "$P1" "$G/p1"; git -C "$W" checkout -q -- specs; r=""
+for c in $(git -C "$W" log --format=%H "$BASE..HEAD"); do
+  git -C "$W" checkout -q "$c"
+  run env ANEW_STATUS_SLOW=1 sh "$W/scripts/status"; so=$out; run sh "$W/scripts/status"
+  [ "$out" = "$so" ] || r="$r $(git -C "$W" log -1 --format=%s "$c" | cut -d' ' -f1)"
+done
+git -C "$W" checkout -q "$hb"; cp "$G/p1" "$P1"
+[ -z "$r" ]; report $? "history: status at every commit of the fixture gives the slow path's output${r:+ — differs at:$r}"
 st30() {  # st30 [args…]: status through the shim (log emptied first)
   : > "$G/log"; run env PATH="$G/bin:$PATH" sh "$W/scripts/status" "$@"; }
 for a in "" --json; do
   run env ANEW_STATUS_SLOW=1 sh "$W/scripts/status" $a; so=$out; src=$rc
-  st30 $a; [ "$out" = "$so" ] && [ "$rc" = "$src" ]; report $? "history: status $a gives the same output, warnings and exit code as the slow path${a:+ }"
-  r=$(grep -c 'cat-file --batch' "$G/log"); [ "$r" -eq 4 ]; report $? "history: status $a reads each plan's history with one cat-file pass (got $r)"
-  r=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/' "$G/log"); [ "$r" -eq 0 ]; report $? "history: status $a reads no plan version the slow way — also the plan deleted and re-added (got $r)"
+  st30 $a; [ "$out" = "$so" ] && [ "$rc" = "$src" ]; report $? "history: status ${a:-(text)} gives the same output, warnings and exit code as the slow path"
+  r=$(grep -c 'cat-file --batch' "$G/log"); [ "$r" -eq 4 ]; report $? "history: status ${a:-(text)} reads each plan's history with one cat-file pass (got $r)"
+  r=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/' "$G/log"); [ "$r" -eq 0 ]; report $? "history: status ${a:-(text)} reads no plan version the slow way — also the plan deleted and re-added (got $r)"
 done
 out=$so; has "amended (A-3)" "history: the fixture holds an amendment"; has "the plan changed after approval" "… a plan changed after approval"
 has "the spec changed after approval" "… and a spec changed after approval"
