@@ -1,6 +1,6 @@
 # Spec 0029 — The bug lane has a record the gate and status can read
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: Engin Demirog, 2026-12-21 (delegated: "hepsini uygula. bana sormadan senin önerilerinle ilerle ve bitir" — G-1–G-7 as recommended)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0029-plan.md` (after approval)
@@ -75,29 +75,29 @@ was approved without a warning; every other spec reads exactly as before.
 - Release: v2.4.0 (new behavior).
 
 ## Acceptance criteria
-- [ ] AC-1 — `specs/TEMPLATE-mini.md` documents `- Lane: —` / `bug`; `specs/plans/TEMPLATE-fix.md` exists with
+- [x] AC-1 — `specs/TEMPLATE-mini.md` documents `- Lane: —` / `bug`; `specs/plans/TEMPLATE-fix.md` exists with
   the sections of Requirement 2; adopt, upgrade and INPUT carry it.
-- [ ] AC-2 — status: a bug-lane spec at Draft, Approved without record, with the template's empty
+- [x] AC-2 — status: a bug-lane spec at Draft, Approved without record, with the template's empty
   `## Reproduction`, with a fenced-only reproduction, In progress without record / reproduction, with a
   reproduction and no evidence, with GREEN, a review round with an open real finding, a clean VERIFY → the
   stages of Requirement 3 (text and `--json`); `- Lane: Bug`, a lane in a comment or a fence → the normal lane;
   the lane added after approval → the warning (selftest).
-- [ ] AC-3 — gate: `approve-plan` and `triage --plan` refused with the lane message; `triage --review --auto`,
+- [x] AC-3 — gate: `approve-plan` and `triage --plan` refused with the lane message; `triage --review --auto`,
   `triage --verify` and `ship` write to the fix record and commit (selftest).
-- [ ] AC-4 — doctor: a bug-lane spec In progress whose record has a reproduction: no plan-approval line; without
+- [x] AC-4 — doctor: a bug-lane spec In progress whose record has a reproduction: no plan-approval line; without
   one: "build started without a reproduction", FAIL with `--strict` (selftest).
-- [ ] AC-5 — the lane and reproduction readers are the same text in status, gate and doctor (selftest).
-- [ ] AC-6 — status (text, `--json`, every call of the selftest including gate's) and doctor (every call) give
+- [x] AC-5 — the lane and reproduction readers are the same text in status, gate and doctor (selftest).
+- [x] AC-6 — status (text, `--json`, every call of the selftest including gate's) and doctor (every call) give
   byte-for-byte v2.3.4's output for every workspace without a bug-lane spec (a wrapper comparison as in spec
   0026); the existing gate cases stay green.
-- [ ] AC-7 — the documents of Requirement 7 say it; selftest green on Windows and in node:24.
+- [x] AC-7 — the documents of Requirement 7 say it; selftest green on Windows and in node:24.
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Self-critique (Analyst, hostile reader)
 - **G-1 — a record file or the spec itself.** A separate file under `specs/plans/` keeps every reader of triage
