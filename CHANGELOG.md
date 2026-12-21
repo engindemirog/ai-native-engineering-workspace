@@ -53,7 +53,10 @@ history with one `git cat-file --batch` and gives the same answer, byte for byte
     that does not count bytes, or a version holding the byte 1 → the old reading, one commit at a time;
   - so does any later stage whose counts do not check out.
   `ANEW_STATUS_SLOW=1` forces the old reading. Text with NUL bytes is out of scope.
-- `scripts/selftest`: + section "history in one pass" (25 checks): a long-history fixture (CRLF, a lone
+- `scripts/status`: amendment ids are read byte-wise (`LC_ALL=C`): in a UTF-8 locale, an amendment line
+  edited to hold a byte that is not UTF-8 (a Latin-1 or cp1254 letter) read as a new amendment and
+  moved the plan baseline.
+- `scripts/selftest`: + section "history in one pass" (27 checks): a long-history fixture (CRLF, a lone
   CR, trailing blank lines, no final newline, an empty version, unclosed comments and fences,
   non-ASCII text, a plan deleted and re-added, amendments under a heading) read the same both ways,
   at every commit; a git shim that counts the starts and cuts the batch output six ways, each read
@@ -62,7 +65,8 @@ history with one `git cat-file --batch` and gives the same answer, byte for byte
 ### Upgrading
 
 - `scripts/status`: behavior: + `history_fast`, called first by `baselines`; `clean_in` and `region`
-  take an optional sentinel argument (unused elsewhere: status, gate and doctor read files as before).
+  take an optional sentinel argument (unused elsewhere: status, gate and doctor read files as before);
+  `amendment_ids` runs its sed under `LC_ALL=C`.
 - `scripts/gate`, `scripts/doctor`: `clean_in` (and gate's `region`) gain the same sentinel rule, so
   the copies stay the same text.
 - `docs/commands.md`: `scripts/status`: the one-pass reading and `ANEW_STATUS_SLOW`.
