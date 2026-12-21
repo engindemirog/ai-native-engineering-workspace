@@ -2525,6 +2525,82 @@ r=$(sh -c '. "$1/fns.sh"
 r=$(grep -vE '^[[:space:]]*#' "$S" | grep -nE "(^|[^[:alnum:]_])(basename|dirname)([^[:alnum:]_]|\$)|(^|[[:space:]|;(])/(usr/)?bin/|tr -d '\\\\r'([^|]*\|[^|]*awk| *\| *\$)")
 [ -z "$r" ]; report $? "status calls no basename, dirname or command by /bin path, and no tr -d of the CR feeds an awk${r:+: $r}"
 
+# --- a plan's history in one pass (spec 0030): status reads every committed version of a plan with
+# one `git cat-file --batch` and gives v2.4.0's answer; whatever does not check out reads the slow
+# way (ANEW_STATUS_SLOW=1 forces it). A git shim logs every start and can cut the batch output. ---
+echo "== history in one pass (spec 0030) =="
+reset
+G=$TMP/g30; rm -rf "$G"; mkdir -p "$G/bin"; RG=$(command -v git)
+cat > "$G/cut.awk" <<'CUT'
+m == "endgone" && $0 == "anew-status-end missing" { exit }
+m == "midheader" && NR == 1 { printf "%s", substr($0, 1, 10); exit }
+m == "midblob" && NR == 3 { exit }
+m == "small" && NR == 1 { $3 = $3 - 1 }
+m == "large" && NR == 1 { $3 = $3 + 1 }
+m == "nosep" { if (pend) { if ($0 != "anew-status-end missing") print ""; pend = 0 }
+               if ($0 == "") { pend = 1; next } }
+{ print }
+END { if (pend) print "" }
+CUT
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\ncase "$*" in *"cat-file --batch")\n  if [ -n "${ANEW_T_CUT:-}" ]; then "%s" "$@" | LC_ALL=C awk -v BINMODE=3 -v m="$ANEW_T_CUT" -f "%s"; exit; fi ;;\nesac\nexec "%s" "$@"\n' \
+  "$G/log" "$RG" "$G/cut.awk" "$RG" > "$G/bin/git"; chmod +x "$G/bin/git"
+# hp <file> <approval> <step> [amendment lines…]: a plan version, written with printf (LF)
+hp() { f=$W/specs/plans/$1; hn=${1%%-*}; a=$2; s=$3; shift 3
+  { printf '%s\n' "# Plan $hn — demo" "" "- Spec: \`specs/active/$hn-demo.md\`" "- Status: Approved" \
+      "- Approved by / on: $a" "" "## Files to change or add" "- app.txt" "" "## Ordered steps" "1. $s" "" \
+      "## Risks" "- none" "" "## Build evidence" "" "## Amendments"
+    [ $# -eq 0 ] || printf '%s\n' "$@"; } > "$f"; }
+mkspec 0001 Approved; mkspec 0002 Approved; mkspec 0003 Approved; mkspec 0004 Approved
+hp 0001-plan.md "selftest, 2026-12-01" "Write app.txt."; hp 0002-plan.md "selftest, 2026-12-01" "Write b."
+hp 0003-plan.md "selftest, 2026-12-01" "Write c."; hp 0004-plan.md "selftest, 2026-12-01" "Write d."
+commit "h1"
+P1=$W/specs/plans/0001-plan.md
+printf 'specs/plans/*.md -text\n' > "$W/.git/info/attributes"   # the CRs reach the blobs (.gitattributes: *.md text)
+hp 0001-plan.md "selftest, 2026-12-01" "Write app.txt twice." "- A-1 — twice"; commit "h2 amended"
+awk '{ printf "%s\r\n", $0 }' "$P1" > "$P1.x" && mv "$P1.x" "$P1"; commit "h3 CRLF"
+printf '\r\r\n' >> "$P1"; printf 'end\r' >> "$P1"; commit "h4 lone CR, CR-only line"
+hp 0001-plan.md "selftest, 2026-12-01" "Write app.txt twice." "- A-1 — twice"
+printf '%s\n' "" "" "" >> "$P1"; commit "h5 trailing blank lines"
+printf '%s' "$(cat "$P1")" > "$P1.x" && mv "$P1.x" "$P1"; commit "h6 no final newline"
+hp 0001-plan.md "selftest, 2026-12-01" "Write app.txt twice." "- A-1 — twice" "<!-- open"; commit "h7 unclosed comment"
+hp 0001-plan.md "selftest, 2026-12-01" "Write app.txt twice." '```' "- A-9 — fenced"; commit "h8 unclosed fence"
+hp 0001-plan.md "selftest, 2026-12-01" "Write app.txt — Türkçe é." "- A-1 — twice"; commit "h9 non-ASCII"
+hp 0001-plan.md "selftest, 2026-12-05" "Write app.txt — Türkçe é." "- A-1 — twice"; commit "h10 re-approved"
+hp 0001-plan.md "selftest, 2026-12-05" "Write app.txt thrice." "- A-1 — twice" "### note" "- A-2 — thrice"
+sed 's/^## Amendments$/## Amendments (after review)/' "$P1" > "$P1.x" && mv "$P1.x" "$P1"; commit "h11 amended under a heading"
+: > "$P1"; commit "h12 empty"
+hp 0001-plan.md "selftest, 2026-12-05" "Write app.txt thrice." "- A-1 — twice" "- A-2 — thrice"; commit "h13"
+rm "$W/specs/plans/0002-plan.md"; commit "h14 0002 deleted"
+hp 0002-plan.md "selftest, 2026-12-01" "Write b again."; commit "h15 0002 re-added"
+hp 0003-plan.md "selftest, 2026-12-01" "Write c later."; commit "h16 0003 changed"
+put specs/active/0004-demo.md "# Spec 0004 — demo" "" "- Status: Approved" "- Mode: lite" "- Plan: \`specs/plans/0004-plan.md\`" \
+  "- Self-critique: done" "" "## Intent" "Other intent." "" "## Requirements" "1. It works." "" "## Acceptance criteria" "- [ ] AC-1 — it works"
+commit "h17 0004 spec changed"
+hp 0001-plan.md "selftest, 2026-12-05" "Write app.txt four times." "- A-1 — twice" "- A-2 — thrice" "- A-3 — four"   # uncommitted
+st30() {  # st30 [args…]: status through the shim (log emptied first)
+  : > "$G/log"; run env PATH="$G/bin:$PATH" sh "$W/scripts/status" "$@"; }
+for a in "" --json; do
+  run env ANEW_STATUS_SLOW=1 sh "$W/scripts/status" $a; so=$out; src=$rc
+  st30 $a; [ "$out" = "$so" ] && [ "$rc" = "$src" ]; report $? "history: status $a gives the same output, warnings and exit code as the slow path${a:+ }"
+  r=$(grep -c 'cat-file --batch' "$G/log"); [ "$r" -eq 4 ]; report $? "history: status $a reads each plan's history with one cat-file pass (got $r)"
+  r=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/' "$G/log"); [ "$r" -eq 0 ]; report $? "history: status $a reads no plan version the slow way — also the plan deleted and re-added (got $r)"
+done
+out=$so; has "amended (A-3)" "history: the fixture holds an amendment"; has "the plan changed after approval" "… a plan changed after approval"
+has "the spec changed after approval" "… and a spec changed after approval"
+: > "$G/log"; run env ANEW_STATUS_SLOW=1 PATH="$G/bin:$PATH" sh "$W/scripts/status"; slow=$(grep -c . "$G/log")
+st30; fast=$(grep -c . "$G/log"); [ "$fast" -lt "$slow" ]; report $? "history: fewer git starts than the slow path ($fast < $slow)"
+run env ANEW_STATUS_SLOW=1 sh "$W/scripts/status"; so=$out
+for m in midheader midblob nosep endgone small large; do
+  : > "$G/log"; run env ANEW_T_CUT=$m PATH="$G/bin:$PATH" sh "$W/scripts/status"
+  [ "$out" = "$so" ]; report $? "history: a batch output cut ($m) reads the slow way, same output"
+  r=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/' "$G/log"); [ "$r" -gt 0 ]; report $? "… and the slow path ran ($m)"
+done
+for f in clean_in region; do
+  fnof "$f" status > "$TMP/h-status"; fnof "$f" gate > "$TMP/h-gate"
+  out=$(diff "$TMP/h-status" "$TMP/h-gate"); [ -s "$TMP/h-status" ] && [ -z "$out" ]; report $? "history: status's and gate's $f (with the sentinel rule) are the same text"
+done
+rm -f "$W/.git/info/attributes"; reset
+
 # Open questions (spec 0018, AC-6): the rule stands in every place that writes or gates a spec,
 # and PLAN's refusal text is the same where it is stated.
 echo "== open questions: the rule text =="

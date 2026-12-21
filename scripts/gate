@@ -39,7 +39,8 @@ UNCOMMENT_AWK='
 # clean_in, section, lane_of, repro_in: scripts/status's readers of records, the same text (selftest checks);
 # defined before the state reading, which needs the lane (spec 0029).
 clean_in() {
-  awk -v keep="${1:-}" "$UNCOMMENT_AWK"'
+  awk -v keep="${1:-}" -v sent="${2:-}" "$UNCOMMENT_AWK"'
+    sent != "" && index($0, sent) == 1 { incom = 0; fence = 0; print; next }
     { gsub(/\r/, "") }
     !incom && !fence && /^[ \t]*```[^`]*$/ { fence = 1; if (keep != "") print; next }
     fence { if ($0 ~ /^[ \t]*```+[ \t]*$/) fence = 0; if (keep != "") print; next }
@@ -344,11 +345,12 @@ plancheck() {
 # region (with clean_in, above): scripts/status's reading of a plan's approved content; plan_cksum is its
 # cksum, recorded in a plan-check round heading so an edit after the check is seen.
 region() {
-  awk -v kind="$1" '
+  awk -v kind="$1" -v sent="${2:-}" '
     function flush() { if (crit != "") { c = crit; sub(/^[ \t]*- \[[ xX]\][ \t]*/, "- ", c)
                          if (c ~ /(→|->)[ \t]*moved to /) { gsub(/~~/, "", c); sub(/[ \t]*(→|->)[ \t]*moved to .*/, "", c) }
                          gsub(/[ \t]+/, " ", c); print s "\t" c }
                        crit = "" }
+    sent != "" && index($0, sent) == 1 { flush(); fence = 0; s = ""; print; next }
     !fence && /^[ \t]*```[^`]*$/ { flush(); fence = 1; if (s != "") print s "\t" $0; next }
     fence && /^[ \t]*```+[ \t]*$/ { fence = 0; if (s != "") print s "\t" $0; next }
     !fence && /^## / { flush(); s = ""; h = substr($0, 4)

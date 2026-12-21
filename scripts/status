@@ -54,7 +54,8 @@ UNCOMMENT_AWK='
 # the fence and its info string, and closes on a line of backticks alone.
 clean() { clean_in < "$1"; }
 clean_in() {
-  awk -v keep="${1:-}" "$UNCOMMENT_AWK"'
+  awk -v keep="${1:-}" -v sent="${2:-}" "$UNCOMMENT_AWK"'
+    sent != "" && index($0, sent) == 1 { incom = 0; fence = 0; print; next }
     { gsub(/\r/, "") }
     !incom && !fence && /^[ \t]*```[^`]*$/ { fence = 1; if (keep != "") print; next }
     fence { if ($0 ~ /^[ \t]*```+[ \t]*$/) fence = 0; if (keep != "") print; next }
@@ -311,11 +312,12 @@ evidence_age() {
 # box, and the strike-through with its "→ moved to …" tail, are cut (a strike without the tail is
 # a change: a criterion is moved out, never waived); runs of blanks read as one.
 region() {
-  awk -v kind="$1" '
+  awk -v kind="$1" -v sent="${2:-}" '
     function flush() { if (crit != "") { c = crit; sub(/^[ \t]*- \[[ xX]\][ \t]*/, "- ", c)
                          if (c ~ /(→|->)[ \t]*moved to /) { gsub(/~~/, "", c); sub(/[ \t]*(→|->)[ \t]*moved to .*/, "", c) }
                          gsub(/[ \t]+/, " ", c); print s "\t" c }
                        crit = "" }
+    sent != "" && index($0, sent) == 1 { flush(); fence = 0; s = ""; print; next }
     !fence && /^[ \t]*```[^`]*$/ { flush(); fence = 1; if (s != "") print s "\t" $0; next }
     fence && /^[ \t]*```+[ \t]*$/ { fence = 0; if (s != "") print s "\t" $0; next }
     !fence && /^## / { flush(); s = ""; h = substr($0, 4)
@@ -350,7 +352,99 @@ new_ids() {
 # the newer of that and the newest later commit that added an A-<n> line while the approved
 # sections were unchanged just before it, so an amendment never covers an earlier unrecorded
 # change (spec 0006, A-2, A-3). Commits where the plan does not exist are skipped.
+# The plan's history in one pass (spec 0030). SENT opens the lines the fast path adds to a stream:
+# "<SENT>E" ends a version, "<SENT>M" stands for a commit without the plan, "<SENT>OK…" closes a
+# stream whose counts checked out. clean_in and region reset at them only when given SENT.
+SENT=$(printf '\001')
+# FRAME_AWK: `git cat-file --batch` output (one request per commit, then "anew-status-end") → each
+# version as `$(git show c:plan | tr -d '\r')` reads it, then "<SENT>E"; a missing one → "<SENT>M".
+# Run under LC_ALL=C with BINMODE=1: it counts bytes, and gawk on Windows keeps the CR then. Any
+# header of another shape, a count that does not meet a separator, an awk that does not count bytes,
+# a version holding SENT, or a count other than n: no OK line, and status reads the slow way.
+FRAME_AWK='
+  function emit(   i, j) {
+    j = k; while (j > 0 && t[j] == "") j--
+    if (j == 0) print ""; else for (i = 1; i <= j; i++) print t[i]
+    print "\001E"; m++; k = 0; st = 0 }
+  BEGIN { if (length("\303\251") != 2) bad = 1 }
+  bad { next }
+  st == 0 {
+    if ($0 ~ /^[0-9a-f]+ blob [0-9]+$/ && (length($1) == 40 || length($1) == 64)) {
+      size = $3 + 0; cnt = 0; k = 0; st = (size == 0) ? 2 : 1; next }
+    if ($0 == "anew-status-end missing") { if (m == n) done = 1; else bad = 1; st = 3; next }
+    if ($0 ~ /^[0-9a-f]+:.* missing$/) { m++; print "\001M"; next }
+    bad = 1; next }
+  st == 1 {
+    if (index($0, "\001")) { bad = 1; next }
+    cnt += length($0) + 1; l = $0; gsub(/\r/, "", l); t[++k] = l
+    if (cnt == size) st = 2
+    else if (cnt == size + 1) emit()
+    else if (cnt > size + 1) bad = 1
+    next }
+  st == 2 { if ($0 != "") bad = 1; else emit(); next }
+  { bad = 1 }
+  END { if (!bad && done && st == 3) print "\001OK " n }'
+# STATE_AWK: the tagged streams of one plan's versions — "P<line>"/"L<approval value>" from clean_in
+# and the sed of approved_value, then "R<line>" from clean_in keep | region plan — → the baselines loop of
+# v2.4.0 by version index: "<a> <p>" (or nothing), then an OK line once every stream holds n markers.
+STATE_AWK='
+  function mark(st, kind) { return substr(st, 1, 1) == "\001" ? substr(st, 2, 1) : "" }
+  { tg = substr($0, 1, 1); ln = substr($0, 2) }
+  tg == "R" { if ((mk = mark(ln)) != "") { rv++; rk[rv] = mk; reg[rv] = cr; cr = "" } else cr = cr ln "\n"; next }
+  tg == "L" { if (!got) { val[pv + 1] = ln; got = 1 } next }
+  tg != "P" { bad = 1; next }
+  (mk = mark(ln)) != "" { pv++; pk[pv] = mk; ids[pv] = " " cid; cid = ""; got = 0; inam = 0; split("", seen); next }
+  index(ln, "## ") == 1 { inam = (index(ln, "## Amendments") == 1); next }
+  inam && match(ln, /^[-* ]*A-[0-9]+/) { id = substr(ln, RSTART, RLENGTH); sub(/^[-* ]*/, "", id)
+    if (!(id in seen)) { seen[id] = 1; cid = cid id " " } }
+  END {
+    if (bad || pv != n || rv != n) exit
+    for (i = 1; i <= n; i++) if (pk[i] != rk[i]) exit
+    prev = ""; pids = " "; preg = ""; a = 0; p = 0; pregp = ""
+    for (i = 1; i <= n; i++) {
+      if (pk[i] != "E") continue
+      v = val[i]
+      if (v != "" && v != "-" && v != "\342\200\224") {
+        if (v != prev) { a = i; p = i; pregp = reg[i] }
+        else if (a) { nw = 0; c = split(ids[i], x, " ")
+          for (j = 1; j <= c; j++) if (index(pids, " " x[j] " ") == 0) nw = 1
+          if (nw && preg == pregp) { p = i; pregp = reg[i] } } }
+      prev = v; pids = ids[i]; preg = reg[i] }
+    if (a) print a, p
+    print "\001OK" }'
+# The label lines of approved_value, tagged L with its value; every other line tagged P.
+TAG_SED='\|^- Approved by / on:|{
+s|^- Approved by / on:[[:space:]]*||
+s/[[:space:]]*$//
+s/^/L/
+b
+}
+s/^/P/'
+# history_fast <plan>: baselines' answer from one cat-file pass; exit 1 = read the slow way.
+history_fast() {
+  [ "${ANEW_STATUS_SLOW:-}" = 1 ] && return 1
+  hf_c=$(git -C "$ROOT" log --format=%H --reverse -- "$1" 2>/dev/null) || return 1
+  [ -n "$hf_c" ] || return 0
+  hf_n=0; for c in $hf_c; do hf_n=$((hf_n + 1)); done
+  hf_s=$({ for c in $hf_c; do printf '%s:%s\n' "$c" "$1"; done; echo anew-status-end; } \
+    | git -C "$ROOT" cat-file --batch 2>/dev/null | LC_ALL=C awk -v BINMODE=1 -v n="$hf_n" "$FRAME_AWK" 2>/dev/null)
+  case "$hf_s" in *"$SENT"OK" $hf_n") ;; *) return 1 ;; esac
+  hf_s=${hf_s%"$SENT"OK*}
+  hf_r=$({ printf '%s' "$hf_s" | clean_in "" "$SENT" | sed "$TAG_SED"
+           printf '%s' "$hf_s" | clean_in keep "$SENT" | region plan "$SENT" | sed 's/^/R/'; } \
+    | awk -v n="$hf_n" "$STATE_AWK" 2>/dev/null)
+  case "$hf_r" in *"$SENT"OK) ;; *) return 1 ;; esac
+  hf_r=${hf_r%"$SENT"OK}
+  [ -n "$hf_r" ] || return 0
+  hf_a=${hf_r%% *}; hf_p=${hf_r#* }; hf_p=${hf_p%"
+"}
+  i=0; hf_ca=""; hf_cp=""
+  for c in $hf_c; do i=$((i + 1)); [ "$i" = "$hf_a" ] && hf_ca=$c; [ "$i" = "$hf_p" ] && hf_cp=$c; done
+  [ -n "$hf_ca" ] && [ -n "$hf_cp" ] || return 1
+  printf '%s %s\n' "$hf_ca" "$hf_cp"
+}
 baselines() {
+  history_fast "$1" && return 0
   git -C "$ROOT" log --format=%H --reverse -- "$1" 2>/dev/null | {
     prev=""; pids=""; preg=""; a=""; p=""; preg_p=""
     while IFS= read -r c; do
