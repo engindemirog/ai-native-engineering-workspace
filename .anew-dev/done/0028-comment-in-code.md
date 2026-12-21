@@ -1,6 +1,6 @@
 # Spec 0028 — A comment opener in inline code is text, not a comment
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: Engin Demirog, 2026-12-21 (delegated: "hepsini uygula. bana sormadan senin önerilerinle ilerle ve bitir" — G-1–G-5 as recommended)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0028-plan.md` (after approval)
@@ -57,27 +57,27 @@ one the readings are byte-for-byte as before; and an unclosed comment in a spec 
 - Release: v2.3.4.
 
 ## Acceptance criteria
-- [ ] AC-1 — `clean_in`, `plancheck`, `approvals` and `set_line` read an opener inside inline code as text
+- [x] AC-1 — `clean_in`, `plancheck`, `approvals` and `set_line` read an opener inside inline code as text
   and keep the code in their output; the four cases of Requirement 4 give the expected output for each
   (selftest).
-- [ ] AC-2 — The HQ case: a plan whose prose names the opener in backticks before `## Plan check` with two
+- [x] AC-2 — The HQ case: a plan whose prose names the opener in backticks before `## Plan check` with two
   rounds — status and gate see both rounds (gate labels the next record round 3), and status's stage is
   the same as for the plan without that sentence (selftest).
-- [ ] AC-3 — Byte-for-byte: every `*.md` blob in the repository's history and a line-level fuzz test carrying the comment state,
+- [x] AC-3 — Byte-for-byte: every `*.md` blob in the repository's history and a line-level fuzz test carrying the comment state,
   read through each changed function at v2.3.2 and on this branch (gawk, mawk, busybox, one-true awk), give the
   same output except for inputs holding an opener in inline code, and the set_line exception of Requirement 2 (listed in the evidence).
-- [ ] AC-4 — doctor reports an unclosed comment in `specs/active/`, `specs/plans/` and AGENTS.md with file and line
+- [x] AC-4 — doctor reports an unclosed comment in `specs/active/`, `specs/plans/` and AGENTS.md with file and line
   (WARN; FAIL with `--strict`); not for a closed one, one in inline code or a fence, or outside those folders (selftest).
-- [ ] AC-5 — The copies in status, gate and doctor stay the same text (the existing "same text" checks,
+- [x] AC-5 — The copies in status, gate and doctor stay the same text (the existing "same text" checks,
   extended to any new shared function).
-- [ ] AC-6 — Selftest green on Windows and in node:24; its check names are those of v2.3.3 plus the added ones (0028 branches from main after 0027 ships).
+- [x] AC-6 — Selftest green on Windows and in node:24; its check names are those of v2.3.3 plus the added ones (0028 branches from main after 0027 ships).
 
 ## Definition of Done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `specs/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `specs/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `specs/done/` (it becomes immutable there)
 
 ## Self-critique (Analyst, hostile reader)
 - **G-1 — fix the readers or only warn.** The report offers either. A doctor warning catches an unclosed
