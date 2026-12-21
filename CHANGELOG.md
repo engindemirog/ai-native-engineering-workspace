@@ -58,10 +58,11 @@ right after bootstrap, while the steps are still commented out. No check is remo
 ### Upgrading
 
 - `scripts/selftest`: behavior: + `input_files <dir>` (INPUT's files, without `scripts/check.conf`),
-  used by the three fixture builders; + checks: the green pre-push cases "… and no project check
-  ran", "… and only input_files lists the workspace", and the section "fixtures leave the
-  project's check.conf out". A project that runs the reported local change to `stub_selftest`
-  (a stubbed conf) drops it and takes this release's selftest.
+  used by the three fixture builders; + checks: "… and no project check ran in the fixture",
+  "… and no project check ran" and "… and no project check ran in it" (the three green pre-push
+  cases), "… and only input_files lists the workspace (1, got 1)", and the section "fixtures leave
+  the project's check.conf out" (three checks). A project that runs the reported local change to
+  `stub_selftest` (a stubbed conf) drops it and takes this release's selftest.
 
 ## v2.3.2 — A faster status: fewer process starts
 
