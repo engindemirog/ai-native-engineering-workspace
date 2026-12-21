@@ -167,6 +167,20 @@ A screenshot proves a criterion only against the spec's "User experience": every
    project writes, exit 0 = met; ANEW names no tool (ANEW-0011). check runs them before the first
    step (unmet → red, never skipped); doctor says which profile this machine can run. A profile
    that cannot run here is decided at bootstrap or plan time, not found at BUILD's end (R-13).
+10. **A slow full profile is timed per file before it is cut.** check's own step timings (rule 5)
+   say whether the full profile is slow; when it takes more than a few minutes, the test tool's
+   per-file (or per-suite) timing report says where the time goes. Read the report from each of 3
+   runs and decide on the median per file before splitting a step, moving tests to full-only or
+   caching anything. The report is authoring, never evidence.
+11. **Heavy tests run in their own group, with their own worker limit.** Tests that need a
+   container, a database or a browser form a group of their own — a separate step, selected by a
+   selector, the steps' selectors together selecting every test (rule 4) — whose worker limit is
+   written in that step's check.conf line (for example a test runner's max-workers option) instead
+   of being inherited from the unit tests' default. The limit starts low — for e2e at Resource
+   hygiene's default of one worker (rule 4 there), for other heavy groups at one worker too — and
+   is raised only on a measured median (rule 5); the step usually states its machine needs too
+   (rule 9). Under R-03, starvation under parallel load is the first cause to check for a test that
+   fails in the full run and passes alone.
 
 ## Determinism
 Flaky tests are fixed, not retried or skipped — see R-03. Evidence of a fix: 5 consecutive green runs.

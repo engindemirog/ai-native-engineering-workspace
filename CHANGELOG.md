@@ -38,6 +38,26 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.4.1 — Time a slow full profile per file; heavy tests get their own workers
+
+A current release (not in `1.24.x`). Reported from the field: a project whose full profile grew to
+many minutes cut steps before it knew where the time went, and its container tests failed under
+parallel load and passed alone. Documents only; no script changes.
+
+- `docs/testing.md`, "Two speeds, one contract": rule 10 — when the full profile takes more than a
+  few minutes, read the test tool's per-file timing report (the median of 3 runs) before splitting,
+  moving or caching; rule 11 — tests that need a container, a database or a browser run as their
+  own step, selected by a selector, with a worker limit in their check.conf line that starts low
+  and is raised on a measured median; under R-03, starvation is the first cause to check.
+- `prompts/bootstrap.md`, step 3d: a heavy group gets its own step and worker limit.
+
+### Upgrading
+
+- `docs/testing.md`: intent: Two speeds rules 10 (per-file timing before a cut) and 11 (heavy tests
+  in their own group and worker limit). A bootstrapped project's copy has changed, so
+  `scripts/upgrade` leaves it: add the two rules by hand.
+- `prompts/bootstrap.md`: intent: step 3d names the heavy group.
+
 ## v2.4.0 — The bug lane has a record the gate and status can read
 
 A current release (not in `1.24.x`). Reported from the field: under `Approvals: auto` a bug fix had
