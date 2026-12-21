@@ -63,7 +63,7 @@ spec without the lane reads as in v2.3.4; no check is removed or weakened.
   started without a reproduction" (a gate). It requires `specs/plans/TEMPLATE-fix.md`.
 - The lane and the reproduction are read by one pair of functions, `lane_of` and `repro_in`, the
   same text in the three scripts. Status and doctor were compared with v2.3.4 over every call the
-  selftest makes (Linux): the 220 status and 222 doctor calls without a bug-lane spec are
+  selftest makes (Linux): the 222 status and 222 doctor calls without a bug-lane spec are
   byte-for-byte the same (text, errors, exit code).
 - **Documents**: `workflows/bug-fix.md` (Tracked fix: when, how, who sets In progress, commit
   labels, a reasoned close), `workflows/segments.md`, `docs/commands.md` (status, gate,
