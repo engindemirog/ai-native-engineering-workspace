@@ -134,7 +134,10 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   is a gate past approval. Open questions (spec 0018): a `[NEEDS CLARIFICATION: …]` marker in a
   spec in `specs/active/` (not in an HTML comment, a fenced block or backticks; the opening token
   alone counts, so an empty or split marker counts too) warns on a Draft with the count, and is a
-  gate past approval, naming each line.
+  gate past approval, naming each line. A comment left open (spec 0028): one that opens outside
+  inline code (and, in specs and plans, outside fenced blocks) in `AGENTS.md`, a spec in
+  `specs/active/` or a plan in `specs/plans/` and never closes hides the rest of its file from
+  status and the gate — a gate, naming the file and the line it opens on.
   The comparison branch (spec 0021), on any host or none: `ANEW_TARGET_REF`; else the request's
   target from the host (`GITHUB_BASE_REF`, `CI_MERGE_REQUEST_TARGET_BRANCH_NAME`,
   `BITBUCKET_PR_DESTINATION_BRANCH`, `SYSTEM_PULLREQUEST_TARGETBRANCH`) on the shared remote
@@ -186,7 +189,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   (`./scripts/gate triage NNNN --verify`, no finding); a VERIFY round without real findings → SHIP
   (human). Any other `###`
   heading under `## Triage`, and anything else, is `unclear: <what is missing>`, never a stage.
-  Records are read outside HTML comments and fenced blocks — a template comment is not a record.
+  Records are read outside HTML comments and fenced blocks — a template comment is not a record;
+  a comment opener inside inline code is text (spec 0028).
   Two warnings per active row. **Evidence older than the code:** files outside `specs/` and
   `.anew-dev/` changed after the last full line's `@<sha>`, committed or not (`docs/testing.md`,
   rule 6), or `<sha>` is not a commit here. **Changed after approval:** the spec's Intent,
