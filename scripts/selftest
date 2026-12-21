@@ -1924,7 +1924,8 @@ brec() {  # brec [line…]: the fix record from the template, the lines as its #
   : > "$W/.e"; for l; do printf '%s\n' "$l" >> "$W/.e"; done
   awk -v e="$W/.e" '{ print } /^## Reproduction$/ { while ((getline l < e) > 0) print l }' "$W/.r" > "$W/specs/plans/0001-plan.md"
   rm -f "$W/.r" "$W/.e"; }
-bgreen() { awk -v g="$GREEN" '{ print } /^## Build evidence$/ { print g }' "$W/specs/plans/0001-plan.md" > "$W/.p"; mv "$W/.p" "$W/specs/plans/0001-plan.md"; }
+# bgreen: green evidence at HEAD (a fixture commits AGENTS.md and the record after the base)
+bgreen() { awk -v g="- CHECK GREEN (full, 1 steps, 1 s) @$(git -C "$W" rev-parse HEAD)" '{ print } /^## Build evidence$/ { print g }' "$W/specs/plans/0001-plan.md" > "$W/.p"; mv "$W/.p" "$W/specs/plans/0001-plan.md"; }
 REPRO='- red: t_reported fails — sh test/t.sh'
 bfx() {  # bfx <status> <record: none|empty|repro|fenced> [lane line]: committed
   reset; appr human; bspec "$1" "${3:-}"
@@ -1993,7 +1994,7 @@ status; has "→  SHIP (human)" "bug lane: after VERIFY the stage is SHIP"
 gate ship 0001; exits 0 "bug lane: gate ship ships a tracked fix"
 [ -f "$W/specs/done/0001-demo.md" ] && [ ! -f "$W/specs/active/0001-demo.md" ]; report $? "… the spec moved to specs/done/"
 git -C "$W" log -1 --format=%s | grep -qF "gate: ship 0001"; report $? "… in one commit"
-appr auto; bfx "In progress" repro; appr auto; bgreen; commit "evidence"
+bfx "In progress" repro; appr auto; commit "auto"; bgreen; commit "evidence"
 gate triage 0001 --review --auto --finding "I-1 wording" noise "none"
 exits 0 "bug lane: gate triage --review --auto records the reviewer's round"
 plan_file | grep -q "^### Review round 1 — auto, $TODAY$"; report $? "… as auto, in the fix record"
