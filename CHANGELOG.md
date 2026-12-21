@@ -41,8 +41,8 @@ file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2�
 ## v2.4.1 — Time a slow full profile per file; heavy tests get their own workers
 
 A current release (not in `1.24.x`). Reported from the field: a project whose full profile grew to
-many minutes cut steps before it knew where the time went, and its container tests failed under
-parallel load and passed alone. Documents only; no script changes.
+many minutes, and whose integration tests went flaky under parallel load. Documents only; no script
+changes.
 
 - `docs/testing.md`, "Two speeds, one contract": rule 10 — when the full profile takes more than a
   few minutes, read the test tool's per-file timing report (the median of 3 runs) before splitting,
