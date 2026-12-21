@@ -13,6 +13,10 @@ set -u
 INPUT='AGENTS.md README.md CHANGELOG.md .anew-version .gitattributes .gitignore .github docs workflows
 prompts scripts adapters specs/TEMPLATE.md specs/TEMPLATE-mini.md specs/backlog.md
 specs/active/README.md specs/done/README.md specs/plans/README.md specs/plans/TEMPLATE.md .anew-dev/README.md'
+# input_files <dir>: the files of INPUT in <dir>, the one list every fixture built from the workspace takes
+# (spec 0027). The project's scripts/check.conf is left out: its steps need the project's code, which no
+# fixture holds, and the template has none — so every fixture is what it is in the template.
+input_files() { ( cd "$1" && git ls-files --cached --others --exclude-standard -- $INPUT ) | grep -v -x 'scripts/check\.conf'; }
 case "${1:-}" in
   --input) echo "# anew selftest input"; for p in $INPUT; do echo "$p"; done; exit 0 ;;
   "") ;;
@@ -314,12 +318,12 @@ fakewin NOPS=1 NATIVE=1
 exits 0 "residue (Windows): no MSYS ps still measures"; has "  not from check  800" "… and still attributes"
 
 # --- scripts/doctor: a git-initialised copy of the ANEW core only, reset between scenarios ---
-# Only what doctor reads: no application code, and no real specs or plans (a project's own specs
-# would collide with the scenarios) — so the selftest behaves the same in the template and in
-# every bootstrapped project.
+# Only what doctor reads: no application code, no real specs or plans (a project's own specs
+# would collide with the scenarios) and no project check.conf (spec 0027: input_files) — so the
+# selftest behaves the same in the template and in every bootstrapped project.
 W="$TMP/ws"
 mkdir -p "$W"
-( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT ) \
+input_files "$ROOT" \
   | grep -E '^(AGENTS\.md|README\.md|\.anew-version|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$W" && tar -xf - )
 git -C "$W" init -q
@@ -914,16 +918,19 @@ run env ANEW_DESCRIPTION_FILE="$TMP/nosuch.txt" sh "$W/scripts/doctor"
 has "WARN  ANEW_DESCRIPTION_FILE names no file" "a description file that is missing is said"
 
 # --- the selftest's input (spec 0024, AC-6): INPUT is the one definition. The three fixtures are
-# built from it (their copy pipelines read ls-files -- $INPUT), and every workspace file this
-# script reads is inside it. A new read of a workspace file through a loop or a git command is
+# built from it through input_files (spec 0027), the only place that lists the workspace's INPUT
+# files — a builder that lists them with git -C or copies with cp -R is not counted here — and
+# every workspace file this script reads is inside it. A new read of a workspace file through a loop or a git command is
 # added to the table below; literal "$ROOT/<path>" reads are found in the source. ---
 echo "== the selftest's input (spec 0024) =="
 run sh "$ROOT/scripts/selftest" --input
 exits 0 "selftest --input, also inside a selftest"; [ "$(printf '%s\n' "$out" | head -n 1)" = "# anew selftest input" ]; report $? "… its first line is the marker"
 [ "$(printf '%s\n' "$out" | sed 1d | tr '\n' ' ' | sed 's/ $//')" = "$(echo $INPUT)" ]; report $? "… then INPUT, one pathspec per line"
 run sh "$ROOT/scripts/selftest" --nosuch; exits 2 "selftest with another argument"
-pat="-- \$""INPUT )"; n=$(grep -cF -- "$pat" "$ROOT/scripts/selftest")
+pat='input_files "$''ROOT"'; n=$(grep -cF -- "$pat" "$ROOT/scripts/selftest")
 [ "$n" -eq 3 ]; report $? "the doctor, adopt and upgrade fixtures are built from INPUT (3 copy pipelines, got $n)"
+pat="-- \$""INPUT )"; m=$(grep -cF -- "$pat" "$ROOT/scripts/selftest")
+[ "$m" -eq 1 ]; report $? "… and only input_files lists the workspace (1, got $m)"
 full=$(cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT | grep -c '^workflows/')
 red=$(cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $(echo $INPUT | sed 's/ workflows / /') | grep -c '^workflows/')
 [ "$full" -gt 0 ] && [ "$red" -eq 0 ]; report $? "a fixture built from INPUT without workflows/ has none of it ($full → $red)"
@@ -933,6 +940,15 @@ out=; for f in $(grep -o '"\$ROOT/[A-Za-z0-9_./-]*"' "$ROOT/scripts/selftest" | 
     specs/TEMPLATE.md specs/TEMPLATE-mini.md README.md CHANGELOG.md specs/backlog.md scripts/ci docs/ci/pre-push; do
   [ -n "$f" ] || continue; in_input "$f" || out="$out $f"; done
 [ -z "$out" ]; report $? "every workspace file the selftest reads is in INPUT (outside:$out)"
+
+# --- spec 0027, AC-3: the shared list leaves a project's check.conf out (the template has none to leave) ---
+echo "== fixtures leave the project's check.conf out (spec 0027) =="
+PC="$TMP/pconf"; mkdir -p "$PC/scripts" "$PC/docs"
+printf 'build [fast]: test -f src/app.txt\n' > "$PC/scripts/check.conf"; printf 'x\n' > "$PC/scripts/x"; printf 'x\n' > "$PC/docs/x.md"
+git -C "$PC" init -q; git -C "$PC" add -A; git -C "$PC" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm pconf
+out=$(input_files "$PC")
+has "scripts/x" "input_files: a project's scripts are listed"; has "docs/x.md" "… and its docs"
+hasnt "scripts/check.conf" "… but not its scripts/check.conf"
 
 # --- scripts/ci (spec 0021): stubs for doctor, selftest and check report their arguments and
 # environment; the real ci runs them. ---
@@ -1091,7 +1107,7 @@ run git -C "$PP" push origin bad
 git -C "$HB" rev-parse -q --verify refs/heads/bad >/dev/null; [ $? -ne 0 ]; report $? "… and the remote has no such branch"
 git -C "$PP" checkout -q -f -b good main~1; stub_selftest "$PP"
 run git -C "$PP" push origin good
-exits 0 "pre-push: a green ci lets the push through"; has "ci: green" "… after the hook's result line"
+exits 0 "pre-push: a green ci lets the push through"; has "ci: green" "… after the hook's result line"; has "ci: check skipped" "… and no project check ran in the fixture"
 git -C "$HB" rev-parse -q --verify refs/heads/good >/dev/null; report $? "… and the branch is on the remote"
 # in a linked worktree git hands the hook GIT_DIR: cleared before ci, the branch untouched
 git -C "$PP" worktree add -q -b wtb "$TMP/ppwt" main~1 2>/dev/null; stub_selftest "$TMP/ppwt"
@@ -1108,11 +1124,11 @@ git -C "$Q" remote add origin "$QB"; git -C "$Q" push -q origin main; git -C "$Q
 cp "$ROOT/docs/ci/pre-push" "$Q/.git/hooks/pre-push"; chmod +x "$Q/.git/hooks/pre-push"
 git -C "$Q" checkout -q -b sub; stub_selftest "$Q/ws"
 run git -C "$Q" push origin sub
-exits 0 "pre-push: a workspace in a subfolder of the repository is found"; has "ci: green" "… and judged"
+exits 0 "pre-push: a workspace in a subfolder of the repository is found"; has "ci: green" "… and judged"; has "ci: check skipped" "… and no project check ran"
 mkdir -p "$Q/0/scripts" "$Q/a/myscripts"; printf '#!/bin/sh\necho decoy-ran\n' > "$Q/0/scripts/ci"; cp "$Q/0/scripts/ci" "$Q/a/myscripts/ci"
 git -C "$Q" add -A 0 a; git -C "$Q" commit -qm decoys
 run git -C "$Q" push origin sub
-exits 0 "pre-push: another project's scripts/ci sorting first is not taken"; hasnt "decoy-ran" "… never run"
+exits 0 "pre-push: another project's scripts/ci sorting first is not taken"; hasnt "decoy-ran" "… never run"; has "ci: check skipped" "… and no project check ran in it"
 mkdir -p "$Q/ws2"; ( cd "$Q/ws" && tar -cf - . ) | ( cd "$Q/ws2" && tar -xf - ); git -C "$Q" add -A ws2; git -C "$Q" commit -qm two
 run git -C "$Q" push origin sub
 [ "$rc" -ne 0 ]; report $? "pre-push: two ANEW workspaces → refused"; has "several ANEW workspaces" "… naming them"
@@ -1903,7 +1919,7 @@ appr human
 echo "== scripts/adopt =="
 A="$TMP/adopt-src"
 mkdir -p "$A"
-( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT ) \
+input_files "$ROOT" \
   | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$A" && tar -xf - )
 grep -q 'STATUS: NOT CONFIGURED' "$A/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$A/AGENTS.md"
@@ -1988,7 +2004,7 @@ fi
 echo "== scripts/upgrade =="
 UB="$TMP/up-base"; UN="$TMP/up-new"; UP="$TMP/up-project"
 mkdir -p "$UB" "$UP"
-( cd "$ROOT" && git ls-files --cached --others --exclude-standard -- $INPUT ) \
+input_files "$ROOT" \
   | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$UB" && tar -xf - )
 grep -q 'STATUS: NOT CONFIGURED' "$UB/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$UB/AGENTS.md"

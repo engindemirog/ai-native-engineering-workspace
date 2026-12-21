@@ -38,6 +38,32 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.3.3 — The selftest judges ANEW, not the project's check
+
+A current release (not in `1.24.x`, which has no pre-push cases). Reported from the field: once a
+project put its first real steps in `scripts/check.conf`, `./scripts/ci` went red in the selftest on
+every change to a file it tests (`docs/`, `scripts/`, …), with six pre-push cases failing on the
+project's own check (`CHECK FAILED (full) at step: restore`, or "prerequisite not met"). The
+selftest copied the project's `check.conf` into its fixtures, which hold no project code, and the
+pre-push cases run the real `scripts/ci`. It did not show in the template, which has no conf, nor
+right after bootstrap, while the steps are still commented out. No check is removed or weakened.
+
+- **`scripts/selftest`** builds every fixture from the workspace (the doctor workspace and its
+  clones, the adopt source, the upgrade base) through one list, `input_files`, which leaves
+  `scripts/check.conf` out: every fixture is what it is in the template. The green pre-push cases
+  now also check `ci: check skipped`, and a new case shows the list leaves a project's conf out.
+  Reproduced in a project adopted from v2.3.2 (six cases red) and green with this release, in
+  Linux and Git Bash.
+
+### Upgrading
+
+- `scripts/selftest`: behavior: + `input_files <dir>` (INPUT's files, without `scripts/check.conf`),
+  used by the three fixture builders; + checks: "… and no project check ran in the fixture",
+  "… and no project check ran" and "… and no project check ran in it" (the three green pre-push
+  cases), "… and only input_files lists the workspace (1, got 1)", and the section "fixtures leave
+  the project's check.conf out" (three checks). A project that runs the reported local change to
+  `stub_selftest` (a stubbed conf) drops it and takes this release's selftest.
+
 ## v2.3.2 — A faster status: fewer process starts
 
 A current release (not in `1.24.x`). `scripts/status` runs in every `/status` and in every
