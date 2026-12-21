@@ -340,7 +340,7 @@ changed_sections() {
     NF >= 2 { k = $2; t[$1, k] = t[$1, k] substr($0, length($1) + length($2) + 3) "\n"; ks[k] = 1 }
     END { for (k in ks) if (t["A", k] != t["B", k]) print k }' | sort | awk '{ o = o (NR > 1 ? ", " : "") $0 } END { print o }'
 }
-amendment_ids() { section "Amendments" | sed -n 's/^[-* ]*\(A-[0-9][0-9]*\).*/\1/p' | sort -u; }
+amendment_ids() { section "Amendments" | LC_ALL=C sed -n 's/^[-* ]*\(A-[0-9][0-9]*\).*/\1/p' | sort -u; }
 # new_ids <old ids> <new ids>: the ids in the second list and not in the first, comma-separated.
 new_ids() {
   o=""

@@ -2585,6 +2585,15 @@ p5() { printf '%s\n' "# Plan 0005 — demo" "" "- Spec: \`specs/active/0005-demo
 p5 "Write e."; commit "h18 0005 Risks last"
 printf '\n\n\n' >> "$W/specs/plans/0005-plan.md"; commit "h19 0005 trailing blank lines"
 p5 "Write e twice."; printf '%s\n' "## Amendments" "- A-1 — twice" >> "$W/specs/plans/0005-plan.md"; commit "h20 0005 amended"
+# 0006: an amendment line edited to hold a byte that is not UTF-8 (a cp1254 "ç") is the same A-1, not a
+# new one: the step changed after it warns, read byte-wise both ways in a UTF-8 locale (review round 1, L-1)
+mkspec 0006 Approved
+p6() { printf '%s\n' "# Plan 0006 — demo" "" "- Spec: \`specs/active/0006-demo.md\`" "- Status: Approved" \
+  "- Approved by / on: selftest, 2026-12-01" "" "## Files to change or add" "- g.txt" "" "## Ordered steps" "1. $1" "" \
+  "## Amendments" "- A-1 — ok$2" > "$W/specs/plans/0006-plan.md"; }
+p6 "Write g." ""; commit "h21 0006 approved"
+p6 "Write g." " $(printf '\347')"; commit "h22 0006 amendment edited (byte 0347)"
+p6 "Write g twice." " $(printf '\347')"; commit "h23 0006 step changed"
 hp 0001-plan.md "selftest, 2026-12-05" "Write app.txt four times." "- A-1 — twice" "- A-2 — thrice" "- A-3 — four"   # uncommitted
 # every state of the history: status at each fixture commit, fast and slow (the working tree as committed)
 hb=$(git -C "$W" symbolic-ref -q --short HEAD); cp "$P1" "$G/p1"; git -C "$W" checkout -q -- specs; r=""
@@ -2600,10 +2609,13 @@ st30() {  # st30 [args…]: status through the shim (log emptied first)
 for a in "" --json; do
   run env ANEW_STATUS_SLOW=1 sh "$W/scripts/status" $a; so=$out; src=$rc
   st30 $a; [ "$out" = "$so" ] && [ "$rc" = "$src" ]; report $? "history: status ${a:-(text)} gives the same output, warnings and exit code as the slow path"
-  r=$(grep -c 'cat-file --batch' "$G/log"); [ "$r" -eq 5 ]; report $? "history: status ${a:-(text)} reads each plan's history with one cat-file pass (got $r)"
+  r=$(grep -c 'cat-file --batch' "$G/log"); [ "$r" -eq 6 ]; report $? "history: status ${a:-(text)} reads each plan's history with one cat-file pass (got $r)"
   r=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/' "$G/log"); [ "$r" -eq 0 ]; report $? "history: status ${a:-(text)} reads no plan version the slow way — also the plan deleted and re-added (got $r)"
 done
 out=$so; has "amended (A-3)" "history: the fixture holds an amendment"; has "the plan changed after approval" "… a plan changed after approval"
+run env LC_ALL=C.UTF-8 ANEW_STATUS_SLOW=1 sh "$W/scripts/status"; so=$out; run env LC_ALL=C.UTF-8 sh "$W/scripts/status"
+[ "$out" = "$so" ]; report $? "history: under a UTF-8 locale too, the same output as the slow path (a byte that is not UTF-8 in an amendment line)"
+has "WARN  the plan changed after approval (@$(git -C "$W" rev-parse --short HEAD~2)): Ordered steps" "… an edited amendment line is no new amendment"
 has "the spec changed after approval" "… and a spec changed after approval"
 : > "$G/log"; run env ANEW_STATUS_SLOW=1 PATH="$G/bin:$PATH" sh "$W/scripts/status"; slow=$(grep -c . "$G/log")
 st30; fast=$(grep -c . "$G/log"); [ "$fast" -lt "$slow" ]; report $? "history: fewer git starts than the slow path ($fast < $slow)"
