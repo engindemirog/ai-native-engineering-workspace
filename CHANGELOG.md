@@ -38,6 +38,35 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.4.2 — Status reads a plan's history in one pass
+
+A current release (not in `1.24.x`). Reported from the field: `scripts/status` slowed down as a
+project's history grew — it read every active plan at every commit that touched it, about a dozen
+process starts per commit (28 s for `status --json` on 63 specs). It now reads a plan's whole
+history with one `git cat-file --batch` and gives the same answer, byte for byte. On a workspace of
+40 specs and 600 commits (node:24, median of 3): `status` 41.9 s → 4.7 s, `status --json`
+29.8 s → 6.1 s.
+
+- `scripts/status`: one `git cat-file --batch` pass per plan; an awk frames its output by byte count
+  under `LC_ALL=C` (with `BINMODE=1`, so gawk on Windows keeps the CR). The pass fails closed:
+  - a header of another shape, a count that does not meet its separator, a missing end marker, an awk
+    that does not count bytes, or a version holding the byte 1 → the old reading, one commit at a time;
+  - so does any later stage whose counts do not check out.
+  `ANEW_STATUS_SLOW=1` forces the old reading. Text with NUL bytes is out of scope.
+- `scripts/selftest`: + section "history in one pass" (25 checks): a long-history fixture (CRLF, a lone
+  CR, trailing blank lines, no final newline, an empty version, unclosed comments and fences,
+  non-ASCII text, a plan deleted and re-added, amendments under a heading) read the same both ways,
+  at every commit; a git shim that counts the starts and cuts the batch output six ways, each read
+  the slow way.
+
+### Upgrading
+
+- `scripts/status`: behavior: + `history_fast`, called first by `baselines`; `clean_in` and `region`
+  take an optional sentinel argument (unused elsewhere: status, gate and doctor read files as before).
+- `scripts/gate`, `scripts/doctor`: `clean_in` (and gate's `region`) gain the same sentinel rule, so
+  the copies stay the same text.
+- `docs/commands.md`: `scripts/status`: the one-pass reading and `ANEW_STATUS_SLOW`.
+
 ## v2.4.1 — Time a slow full profile per file; heavy tests get their own workers
 
 A current release (not in `1.24.x`). Reported from the field: a project whose full profile grew to

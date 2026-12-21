@@ -219,7 +219,10 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   yet committed, the row says the check could not run — never clean.
 - **When to use it:** at the start of a session, after a gate, whenever you wonder whose turn it is.
 - **Reads / writes:** reads `specs/` and git; writes nothing (not `.anew-dev/`, and not
-  `.git/index`: git runs without optional locks).
+  `.git/index`: git runs without optional locks). A plan's committed versions are read in one
+  `git cat-file --batch` pass; whatever that pass cannot confirm (its framing, its counts, an awk that
+  does not count bytes) is read again one commit at a time, with the same answer.
+  `ANEW_STATUS_SLOW=1` always reads one commit at a time.
 - **Stops at:** the rows, `WARN` and `note` lines; `no work yet — start with /new-feature or
   /analyze` when there is no spec. Exit 0 whenever it could read the workspace, warnings included.
   `--json` prints one document, stable within a minor version:
