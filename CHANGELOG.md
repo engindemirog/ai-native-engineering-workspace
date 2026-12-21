@@ -55,7 +55,9 @@ spec without the lane reads as in v2.3.4; no check is removed or weakened.
   reproduction → REPRODUCE (QA); with one → BUILD, whose next step says the Developer sets
   `In progress` before the first change; `In progress` without a record or a reproduction →
   unclear; then REVIEW, FIX ROUND, VERIFY and SHIP as for any spec. A lane that was not in the spec
-  at its newest approval commit is a warning (re-approve the spec with it, or remove it).
+  at its newest approval commit is a warning (re-approve the spec with it, or remove it); the spec
+  is followed through renames, in topological order; a shallow clone or an approval never
+  committed is a note, and `gate ship` refuses the latter.
 - **`scripts/gate`** refuses `approve-plan` and `triage --plan` in the bug lane, naming the record.
 - **`scripts/doctor`** asks a bug-lane record for its reproduction, not for a plan approval: "build
   started without a reproduction" (a gate). It requires `specs/plans/TEMPLATE-fix.md`.
@@ -75,13 +77,16 @@ spec without the lane reads as in v2.3.4; no check is removed or weakened.
 - `scripts/status`: behavior: + `lane_of`, `repro_in`, `lane_at_approval`; `gate`'s `clean_in`
   moves up next to `section`, `lane_of` and `repro_in` (the same text as status's); `doctor` gains
   copies of `clean_in` and `section`. A spec without `- Lane: bug` reads as before.
-- `scripts/gate`: behavior: the bug-lane refusal of `approve-plan` and `triage --plan`.
+- `scripts/gate`: behavior: the bug-lane refusal of `approve-plan` and `triage --plan`; ship refuses
+  a bug-lane spec whose approval was never committed ("the spec approval is not committed yet").
 - `scripts/doctor`: behavior: for an In progress bug-lane spec, the reproduction check in place of
   the plan-approval check.
-- `scripts/selftest`: + section "bug lane" (51 checks: same text of the four readers in status,
+- `scripts/selftest`: + section "bug lane" (64 checks: same text of the four readers in status,
   gate and doctor; every state of the lane in text and `--json`; the lane read exactly, not in a
   comment or a fence; the lane-at-approval warning after an approval, after a re-approval, and its
-  absence; the gate's refusals, review and VERIFY rounds in the record; doctor's checks); INPUT and
+  absence, through a rename, a same-second merge, a shallow clone and an approval never committed;
+  the gate's refusals, review (also `--auto`) and VERIFY rounds in the record, FIX ROUND, ship;
+  doctor's checks); INPUT and
   the fixture lists take `specs/plans/TEMPLATE-fix.md`.
 - The VS Code extension does not know the lane yet (B-70): use `/fix-bug` for a bug-lane row.
 
