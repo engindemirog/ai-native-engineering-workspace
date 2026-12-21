@@ -2576,6 +2576,15 @@ hp 0003-plan.md "selftest, 2026-12-01" "Write c later."; commit "h16 0003 change
 put specs/active/0004-demo.md "# Spec 0004 — demo" "" "- Status: Approved" "- Mode: lite" "- Plan: \`specs/plans/0004-plan.md\`" \
   "- Self-critique: done" "" "## Intent" "Other intent." "" "## Requirements" "1. It works." "" "## Acceptance criteria" "- [ ] AC-1 — it works"
 commit "h17 0004 spec changed"
+# 0005: Risks last; a commit adding only blank lines at its end; then a step with its A-1 — amended only if
+# the trailing blank lines are trimmed as `$(…)` trims them (no drift warning for 0005)
+mkspec 0005 Approved
+p5() { printf '%s\n' "# Plan 0005 — demo" "" "- Spec: \`specs/active/0005-demo.md\`" "- Status: Approved" \
+  "- Approved by / on: selftest, 2026-12-01" "" "## Files to change or add" "- e.txt" "" "## Ordered steps" "1. $1" "" \
+  "## Risks" "- none" > "$W/specs/plans/0005-plan.md"; }
+p5 "Write e."; commit "h18 0005 Risks last"
+printf '\n\n\n' >> "$W/specs/plans/0005-plan.md"; commit "h19 0005 trailing blank lines"
+p5 "Write e twice."; printf '%s\n' "## Amendments" "- A-1 — twice" >> "$W/specs/plans/0005-plan.md"; commit "h20 0005 amended"
 hp 0001-plan.md "selftest, 2026-12-05" "Write app.txt four times." "- A-1 — twice" "- A-2 — thrice" "- A-3 — four"   # uncommitted
 # every state of the history: status at each fixture commit, fast and slow (the working tree as committed)
 hb=$(git -C "$W" symbolic-ref -q --short HEAD); cp "$P1" "$G/p1"; git -C "$W" checkout -q -- specs; r=""
@@ -2591,7 +2600,7 @@ st30() {  # st30 [args…]: status through the shim (log emptied first)
 for a in "" --json; do
   run env ANEW_STATUS_SLOW=1 sh "$W/scripts/status" $a; so=$out; src=$rc
   st30 $a; [ "$out" = "$so" ] && [ "$rc" = "$src" ]; report $? "history: status ${a:-(text)} gives the same output, warnings and exit code as the slow path"
-  r=$(grep -c 'cat-file --batch' "$G/log"); [ "$r" -eq 4 ]; report $? "history: status ${a:-(text)} reads each plan's history with one cat-file pass (got $r)"
+  r=$(grep -c 'cat-file --batch' "$G/log"); [ "$r" -eq 5 ]; report $? "history: status ${a:-(text)} reads each plan's history with one cat-file pass (got $r)"
   r=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/' "$G/log"); [ "$r" -eq 0 ]; report $? "history: status ${a:-(text)} reads no plan version the slow way — also the plan deleted and re-added (got $r)"
 done
 out=$so; has "amended (A-3)" "history: the fixture holds an amendment"; has "the plan changed after approval" "… a plan changed after approval"
