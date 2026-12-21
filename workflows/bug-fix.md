@@ -25,3 +25,23 @@ REPORT → REPRODUCE (red test) → DIAGNOSE → FIX → PROVE → REVIEW → SH
    recommendations, else the human.
 7. **SHIP.** Small bugs: PR referencing the report. Behavior-changing fixes are not bug fixes —
    they take the CHANGE lane of `change-request.md` (mini-spec first).
+
+## Tracked fix (the bug lane)
+
+*When:* under `Approvals: auto`, or when the fix should show in `scripts/status` and pass through
+`scripts/gate` like any spec. A small fix outside that can stay a PR referencing the report.
+*How:*
+- `./scripts/number spec`, then a mini-spec from `specs/TEMPLATE-mini.md` with `- Lane: bug` and
+  `Source:` the report; CB-1 is the reported behavior fixed. It is approved as any spec — the human
+  sees the lane there (a lane added after the approval is warned by status until the spec is
+  re-approved with it).
+- The fix record `specs/plans/NNNN-plan.md`, from `specs/plans/TEMPLATE-fix.md`: step 2 writes its
+  `## Reproduction` (the red test, the command, the failing output). There is no plan and no plan
+  approval: the approved spec and the recorded red reproduction stand in for them (AGENTS.md
+  rule 2), and `scripts/gate` refuses `approve-plan` and `triage --plan` for the lane.
+- The Developer sets the spec to `Status: In progress` before the first change of step 4. Fix
+  commits are labeled `[plan NNNN/<step>]`; `[plan NNNN/fix-k]` is kept for review fix rounds.
+  Step 5 writes `## Build evidence`; step 6's triage (`./scripts/gate triage NNNN --review`),
+  VERIFY and the ship go through `scripts/gate` as for any spec.
+- A bug that cannot be reproduced: the human decides the reasoned close; the spec and the fix
+  record are deleted in one commit whose message names the decision and the report.

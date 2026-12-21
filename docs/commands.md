@@ -189,9 +189,17 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   (`./scripts/gate triage NNNN --verify`, no finding); a VERIFY round without real findings → SHIP
   (human). Any other `###`
   heading under `## Triage`, and anything else, is `unclear: <what is missing>`, never a stage.
+  The bug lane (spec 0029: a spec whose `- Lane:` reads exactly `bug`, outside comments and
+  fences): the row reads `fix record:` (`present` or `—`) in place of `plan:`; `Approved` without a
+  `## Reproduction` entry in it (a line outside comments; a fenced block counts) → REPRODUCE (QA);
+  with one → BUILD, whose next step says the Developer sets `In progress` before the first change;
+  `In progress` without a record or a reproduction → unclear; then the stages above. A lane that
+  was not in the spec at its newest approval commit is a warning (re-approve the spec with it, or
+  remove it); an approval not yet committed is a note.
   Records are read outside HTML comments and fenced blocks — a template comment is not a record;
   a comment opener inside inline code is text (spec 0028).
-  Two warnings per active row. **Evidence older than the code:** files outside `specs/` and
+  Two warnings per active row (a bug-lane row: the evidence age and the lane warning above).
+  **Evidence older than the code:** files outside `specs/` and
   `.anew-dev/` changed after the last full line's `@<sha>`, committed or not (`docs/testing.md`,
   rule 6), or `<sha>` is not a commit here. **Changed after approval:** the spec's Intent,
   Requirements, User experience, Constraints and criterion texts, against the newest commit that
@@ -242,6 +250,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
     line is dropped). On an approved plan it is a re-approval — the remedy for a
     changed-after-approval warning: a new value, the same day with `(re-approved)`; a second one
     the same day is refused.
+    In the bug lane (spec 0029) `approve-plan` and `triage --plan` are refused, writing nothing:
+    "NNNN is in the bug lane — it has no plan to approve; its fix record (…) holds the
+    reproduction, the build evidence and the triage".
   - `triage NNNN --review|--verify [--finding "<text>" <verdict> "<note>"]…` (stage REVIEW, or
     VERIFY; either at `unclear: investigate open`): appends `### Review round <n> — <name>,
     <date>` (or `### VERIFY round <n>`) with its table at the end of `## Triage`; no finding
@@ -528,7 +539,8 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
   diagnose → fix → prove → review → ship. No fix before a failing minimal reproduction test.
 - **When to use it:** the behavior deviates from what was agreed (triage question (a)).
 - **Reads / writes:** reads the report and `workflows/bug-fix.md`; writes the reproduction test
-  (permanent) and the fix.
+  (permanent) and the fix; a tracked fix (`workflows/bug-fix.md`, Tracked fix) also a mini-spec
+  with `- Lane: bug` and its fix record `specs/plans/NNNN-plan.md` (`specs/plans/TEMPLATE-fix.md`).
 - **Stops at:** the reproduction (or a reasoned close) · triage of the fix review.
 - **Lite / Strict:** no difference — triage follows the Approvals rule in every mode.
 - **Refusal:** none — but no fix is written before the reproduction test is red.
