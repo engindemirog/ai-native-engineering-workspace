@@ -2625,6 +2625,12 @@ for m in midheader midblob nosep endgone small large; do
   [ "$out" = "$so" ]; report $? "history: a batch output cut ($m) reads the slow way, same output"
   r=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/' "$G/log"); [ "$r" -gt 0 ]; report $? "… and the slow path ran ($m)"
 done
+# a committed version holding the byte 1 (the fast path's own marker): that plan alone reads the slow way
+printf '%s\n' "- note $(printf '\001') x" >> "$W/specs/plans/0006-plan.md"; commit "h24 0006 holds byte 1"
+run env ANEW_STATUS_SLOW=1 sh "$W/scripts/status"; so=$out; st30
+[ "$out" = "$so" ]; report $? "history: a version holding the byte 1 reads the slow way, same output"
+r=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/0006' "$G/log"); r2=$(grep -c 'cat-file -e [0-9a-f]*:specs/plans/000[1-5]' "$G/log")
+[ "$r" -gt 0 ] && [ "$r2" -eq 0 ]; report $? "… that plan alone (slow reads: 0006 $r, the others $r2)"
 for f in clean_in region; do
   fnof "$f" status > "$TMP/h-status"; fnof "$f" gate > "$TMP/h-gate"
   out=$(diff "$TMP/h-status" "$TMP/h-gate"); [ -s "$TMP/h-status" ] && [ -z "$out" ]; report $? "history: status's and gate's $f (with the sentinel rule) are the same text"

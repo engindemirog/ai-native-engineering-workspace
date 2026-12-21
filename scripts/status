@@ -2,7 +2,8 @@
 # ANEW status — where every piece of work stands: one row per spec in specs/active/ and specs/done/,
 # with its stage, who acts next and the next step, in the words of workflows/segments.md.
 # Read-only: it writes no file and keeps no state; the files stay the only record.
-# Exit 0 = the workspace was read (warnings included), exit 2 = usage.
+# Exit 0 = the workspace was read (warnings included), exit 2 = usage. ANEW_STATUS_SLOW=1 reads a
+# plan's history one commit at a time instead of in one pass (spec 0030).
 case $0 in */*|*\\*) _d=${0%[/\\]*} ;; *) _d=. ;; esac  # a / or, from Windows, a \ (review L-1)
 ROOT=$(CDPATH= cd -- "$_d/.." && pwd)
 usage() { echo "usage: scripts/status [--json]" >&2; exit 2; }
