@@ -149,7 +149,7 @@ jget() {  # jget <key>: the string value of <key> in $row, JSON escapes for quot
 stage=$(jget stage); who=$(jget who)
 spec_status=$(jget spec_status)
 case "$row" in *'"warnings":[]'*) warned=0 ;; *) warned=1 ;; esac
-case "$row" in *"the plan approval is not committed yet"*) uncommitted=1 ;; *) uncommitted=0 ;; esac
+case "$row" in *"the plan approval is not committed yet"*|*"the spec approval is not committed yet"*) uncommitted=1 ;; *) uncommitted=0 ;; esac
 at() { refuse "$n is at $stage${who:+ ($who)}; $cmd decides $1"; }
 
 # set_line <label> <value> (stdin → stdout): the first "- <label>:" line outside comments and fences
@@ -490,7 +490,7 @@ OPEN
     [ "$stage" != "VERIFY" ] || refuse "$n is at VERIFY${who:+ ($who)}; $cmd decides SHIP — a clean VERIFY is recorded with ./scripts/gate triage $n --verify (no --finding)"
     [ "$stage" = "SHIP" ] || at "SHIP"
     [ "$warned" -eq 0 ] || refuse "$n has a status warning — clear it first (scripts/status)"
-    [ "$uncommitted" -eq 0 ] || refuse "$n: the plan approval is not committed yet"
+    [ "$uncommitted" -eq 0 ] || refuse "$n: the $([ "$bug" -eq 1 ] && echo spec || echo plan) approval is not committed yet"
     git -C "$ROOT" ls-files --error-unmatch -- "$specrel" >/dev/null 2>&1 || refuse "$specrel is not committed"
     donerel="specs/done/$b"
     [ ! -e "$ROOT/$donerel" ] || refuse "$donerel already exists"

@@ -1903,8 +1903,6 @@ SCAN
 fi
 
 
-# --- fix rounds (spec 0020): status reads what a closed round's fix touched; gate follows status;
-# a clean VERIFY is recorded and gate ship says how ---
 # --- the bug lane (spec 0029): a mini spec with "- Lane: bug" has a fix record in specs/plans/ (from
 # specs/plans/TEMPLATE-fix.md) and no plan approval; status, gate and doctor read the lane and the
 # reproduction with the same functions ---
@@ -1922,7 +1920,7 @@ bspec() {  # bspec <status> [lane line]: mini spec 0001, the lane line (default 
     "- Plan: \`specs/plans/0001-plan.md\`" "- Self-critique: done" "- Sensitive area: none" "${2:-- Lane: bug}" "- Source: T-1" "" \
     "## Changed behavior" "- [ ] CB-1 — it changes" "" "## Preserved behavior" "- [ ] PB-1 — it stays"; }
 brec() {  # brec [line…]: the fix record from the template, the lines as its ## Reproduction entry
-  sed 's/NNNN/0001/g' "$W/specs/plans/TEMPLATE-fix.md" > "$W/.r"
+  sed 's/NNNN/0001/g; s/<name>/demo/' "$W/specs/plans/TEMPLATE-fix.md" > "$W/.r"
   : > "$W/.e"; for l; do printf '%s\n' "$l" >> "$W/.e"; done
   awk -v e="$W/.e" '{ print } /^## Reproduction$/ { while ((getline l < e) > 0) print l }' "$W/.r" > "$W/specs/plans/0001-plan.md"
   rm -f "$W/.r" "$W/.e"; }
@@ -1952,7 +1950,10 @@ bfx "In progress" repro; status; has "→  BUILD (Developer)" "bug lane: In prog
 hasnt "plan's steps" "… not the plan's steps"
 bfx "In progress" repro; bgreen; commit "evidence"; status
 has "fix record: present  →  REVIEW" "bug lane: green evidence leads to REVIEW, as a plan"
-hasnt "warning" "… with no warning (no plan drift, the lane approved with the spec)"
+hasnt "WARN" "… with no warning (no plan drift, the lane approved with the spec)"
+status --json; has '"spec_status":"In progress","plan_status":"present","stage":"REVIEW"' "bug lane: status --json reads In progress at REVIEW"
+gate triage 0001 --review --finding "M-1 the fix misses a path" real "open"
+status; has "→  FIX ROUND (Developer)" "bug lane: an open real finding in the record is a FIX ROUND"
 
 # the lane is exactly "bug", outside comments and fences
 bfx Approved repro "- Lane: Bug"; status; has "plan: —  →  PLAN (human)" "bug lane: '- Lane: Bug' is not the bug lane"
@@ -1989,6 +1990,27 @@ gate triage 0001 --verify --finding "I-2 nothing" noise "none"
 exits 0 "bug lane: gate triage --verify records a round"
 plan_file | grep -q "^### VERIFY round 1 — selftest, $TODAY$"; report $? "… in the fix record"
 status; has "→  SHIP (human)" "bug lane: after VERIFY the stage is SHIP"
+gate ship 0001; exits 0 "bug lane: gate ship ships a tracked fix"
+[ -f "$W/specs/done/0001-demo.md" ] && [ ! -f "$W/specs/active/0001-demo.md" ]; report $? "… the spec moved to specs/done/"
+git -C "$W" log -1 --format=%s | grep -qF "gate: ship 0001"; report $? "… in one commit"
+appr auto; bfx "In progress" repro; appr auto; bgreen; commit "evidence"
+gate triage 0001 --review --auto --finding "I-1 wording" noise "none"
+exits 0 "bug lane: gate triage --review --auto records the reviewer's round"
+plan_file | grep -q "^### Review round 1 — auto, $TODAY$"; report $? "… as auto, in the fix record"
+appr human
+# a spec approval never committed: the lane cannot be checked, and ship refuses
+reset; appr human; bspec Draft; commit "draft"; bspec "In progress"; brec "$REPRO"; bgreen; commit "build"
+gate triage 0001 --review; gate triage 0001 --verify; status
+has "the spec approval is not committed yet: its lane cannot be checked" "bug lane: a spec never committed Approved is a note"
+gate ship 0001; exits 1 "bug lane: gate ship refuses it"; has "0001: the spec approval is not committed yet" "… naming why"
+# a renamed spec is followed to its approval (review L-1)
+reset; appr human; bspec Approved "- Lane: —"; commit "approved, no lane"
+bspec Approved; mv "$W/specs/active/0001-demo.md" "$W/specs/active/0001-demo2.md"; brec "$REPRO"; commit "renamed, lane added"
+status; has "the lane changed after spec approval (@" "bug lane: the lane at approval is read through a rename"
+# a shallow clone cannot see the approval: a note, not a pass
+bfx Approved repro; rm -rf "$TMP/shallow"; git clone -q --depth 1 "file://$W" "$TMP/shallow" 2>/dev/null
+run sh "$TMP/shallow/scripts/status"; has "a shallow clone: the lane at the spec's approval cannot be checked" "bug lane: a shallow clone is a note"
+rm -rf "$TMP/shallow"
 
 # AC-4: doctor — the reproduction stands in for the plan approval
 bfx "In progress" repro; doctor
@@ -2000,6 +2022,8 @@ doctor --strict; exits 1 "bug lane: … a gate under --strict"
 bfx "In progress" empty "- Lane: —"; doctor
 has "build started without recorded plan approval" "bug lane: … the same record without the lane is a plan without approval"
 
+# --- fix rounds (spec 0020): status reads what a closed round's fix touched; gate follows status;
+# a clean VERIFY is recorded and gate ship says how ---
 echo "== fix rounds (spec 0020) =="
 appr human
 SENS='- Sensitive area: payments'

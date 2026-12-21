@@ -471,16 +471,17 @@ PC
 }
 # lane_at_approval <specrel>: "<sha> <lane>" at the newest commit where the spec's Status became Approved
 # from another value (spec 0029, plan check M-9): a later In progress keeps it, a re-approval replaces it.
-# Exit 1 when no commit holds the spec Approved.
+# The spec is followed through renames (review L-1). Exit 1 when no commit holds the spec Approved.
 lane_at_approval() {
-  la_c=""; la_prev=""
-  for la in $(git -C "$ROOT" log --reverse --format=%H -- "$1" 2>/dev/null); do
-    la_s=$(git -C "$ROOT" show "$la:$1" 2>/dev/null | clean_in | sed -n '/^- Status:/{ s/^- Status:[[:space:]]*//; s/[[:space:]]*$//; p; q; }')
+  la_c=""; la_cp=""; la_prev=""
+  for la in $(git -C "$ROOT" log --follow --format='C%H' --name-only -- "$1" 2>/dev/null \
+      | awk '/^C/ { c = substr($0, 2); next } NF && c { r[++n] = c ":" $0; c = "" } END { while (n) print r[n--] }'); do
+    la_s=$(git -C "$ROOT" show "$la" 2>/dev/null | clean_in | sed -n '/^- Status:/{ s/^- Status:[[:space:]]*//; s/[[:space:]]*$//; p; q; }')
     [ "$la_s" = Approved ] && [ "$la_prev" != Approved ] && la_c=$la
     la_prev=$la_s
   done
   [ -n "$la_c" ] || return 1
-  printf '%s %s\n' "$la_c" "$(git -C "$ROOT" show "$la_c:$1" | clean_in | sed -n '/^- Lane:/{ s/^- Lane:[[:space:]]*//; s/[[:space:]]*$//; p; q; }')"
+  printf '%s %s\n' "${la_c%%:*}" "$(git -C "$ROOT" show "$la_c" | clean_in | sed -n '/^- Lane:/{ s/^- Lane:[[:space:]]*//; s/[[:space:]]*$//; p; q; }')"
 }
 for spec in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
   [ -f "$spec" ] || continue
@@ -625,7 +626,10 @@ ROUND
   esac
   [ "$approved" -eq 1 ] && [ "$bug" -eq 0 ] && drift "$spec" "specs/active/$b.md" "$plan" "$planrel"
   if [ "$bug" -eq 1 ] && [ "$has_git" -eq 1 ] && [ "$st" != Draft ]; then
-    if la=$(lane_at_approval "specs/active/$b.md"); then
+    if [ "$(git -C "$ROOT" rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
+      infos="${infos}a shallow clone: the lane at the spec's approval cannot be checked
+"
+    elif la=$(lane_at_approval "specs/active/$b.md"); then
       [ "${la#* }" = bug ] || warns="${warns}the lane changed after spec approval (@$(git -C "$ROOT" rev-parse --short "${la%% *}")): the bug lane skips the plan gate — get the spec re-approved with the lane, or remove the lane
 "
     else infos="${infos}the spec approval is not committed yet: its lane cannot be checked
