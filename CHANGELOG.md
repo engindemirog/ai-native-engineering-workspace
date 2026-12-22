@@ -38,6 +38,54 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.5.0 — The selftest runs when ANEW's input changed since its last green run
+
+A current release (not in `1.24.x`). Reported from the field: projects spent serious time in the
+selftest. Two causes: in an adopted project, editing its own `README.md`, backlog or architecture
+doc counted as a change to ANEW's input; and the same input ran again at every ci (by hand, then
+the pre-push hook, then after each fix round). In a project copy with a counting stub, one feature
+(spec, plan and code; backlog, an ADR and the architecture doc; README and CHANGELOG at ship) and one
+ANEW upgrade with two fix rounds, ci run twice per push: v2.4.2 ran the selftest 4 + 6 times, v2.5.0
+0 + 1.
+
+- `scripts/ci`: in an adopted project (no `.anew-dev/README.md`) the project's own files do not
+  start the selftest: `README.md`, `CHANGELOG.md`, `specs/backlog.md`, `scripts/check.conf`, the six
+  docs and the project's ADRs. ANEW's ADRs, `docs/decisions/README.md` and `TEMPLATE.md` still count.
+- `scripts/ci`: a green selftest through ci records its input under the clone's git directory
+  (`.git/anew-selftest-green`): `uname -sr`, the OS release, `git --version`, the input's index
+  entries and every modified or untracked input file with its mode and content. The same input
+  next time is skipped:
+  `ci: selftest skipped (green for this input @<commit>)`. Anything it cannot read runs it; a file
+  changed during the run is not recorded; a red run removes the record; on a CI host (`CI`,
+  `JENKINS_URL` or `TF_BUILD` set) the record is neither read nor written. `ANEW_SELFTEST=always`
+  and a direct `./scripts/selftest` always run.
+- `scripts/selftest`: the three fixtures built from the workspace (doctor, adopt, upgrade) hold a
+  fixed stand-in for each of the project's own files, and its ADRs are left out; the two checks that
+  read the project's `README.md` and `docs/git.md` directly read them in the template only. In a
+  project copy whose own files are hostile (CRLF, unclosed comments, the phrases the checks look
+  for, an empty `docs/security.md`, extra ADRs), v2.4.2's selftest went red twice; v2.5.0's gives the
+  same names and outcomes as in the plain copy.
+- `scripts/selftest`: `CI`, `JENKINS_URL` and `TF_BUILD` are cleared at its start with the host
+  variables, so it answers the same
+  on a CI host.
+- `scripts/selftest`: + section "ci: owned files and the green record" (56 checks): each owned kind
+  alone, ANEW's part of `docs/decisions/`, an ANEW file renamed to an owned path, the template; the
+  record against a commit, a staged, modified, untracked or deleted file, another `uname`, a mode
+  change, a forged record, `CI`, `JENKINS_URL` and `TF_BUILD`, a red run, a change during the run,
+  `ANEW_SELFTEST=always`, a workspace in a subfolder of its repository; `standins`.
+
+### Upgrading
+
+- `scripts/ci`: behavior: + `owned_path`, `drop_owned`, `st_key`, `st_record`, `st_remember`;
+  `selftest_rule` reads `--input` up to its second marker, drops owned names in a project, and
+  consults the record only after the base comparison found a change; the selftest step records a
+  green run.
+- `scripts/selftest`: behavior: + `OWNED`, `owned_path` (the same text as in ci), `standins`;
+  `--input` prints a second marker (`# anew selftest owned`) and the owned entries — a v2.4.2 ci
+  reads them as extra pathspecs that match almost nothing new (more runs only).
+- `docs/ci/README.md`: intent: which files start the selftest, and the green record.
+- `docs/commands.md`, `README.md`, `workflows/upgrade.md`: intent: the same, in a line each.
+
 ## v2.4.2 — Status reads a plan's history in one pass
 
 A current release (not in `1.24.x`). Reported from the field: `scripts/status` slowed down as a

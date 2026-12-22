@@ -4,7 +4,9 @@
 #   doctor   = scripts/doctor --strict (a check that cannot compare is a FAIL)
 #   selftest = scripts/selftest — only when its input (scripts/selftest --input) changed against the
 #              comparison base (scripts/doctor --print-base); skipped, and said, otherwise; run when
-#              the base cannot be read (spec 0024). ANEW_SELFTEST=always runs it whatever changed.
+#              the base cannot be read (spec 0024). In an adopted project the project's own files (its
+#              owned entries) do not count; an input that ran green through ci in this clone, on this
+#              machine and git, is skipped too — not under CI (spec 0032). ANEW_SELFTEST=always runs it.
 #   check    = scripts/check (full) — skipped before bootstrap (no scripts/check.conf)
 # Every chosen step runs, in this order, its output shown; then one line per step and the result.
 # Exit 0 = every step green or skipped, 1 = a step failed, 2 = usage.
@@ -44,9 +46,59 @@ if [ -n "$desc" ]; then
 fi
 
 # The selftest rule (spec 0024): sets st_run (1 = run) and st_note (said on the summary line).
-# Fail-safe: whatever cannot be read or compared runs the selftest.
+# Fail-safe: whatever cannot be read or compared runs the selftest. In an adopted project (no
+# .anew-dev/README.md) the project's own files (the owned entries of --input) do not count, and an
+# input that already ran green in this clone, on this machine and git, is skipped (spec 0032).
+# owned_path <path> <entry>…: exit 0 when the path is owned (the same text in scripts/selftest; selftest checks)
+owned_path() {
+  op_p=$1; shift; op_r=1
+  for op_e in "$@"; do
+    op_k=0; case $op_e in !*) op_k=1; op_e=${op_e#!} ;; esac
+    case $op_e in */) case $op_p in "$op_e"*) ;; *) continue ;; esac ;; *) [ "$op_p" = "$op_e" ] || continue ;; esac
+    [ "$op_k" -eq 1 ] && return 1
+    op_r=0
+  done
+  return $op_r
+}
+# drop_owned: the lines on stdin whose path (after a tab, if any) is not owned; all of them in the template
+drop_owned() {
+  while IFS= read -r d_l; do
+    [ -n "$d_l" ] || continue
+    if [ -n "$owned" ]; then set -f; owned_path "${d_l#*	}" $owned; d_r=$?; set +f; [ "$d_r" -eq 0 ] && continue; fi
+    printf '%s\n' "$d_l"
+  done
+}
+# st_key: the key of the selftest input as checked out — the machine kind and OS release, git's version, the index
+# entries and every modified or untracked file with its mode and content's hash; exit 1 = none (a deleted file).
+st_key() {
+  [ -n "$paths" ] || return 1
+  set -f
+  k_ls=$(git -C "$ROOT" -c core.quotePath=false ls-files -s -- $paths 2>/dev/null); k1=$?
+  k_dirty=$(git -C "$ROOT" -c core.quotePath=false ls-files -m -o --exclude-standard -- $paths 2>/dev/null); k2=$?
+  set +f
+  [ "$k1" -eq 0 ] && [ "$k2" -eq 0 ] || return 1
+  k_ls=$(printf '%s\n' "$k_ls" | drop_owned)
+  k_dirty=$(printf '%s\n' "$k_dirty" | drop_owned | sort -u)
+  k_hash=""; k_mode=""
+  if [ -n "$k_dirty" ]; then
+    k_old=$IFS; IFS='
+'; set -f
+    k_hash=$(git -C "$ROOT" hash-object -- $k_dirty 2>/dev/null); k3=$?
+    k_mode=$(cd "$ROOT" && ls -ld -- $k_dirty 2>/dev/null | cut -c1-10)
+    set +f; IFS=$k_old
+    [ "$k3" -eq 0 ] || return 1
+  fi
+  k_os=$(sed -n -e 's/^ID=//p' -e 's/^VERSION_ID=//p' /etc/os-release 2>/dev/null | tr '\n' ' ')
+  printf '%s\n' "$(uname -sr)" "$k_os" "$(git --version)" "$k_ls" "$k_dirty" "$k_mode" "$k_hash" | git hash-object --stdin 2>/dev/null
+}
+# st_record: the green record's file, under the clone's git directory (never committed)
+st_record() {
+  r=$(git -C "$ROOT" rev-parse --git-path anew-selftest-green 2>/dev/null) && [ -n "$r" ] || return 1
+  case $r in /*|[A-Za-z]:*) ;; *) r=$ROOT/$r ;; esac
+  printf '%s\n' "$r"
+}
 selftest_rule() {
-  st_run=1
+  st_run=1; paths=""; owned=""; st_k=""
   if [ "${ANEW_SELFTEST:-}" = always ]; then st_note="ANEW_SELFTEST=always"; return; fi
   b=$(sh "$ROOT/scripts/doctor" --print-base 2>/dev/null) || b=""
   case "$b" in
@@ -58,18 +110,38 @@ selftest_rule() {
   esac
   short=$(git -C "$ROOT" rev-parse --short "$sha" 2>/dev/null) || short=$sha
   inp=$(sh "$ROOT/scripts/selftest" --input 2>/dev/null) || inp=""
-  paths=$(printf '%s\n' "$inp" | sed 1d | sed '/^$/d')
+  paths=$(printf '%s\n' "$inp" | sed 1d | sed '/^# anew selftest owned$/,$d' | sed '/^$/d')
   if [ "$(printf '%s\n' "$inp" | head -n 1)" != "# anew selftest input" ] || [ -z "$paths" ]; then
-    st_note="ran: cannot read the selftest input"; return
+    paths=""; st_note="ran: cannot read the selftest input"; return
   fi
+  [ -f "$ROOT/.anew-dev/README.md" ] || owned=$(printf '%s\n' "$inp" | sed '1,/^# anew selftest owned$/d' | sed '/^$/d')
   set -f
-  ch=$(git -C "$ROOT" -c core.quotePath=false diff --name-only --relative "$sha" -- $paths 2>/dev/null); r1=$?
+  ch=$(git -C "$ROOT" -c core.quotePath=false diff --no-renames --name-only --relative "$sha" -- $paths 2>/dev/null); r1=$?
   un=$(git -C "$ROOT" -c core.quotePath=false ls-files --others --exclude-standard -- $paths 2>/dev/null); r2=$?
   set +f
   if [ "$r1" -ne 0 ] || [ "$r2" -ne 0 ]; then st_note="ran: cannot diff against $short"; return; fi
-  first=$(printf '%s\n%s\n' "$ch" "$un" | sed '/^$/d' | head -n 1)
-  if [ -z "$first" ]; then st_run=0; st_note="ANEW files unchanged since $short"
-  else st_note="changed: $first"; fi
+  first=$(printf '%s\n%s\n' "$ch" "$un" | drop_owned | head -n 1)
+  if [ -z "$first" ]; then st_run=0; st_note="ANEW files unchanged since $short"; return; fi
+  st_note="changed: $first"
+  [ -z "${CI:-}${JENKINS_URL:-}${TF_BUILD:-}" ] || return 0
+  st_k=$(st_key) || { st_k=""; return 0; }
+  rec=$(st_record) || return 0
+  [ -f "$rec" ] || return 0
+  IFS=' ' read -r rk rs < "$rec" 2>/dev/null || return 0
+  if [ -n "$rk" ] && [ "$rk" = "$st_k" ]; then
+    st_run=0; st_note="green for this input @$(git -C "$ROOT" rev-parse --short "$rs" 2>/dev/null || echo "$rs")"
+  fi
+}
+# st_remember <rc> <key before the run>: a green run with a key that did not change during it is
+# recorded; a red run removes the record. Under CI nothing is written. Any failure is ignored.
+st_remember() {
+  [ -z "${CI:-}${JENKINS_URL:-}${TF_BUILD:-}" ] || return 0
+  rec=$(st_record) || return 0
+  if [ "$1" -ne 0 ]; then rm -f "$rec" 2>/dev/null; return 0; fi
+  [ -n "$2" ] || return 0
+  k_after=$(st_key) || return 0
+  [ "$k_after" = "$2" ] || return 0
+  printf '%s %s\n' "$2" "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" > "$rec" 2>/dev/null || :
 }
 
 summary=""; failed=""; n=0
@@ -80,7 +152,10 @@ for s in $steps; do
   case "$s" in
     doctor)   sh "$ROOT/scripts/doctor" --strict; rc=$? ;;
     selftest) selftest_rule; note=$st_note
-              if [ "$st_run" -eq 1 ]; then sh "$ROOT/scripts/selftest"; rc=$?; else rc=skip; fi ;;
+              if [ "$st_run" -eq 1 ]; then
+                [ -n "$st_k" ] || [ -n "${CI:-}${JENKINS_URL:-}${TF_BUILD:-}" ] || st_k=$(st_key) || st_k=""
+                sh "$ROOT/scripts/selftest"; rc=$?; st_remember "$rc" "$st_k"
+              else rc=skip; fi ;;
     check)    if [ -f "$ROOT/scripts/check.conf" ]; then sh "$ROOT/scripts/check"; rc=$?; else rc=skip; fi ;;
   esac
   t=$(( $(date +%s) - t0 ))

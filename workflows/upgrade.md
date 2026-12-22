@@ -19,7 +19,8 @@ FETCH → SCRIPT → MERGE (agent) → CHECK → PR
    last and commits. Every question with a recommendation. **[GATE: human]** on any change it
    cannot apply without guessing.
 4. **CHECK.** `./scripts/doctor` and `./scripts/selftest` green — the selftest run directly always runs
-   (it takes minutes; through `./scripts/ci` it runs here too, as the upgrade changed its files).
+   (it takes minutes; through `./scripts/ci` it runs here too, as the upgrade changed its files — your
+   own files, such as `README.md` or `docs/domain.md`, do not start it).
 5. **PR.** Push `chore/anew-<new tag>` and open its PR; the team reviews and merges. Then delete
    `.git/anew-upgrade/`. **[GATE: human]**
 

@@ -5,7 +5,10 @@
 # (docs/testing.md, Evidence policy), asserts on the real output and exit code, and is deleted.
 # Exit 0 = all scenarios pass, exit 1 = at least one failed. Through scripts/ci it runs when its
 # input (INPUT below) changed against the comparison base (spec 0024); run directly, always.
-# --input: prints INPUT (a marker line, then one pathspec per line) and exits — scripts/ci reads it.
+# In an adopted project the project's own files (OWNED) do not start it, and an input that already ran
+# green in this clone does not run again (spec 0032).
+# --input: prints INPUT (a marker line, then one pathspec per line), then OWNED (a second marker line,
+# then one entry per line), and exits — scripts/ci reads it.
 set -u
 # INPUT (spec 0024): every workspace file the selftest copies or reads — the one definition. The
 # fixtures below are built from it; scripts/ci compares it with the comparison base. A new read of
@@ -17,8 +20,34 @@ specs/active/README.md specs/done/README.md specs/plans/README.md specs/plans/TE
 # (spec 0027). The project's scripts/check.conf is left out: its steps need the project's code, which no
 # fixture holds, and the template has none — so every fixture is what it is in the template.
 input_files() { ( cd "$1" && git ls-files --cached --others --exclude-standard -- $INPUT ) | grep -v -x 'scripts/check\.conf'; }
+# OWNED (spec 0032): the input files an adopted project owns — scripts/ci leaves them out of its trigger
+# there, and every fixture holds a stand-in for them (standins), so their content changes no result.
+# An entry is a file, a folder ending in /, or ! before either: kept as ANEW's (a keep entry wins).
+OWNED='README.md CHANGELOG.md specs/backlog.md scripts/check.conf docs/architecture.md docs/domain.md
+docs/conventions.md docs/testing.md docs/security.md docs/git.md docs/decisions/ !docs/decisions/anew/
+!docs/decisions/README.md !docs/decisions/TEMPLATE.md'
+# owned_path <path> <entry>…: exit 0 when the path is owned (the same text in scripts/ci; selftest checks)
+owned_path() {
+  op_p=$1; shift; op_r=1
+  for op_e in "$@"; do
+    op_k=0; case $op_e in !*) op_k=1; op_e=${op_e#!} ;; esac
+    case $op_e in */) case $op_p in "$op_e"*) ;; *) continue ;; esac ;; *) [ "$op_p" = "$op_e" ] || continue ;; esac
+    [ "$op_k" -eq 1 ] && return 1
+    op_r=0
+  done
+  return $op_r
+}
+# standins <dir>: each owned file a fixture copied holds a fixed stand-in, and a project's own ADRs go
+# (spec 0032): a project's files cannot change what the fixtures answer.
+standins() {
+  ( cd "$1" && find . -type f ) | sed 's|^\./||' | while IFS= read -r sf; do
+    owned_path "$sf" $OWNED || continue
+    case $sf in docs/decisions/*) rm -f "$1/$sf" ;; *) printf '# %s (selftest stand-in, spec 0032)\n' "$sf" > "$1/$sf" ;; esac
+  done
+}
 case "${1:-}" in
-  --input) echo "# anew selftest input"; for p in $INPUT; do echo "$p"; done; exit 0 ;;
+  --input) echo "# anew selftest input"; for p in $INPUT; do echo "$p"; done
+           echo "# anew selftest owned"; for p in $OWNED; do echo "$p"; done; exit 0 ;;
   "") ;;
   *) echo "usage: scripts/selftest [--input]" >&2; exit 2 ;;
 esac
@@ -26,7 +55,7 @@ esac
 # point every fixture command at the caller's repository; the host and ANEW variables would steer
 # doctor. All cleared before anything else. Then: no selftest inside a selftest.
 for v in $(git rev-parse --local-env-vars 2>/dev/null) GIT_WORK_TREE; do unset "$v"; done
-unset ANEW_BASE_REF ANEW_TARGET_REF ANEW_DESCRIPTION_FILE ANEW_SELFTEST GITHUB_BASE_REF GITHUB_EVENT_PATH \
+unset ANEW_BASE_REF ANEW_TARGET_REF ANEW_DESCRIPTION_FILE ANEW_SELFTEST GITHUB_BASE_REF GITHUB_EVENT_PATH CI JENKINS_URL TF_BUILD \
   CI_MERGE_REQUEST_TARGET_BRANCH_NAME BITBUCKET_PR_DESTINATION_BRANCH SYSTEM_PULLREQUEST_TARGETBRANCH
 if [ -n "${ANEW_SELFTEST_ACTIVE:-}" ]; then echo "selftest: selftest inside selftest — refused" >&2; exit 2; fi
 ANEW_SELFTEST_ACTIVE=1; export ANEW_SELFTEST_ACTIVE
@@ -326,6 +355,7 @@ mkdir -p "$W"
 input_files "$ROOT" \
   | grep -E '^(AGENTS\.md|README\.md|\.anew-version|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|(active|done|plans)/README\.md|plans/TEMPLATE(-fix)?\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$W" && tar -xf - )
+standins "$W"
 git -C "$W" init -q
 git -C "$W" config core.autocrlf false   # the fixture is throwaway: no line-ending conversion noise
 git -C "$W" config core.safecrlf false
@@ -925,7 +955,8 @@ has "WARN  ANEW_DESCRIPTION_FILE names no file" "a description file that is miss
 echo "== the selftest's input (spec 0024) =="
 run sh "$ROOT/scripts/selftest" --input
 exits 0 "selftest --input, also inside a selftest"; [ "$(printf '%s\n' "$out" | head -n 1)" = "# anew selftest input" ]; report $? "… its first line is the marker"
-[ "$(printf '%s\n' "$out" | sed 1d | tr '\n' ' ' | sed 's/ $//')" = "$(echo $INPUT)" ]; report $? "… then INPUT, one pathspec per line"
+[ "$(printf '%s\n' "$out" | sed -n '2,/^# anew selftest owned$/p' | sed '$d' | tr '\n' ' ' | sed 's/ $//')" = "$(echo $INPUT)" ]; report $? "… then INPUT, one pathspec per line"
+[ "$(printf '%s\n' "$out" | sed '1,/^# anew selftest owned$/d' | tr '\n' ' ' | sed 's/ $//')" = "$(echo $OWNED)" ]; report $? "… then a second marker and OWNED, one entry per line (spec 0032)"
 run sh "$ROOT/scripts/selftest" --nosuch; exits 2 "selftest with another argument"
 pat='input_files "$''ROOT"'; n=$(grep -cF -- "$pat" "$ROOT/scripts/selftest")
 [ "$n" -eq 3 ]; report $? "the doctor, adopt and upgrade fixtures are built from INPUT (3 copy pipelines, got $n)"
@@ -1058,17 +1089,143 @@ run env PATH="$TMP/gitfail:$PATH" sh "$H/scripts/ci" selftest
 has "selftest-ran" "ci selftest: a failing git diff runs it"; has "ran: cannot diff against" "… said"
 run sh "$H/scripts/ci" doctor
 hasnt "ci: selftest" "ci doctor: no selftest line when the selftest is not chosen"
+# --- spec 0032: in an adopted project the project's own files (OWNED) do not start the selftest, and an
+# input that already ran green through ci in this clone does not run again. $H is an adopted project
+# (no .anew-dev/). A stub on main forwards --input to the real script and counts its real runs. ---
+echo "== ci: owned files and the green record (spec 0032) =="
+git -C "$H" checkout -q -f main; git -C "$H" clean -qfd
+printf '%s\n' '#!/bin/sh' '[ "${1:-}" = --input ] && exec sh "$(dirname "$0")/selftest.real" --input' \
+  'echo run >> "$ST32N"; [ -z "${ST32W:-}" ] || echo during > "$(dirname "$0")/../$ST32W"' \
+  'echo selftest-ran; exit ${STUB_st:-0}' > "$H/scripts/selftest"
+cp "$ROOT/scripts/selftest" "$H/scripts/selftest.real"
+hcommit "selftest stub (spec 0032)"; git -C "$H" push -q origin main
+git -C "$H" checkout -q -b s32 main
+git -C "$H" commit -q --allow-empty -m "start: on the target itself the base is HEAD^"
+ST32N=$TMP/st32.n; export ST32N; : > "$ST32N"
+rec32=$(git -C "$H" rev-parse --git-path anew-selftest-green); case $rec32 in /*|[A-Za-z]:*) ;; *) rec32=$H/$rec32 ;; esac
+rm -f "$rec32"
+runs32() { n32=0; while IFS= read -r _l; do n32=$((n32 + 1)); done < "$ST32N"; printf %s "$n32"; }
+ci32() { run sh "$H/scripts/ci" "$@" selftest; }
+# the owned entries are the same text in ci and in the selftest
+fnof() { sed -n -e "/^$1() {\$/,/^}/p" -e "/^$1() { .*}\$/p" "$ROOT/scripts/$2"; }
+fnof owned_path ci > "$TMP/op-ci"; fnof owned_path selftest > "$TMP/op-st"
+out=$(diff "$TMP/op-ci" "$TMP/op-st"); [ -s "$TMP/op-ci" ] && [ -z "$out" ]; report $? "owned: ci's and the selftest's owned_path are the same text"
+# AC-1: each owned kind alone is skipped against the base; ANEW's part of docs/decisions/ is not owned
+for p in README.md CHANGELOG.md specs/backlog.md docs/testing.md docs/decisions/0009-ours.md scripts/check.conf; do
+  hput "$p" 'the project changed this'
+  ci32; has "ci: selftest skipped (ANEW files unchanged since" "owned: $p alone leaves the selftest skipped"
+  git -C "$H" checkout -q -- . 2>/dev/null; git -C "$H" clean -qfd
+done
+for p in docs/decisions/anew/ANEW-0099-x.md docs/decisions/README.md docs/decisions/TEMPLATE.md docs/x.md; do
+  hput "$p" 'x'
+  ci32; has "changed: $p" "owned: $p is ANEW's — it runs the selftest"
+  git -C "$H" checkout -q -- . 2>/dev/null; git -C "$H" clean -qfd
+done
+[ "$(runs32)" -eq 4 ]; report $? "owned: … the stub ran only for ANEW's files ($(runs32) of 4)"
+# a committed rename of an ANEW file to an owned path: the ANEW file is gone — it runs (no rename detection)
+git -C "$H" mv docs/decisions/README.md docs/decisions/0010-index.md; hcommit "rename"
+ci32; has "selftest-ran" "owned: an ANEW file renamed to an owned path runs it"; has "changed: docs/decisions/README.md" "… naming the ANEW file"
+git -C "$H" reset -q --hard HEAD~1
+# AC-1: in the template (.anew-dev/README.md in the base) an owned file still counts
+git -C "$H" checkout -q -b tmain main; hput .anew-dev/README.md '# ANEW development'; hcommit "template"; git -C "$H" push -q origin tmain
+git -C "$H" checkout -q -b t32 tmain; git -C "$H" commit -q --allow-empty -m start; hput README.md 'changed in the template'
+ci32 --base origin/tmain; has "changed: README.md" "owned: in the template README.md runs the selftest"
+git -C "$H" checkout -q -f s32; git -C "$H" clean -qfd; rm -f "$rec32"; : > "$ST32N"
+# AC-3: the green record
+hput scripts/y.sh 'echo y'; hcommit "a script"
+ci32; has "selftest-ran" "record: a changed input runs the selftest"; has "ci: selftest ok" "… green"
+[ -f "$rec32" ]; report $? "… and the green run is recorded under the git directory"
+ci32; hasnt "selftest-ran" "record: the same input again is not run"; has "ci: selftest skipped (green for this input @$(git -C "$H" rev-parse --short HEAD))" "… said, with the commit"
+hput README.md 'the project changed this'
+ci32; has "green for this input" "record: an owned file changed after the green run — still skipped"
+git -C "$H" checkout -q -- README.md
+hput scripts/y.sh 'echo y2'
+ci32; has "selftest-ran" "record: a modified input file runs it"
+git -C "$H" add scripts/y.sh
+ci32; has "selftest-ran" "… and staged: another index entry, another key — runs"
+git -C "$H" reset -q --hard HEAD
+ci32; has "selftest-ran" "record: back to the committed content — another key, runs"
+ci32; has "green for this input" "… then recorded again"
+hput workflows/z.md 'z'
+ci32; has "selftest-ran" "record: an untracked input file runs it"; rm -f "$H/workflows/z.md"
+ci32; has "selftest-ran" "… and removed: another key again — runs"
+hput scripts/y.sh 'echo y3'; hcommit "a script again"
+ci32; has "selftest-ran" "record: a committed change runs it"
+rm "$H/workflows/bootstrap.md"
+ci32; has "selftest-ran" "record: a deleted input file runs it"
+git -C "$H" checkout -q -- workflows/bootstrap.md
+ci32; has "green for this input" "… and restored, the record holds"
+# a mode change of a file already modified: where the file system keeps modes, another key
+hput scripts/y.sh 'echo m'; ci32; has "selftest-ran" "record: a modified file before its mode changes runs it"
+m1=$(ls -ld "$H/scripts/y.sh" | cut -c1-10); chmod +x "$H/scripts/y.sh"; m2=$(ls -ld "$H/scripts/y.sh" | cut -c1-10)
+ci32; if [ "$m1" != "$m2" ]; then has "selftest-ran" "record: … its mode changed runs it again (where modes are kept)"; else has "green for this input" "record: … its mode changed runs it again (where modes are kept)"; fi
+git -C "$H" checkout -q -- scripts/y.sh; chmod -x "$H/scripts/y.sh" 2>/dev/null
+mkdir -p "$TMP/un32"; printf '#!/bin/sh\necho Other-OS 9.9\n' > "$TMP/un32/uname"; chmod +x "$TMP/un32/uname"
+run env PATH="$TMP/un32:$PATH" sh "$H/scripts/ci" selftest; has "selftest-ran" "record: another machine kind (uname) runs it"
+ci32; has "selftest-ran" "… and that run replaced the record: back here, runs again"
+ci32; has "green for this input" "… then recorded"
+printf 'deadbeef %s\n' "$(git -C "$H" rev-parse HEAD)" > "$rec32"
+ci32; has "selftest-ran" "record: a record of another key runs it"
+run env CI=true sh "$H/scripts/ci" selftest; has "selftest-ran" "record: under CI the record is not read"
+rm -f "$rec32"; run env CI=true sh "$H/scripts/ci" selftest; [ ! -f "$rec32" ]; report $? "… nor written"
+run env JENKINS_URL=http://j.invalid/ sh "$H/scripts/ci" selftest; [ ! -f "$rec32" ]; report $? "record: under Jenkins (JENKINS_URL) it is not written"
+ci32; has "selftest-ran" "… and the next ci here runs it, then records"
+ci32; has "green for this input" "… the record holds again"
+run env TF_BUILD=True sh "$H/scripts/ci" selftest; has "selftest-ran" "record: under Azure DevOps (TF_BUILD) it is not read"
+run env JENKINS_URL=http://j.invalid/ sh "$H/scripts/ci" selftest; has "selftest-ran" "record: under Jenkins (JENKINS_URL) it is not read"
+hput scripts/y.sh 'echo red'
+run env STUB_st=1 sh "$H/scripts/ci" selftest; has "ci: FAIL — selftest" "record: a red run"
+[ ! -f "$rec32" ]; report $? "… removes the record"
+git -C "$H" checkout -q -- scripts/y.sh
+ci32; has "selftest-ran" "… and the next ci, on the recorded input, runs it"
+rm -f "$rec32"
+run env ST32W=scripts/during.txt sh "$H/scripts/ci" selftest; has "selftest-ran" "record: a file changed during the run"
+rm -f "$H/scripts/during.txt"
+ci32; has "selftest-ran" "… is not recorded: the next ci runs it"
+run env ANEW_SELFTEST=always sh "$H/scripts/ci" selftest; has "selftest-ran" "record: ANEW_SELFTEST=always runs it with a record in place"
+# AC-3: a workspace in a subfolder: its own modified file is hashed, not a same-named file at the top
+S32="$TMP/sub32"; rm -rf "$S32"; mkdir -p "$S32/ws"; ( cd "$H" && git archive HEAD ) | ( cd "$S32/ws" && tar -xf - )
+cp "$H/scripts/selftest.real" "$S32/ws/scripts/selftest.real"
+mkdir -p "$S32/scripts"; printf 'decoy\n' > "$S32/scripts/y.sh"
+git -C "$S32" init -q; git -C "$S32" config core.autocrlf false
+git -C "$S32" add -A; git -C "$S32" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm sub
+b32=$(git -C "$S32" rev-parse HEAD)
+printf 'echo a\n' > "$S32/ws/scripts/y.sh"
+run env ANEW_BASE_REF="$b32" sh "$S32/ws/scripts/ci" selftest; has "selftest-ran" "record (subfolder): a modified file runs it"
+printf 'echo b\n' > "$S32/ws/scripts/y.sh"
+run env ANEW_BASE_REF="$b32" sh "$S32/ws/scripts/ci" selftest; has "selftest-ran" "… and another content of it runs it again (not the top's file)"
+run env ANEW_BASE_REF="$b32" sh "$S32/ws/scripts/ci" selftest; has "green for this input" "… then the record holds"
+# AC-2: stand-ins — each owned file a fixture took holds one; a project ADR goes; ANEW's part stays
+SI="$TMP/si32"; rm -rf "$SI"; mkdir -p "$SI/docs/decisions/anew"
+for f in README.md docs/domain.md docs/commands.md docs/decisions/0001-ours.md docs/decisions/anew/ANEW-0001-x.md docs/decisions/README.md docs/decisions/TEMPLATE.md; do printf 'original\n' > "$SI/$f"; done
+standins "$SI"
+[ "$(cat "$SI/README.md")" = "# README.md (selftest stand-in, spec 0032)" ] && [ "$(cat "$SI/docs/domain.md")" = "# docs/domain.md (selftest stand-in, spec 0032)" ]
+report $? "standins: owned files hold the stand-in"
+[ ! -e "$SI/docs/decisions/0001-ours.md" ]; report $? "standins: a project ADR goes"
+r=""; for f in docs/commands.md docs/decisions/anew/ANEW-0001-x.md docs/decisions/README.md docs/decisions/TEMPLATE.md; do [ "$(cat "$SI/$f")" = original ] || r="$r $f"; done
+[ -z "$r" ]; report $? "standins: ANEW's files stay as they are${r:+ — changed:$r}"
+r=""; for f in README.md docs/testing.md docs/domain.md; do
+  [ "$(git -C "$W" show "$BASE:$f" 2>/dev/null)" = "# $f (selftest stand-in, spec 0032)" ] || r="$r $f"; done
+[ -z "$r" ]; report $? "standins: the doctor fixture holds them${r:+ — not:$r}"
+# the shared remote's main as it was before this section
+unset ST32N
+git -C "$H" checkout -q -f main; git -C "$H" reset -q --hard HEAD~1; git -C "$H" push -q -f origin main
+git -C "$H" push -q origin --delete tmain 2>/dev/null; git -C "$H" branch -q -D s32 t32 tmain; rm -f "$rec32"
 # the shared remote's main as it was: later cases count from main~1
 git -C "$H" checkout -q -f main; git -C "$H" reset -q --hard HEAD~1; git -C "$H" push -q -f origin main
 # AC-7: the rule is written where ci and the selftest are described; no "runs on every CI run" left
 for fl in "docs/commands.md|ci: selftest skipped (ANEW files unchanged since <base>)" "docs/commands.md|ANEW_SELFTEST=always" \
           "docs/ci/README.md|ci: selftest skipped (ANEW files unchanged since <base>)" "docs/ci/README.md|ANEW_SELFTEST=always" \
+          "docs/commands.md|ci: selftest skipped (green for this input @<commit>)" "docs/ci/README.md|ci: selftest skipped (green for this input @<commit>)" \
+          "docs/ci/README.md|Your own files do not start it" \
           "workflows/upgrade.md|the selftest run directly always runs" "CHANGELOG.md|ANEW_SELFTEST=always"; do
   f=${fl%%|*}; t=${fl#*|}; out=$f
   # CHANGELOG.md is the template's own (never adopted): checked in the template only (.anew-dev/)
   [ "$f" = CHANGELOG.md ] && [ ! -f "$ROOT/.anew-dev/README.md" ] && continue; grep -qF -- "$t" "$ROOT/$f"; report $? "selftest rule: $f says '$t'"
 done
-out=$(grep -nE 'CI runs it after doctor|Runs in CI\.|Runs in CI next to doctor' "$ROOT/docs/commands.md" "$ROOT/scripts/selftest" "$ROOT/README.md" 2>/dev/null | grep -v 'grep -nE')
+# README.md is the project's in an adopted project (spec 0032, OWNED): read in the template only
+if [ -f "$ROOT/.anew-dev/README.md" ]; then rd=$ROOT/README.md; else rd=$ROOT/docs/commands.md; fi
+out=$(grep -nE 'CI runs it after doctor|Runs in CI\.|Runs in CI next to doctor' "$ROOT/docs/commands.md" "$ROOT/scripts/selftest" "$rd" 2>/dev/null | grep -v 'grep -nE')
 [ -z "$out" ]; report $? "selftest rule: no text still says the selftest runs on every CI run"
 # AC-8 (B-60): no template-only check is told by an unconfigured AGENTS.md of the workspace — an
 # adopted project has one until bootstrap; the template is told by .anew-dev/README.md
@@ -2144,6 +2301,7 @@ mkdir -p "$A"
 input_files "$ROOT" \
   | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE(-fix)?\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$A" && tar -xf - )
+standins "$A"
 grep -q 'STATUS: NOT CONFIGURED' "$A/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$A/AGENTS.md"
 for f in .github/workflows/check.yml .github/pull_request_template.md specs/backlog.md; do
   [ -f "$A/$f" ] || { _pd=$A/$f; mkdir -p "${_pd%/*}"; printf 'x\n' > "$A/$f"; }   # a project may have dropped one
@@ -2229,6 +2387,7 @@ mkdir -p "$UB" "$UP"
 input_files "$ROOT" \
   | grep -E '^(AGENTS\.md|\.anew-version|\.gitattributes|\.gitignore|\.github/workflows/check\.yml|\.github/pull_request_template\.md|docs/|workflows/|prompts/|scripts/|adapters/|specs/(TEMPLATE[^/]*\.md|backlog\.md|(active|done|plans)/README\.md|plans/TEMPLATE(-fix)?\.md)$)' \
   | ( cd "$ROOT" && tar -cf - -T - ) | ( cd "$UB" && tar -xf - )
+standins "$UB"
 grep -q 'STATUS: NOT CONFIGURED' "$UB/AGENTS.md" || printf '\n> **STATUS: NOT CONFIGURED.**\n' >> "$UB/AGENTS.md"
 for f in .github/workflows/check.yml .github/pull_request_template.md specs/backlog.md; do
   [ -f "$UB/$f" ] || { _pd=$UB/$f; mkdir -p "${_pd%/*}"; printf 'x\n' > "$UB/$f"; }
@@ -2439,6 +2598,8 @@ exits 2 "number: an unknown kind"
 out=$(cd "$ROOT" && grep -rnE '[Hh]ighest (number|here|in )|[Hh]ighest[^.]*\+ ?1' workflows prompts docs/commands.md docs/decisions/README.md adapters 2>/dev/null)
 [ -z "$out" ]; report $? "number: no \"highest + 1\" numbering rule left in workflows/, prompts/, docs/, adapters/"
 out=; for f in workflows/segments.md workflows/refactor.md workflows/incident.md prompts/spec.md prompts/adr.md docs/decisions/README.md docs/git.md docs/roles/analyst.md; do
+  # docs/git.md is the project's in an adopted project (spec 0032, OWNED): read in the template only
+  [ "$f" = docs/git.md ] && [ ! -f "$ROOT/.anew-dev/README.md" ] && continue
   grep -q 'scripts/number' "$ROOT/$f" || out="$out $f"; done
 [ -z "$out" ]; report $? "number: the rule names scripts/number in segments.md, refactor.md, incident.md, spec.md, adr.md, decisions/README.md, git.md, analyst.md"
 out=$(grep -cE '^### `scripts/number`|runs `scripts/number (spec|adr)`' "$ROOT/docs/commands.md")
