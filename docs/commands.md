@@ -359,8 +359,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   runs it, the reason on its line (spec 0024). In an adopted project its own files (the owned section
   of `--input`) do not count, and an input that already ran green through ci in this clone, on this
   machine and git, is skipped: `ci: selftest skipped (green for this input @<commit>)` — not under
-  `CI` (spec 0032). Every chosen step runs and shows its output; then one line per step and
-  `ci: green (<n> steps)` or `ci: FAIL — <steps>`. Wiring for any CI or a hook: `docs/ci/`.
+  `CI`, `JENKINS_URL` or `TF_BUILD` (spec 0032). Every chosen step runs and shows its output; then
+  one line per step and `ci: green (<n> steps)` or `ci: FAIL — <steps>`. Wiring for any CI or a
+  hook: `docs/ci/`.
 - **When to use it:** as the one command of a CI job (GitHub's `check.yml` calls it, GitLab and
   others: `docs/ci/README.md`), in a pre-push hook (`docs/ci/pre-push`), and with no git host
   before a merge: `./scripts/ci --base <default branch>`.

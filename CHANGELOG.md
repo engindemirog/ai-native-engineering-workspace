@@ -52,23 +52,27 @@ ANEW upgrade with two fix rounds, ci run twice per push: v2.4.2 ran the selftest
   start the selftest: `README.md`, `CHANGELOG.md`, `specs/backlog.md`, `scripts/check.conf`, the six
   docs and the project's ADRs. ANEW's ADRs, `docs/decisions/README.md` and `TEMPLATE.md` still count.
 - `scripts/ci`: a green selftest through ci records its input under the clone's git directory
-  (`.git/anew-selftest-green`): `uname -sr`, `git --version`, the input's index entries and every
-  modified or untracked input file with its content. The same input next time is skipped:
+  (`.git/anew-selftest-green`): `uname -sr`, the OS release, `git --version`, the input's index
+  entries and every modified or untracked input file with its mode and content. The same input
+  next time is skipped:
   `ci: selftest skipped (green for this input @<commit>)`. Anything it cannot read runs it; a file
-  changed during the run is not recorded; a red run removes the record; under `CI` the record is
-  neither read nor written. `ANEW_SELFTEST=always` and a direct `./scripts/selftest` always run.
+  changed during the run is not recorded; a red run removes the record; on a CI host (`CI`,
+  `JENKINS_URL` or `TF_BUILD` set) the record is neither read nor written. `ANEW_SELFTEST=always`
+  and a direct `./scripts/selftest` always run.
 - `scripts/selftest`: the three fixtures built from the workspace (doctor, adopt, upgrade) hold a
   fixed stand-in for each of the project's own files, and its ADRs are left out; the two checks that
   read the project's `README.md` and `docs/git.md` directly read them in the template only. In a
   project copy whose own files are hostile (CRLF, unclosed comments, the phrases the checks look
   for, an empty `docs/security.md`, extra ADRs), v2.4.2's selftest went red twice; v2.5.0's gives the
   same names and outcomes as in the plain copy.
-- `scripts/selftest`: `CI` is cleared at its start with the host variables, so it answers the same
+- `scripts/selftest`: `CI`, `JENKINS_URL` and `TF_BUILD` are cleared at its start with the host
+  variables, so it answers the same
   on a CI host.
-- `scripts/selftest`: + section "ci: owned files and the green record" (55 checks): each owned kind
+- `scripts/selftest`: + section "ci: owned files and the green record" (52 checks): each owned kind
   alone, ANEW's part of `docs/decisions/`, the template; the record against a commit, a staged,
-  modified, untracked or deleted file, another `uname`, a forged record, `CI`, a red run, a change
-  during the run, `ANEW_SELFTEST=always`, a workspace in a subfolder of its repository; `standins`.
+  modified, untracked or deleted file, another `uname`, a mode change, a forged record, `CI` and
+  `JENKINS_URL`, a red run, a change during the run, `ANEW_SELFTEST=always`, a workspace in a
+  subfolder of its repository; `standins`.
 
 ### Upgrading
 

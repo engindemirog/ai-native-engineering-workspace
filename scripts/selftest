@@ -55,7 +55,7 @@ esac
 # point every fixture command at the caller's repository; the host and ANEW variables would steer
 # doctor. All cleared before anything else. Then: no selftest inside a selftest.
 for v in $(git rev-parse --local-env-vars 2>/dev/null) GIT_WORK_TREE; do unset "$v"; done
-unset ANEW_BASE_REF ANEW_TARGET_REF ANEW_DESCRIPTION_FILE ANEW_SELFTEST GITHUB_BASE_REF GITHUB_EVENT_PATH CI \
+unset ANEW_BASE_REF ANEW_TARGET_REF ANEW_DESCRIPTION_FILE ANEW_SELFTEST GITHUB_BASE_REF GITHUB_EVENT_PATH CI JENKINS_URL TF_BUILD \
   CI_MERGE_REQUEST_TARGET_BRANCH_NAME BITBUCKET_PR_DESTINATION_BRANCH SYSTEM_PULLREQUEST_TARGETBRANCH
 if [ -n "${ANEW_SELFTEST_ACTIVE:-}" ]; then echo "selftest: selftest inside selftest — refused" >&2; exit 2; fi
 ANEW_SELFTEST_ACTIVE=1; export ANEW_SELFTEST_ACTIVE
@@ -1030,7 +1030,6 @@ git -C "$H" checkout -q -f main
 cp "$H/scripts/selftest" "$H/scripts/selftest.real"
 printf '%s\n' '#!/bin/sh' '[ "${1:-}" = --input ] && exec sh "$(dirname "$0")/selftest.real" --input' \
   'echo selftest-ran; exit ${STUB_st:-0}' > "$H/scripts/selftest"
-cp "$ROOT/scripts/selftest" "$H/scripts/selftest.real"
 hcommit "selftest stub"; git -C "$H" push -q origin main
 git -C "$H" checkout -q -b st main
 hput src/app.txt 'application code'; hcommit "app change"
@@ -1152,6 +1151,11 @@ rm "$H/workflows/bootstrap.md"
 ci32; has "selftest-ran" "record: a deleted input file runs it"
 git -C "$H" checkout -q -- workflows/bootstrap.md
 ci32; has "green for this input" "… and restored, the record holds"
+# a mode change of a file already modified: where the file system keeps modes, another key
+hput scripts/y.sh 'echo m'; ci32; has "selftest-ran" "record: a modified file before its mode changes runs it"
+m1=$(ls -ld "$H/scripts/y.sh" | cut -c1-10); chmod +x "$H/scripts/y.sh"; m2=$(ls -ld "$H/scripts/y.sh" | cut -c1-10)
+ci32; if [ "$m1" != "$m2" ]; then has "selftest-ran" "record: … its mode changed runs it again (where modes are kept)"; else has "green for this input" "record: … its mode changed runs it again (where modes are kept)"; fi
+git -C "$H" checkout -q -- scripts/y.sh; chmod -x "$H/scripts/y.sh" 2>/dev/null
 mkdir -p "$TMP/un32"; printf '#!/bin/sh\necho Other-OS 9.9\n' > "$TMP/un32/uname"; chmod +x "$TMP/un32/uname"
 run env PATH="$TMP/un32:$PATH" sh "$H/scripts/ci" selftest; has "selftest-ran" "record: another machine kind (uname) runs it"
 ci32; has "selftest-ran" "… and that run replaced the record: back here, runs again"
@@ -1159,7 +1163,10 @@ ci32; has "green for this input" "… then recorded"
 printf 'deadbeef %s\n' "$(git -C "$H" rev-parse HEAD)" > "$rec32"
 ci32; has "selftest-ran" "record: a record of another key runs it"
 run env CI=true sh "$H/scripts/ci" selftest; has "selftest-ran" "record: under CI the record is not read"
-ci32; has "green for this input" "… nor written (the record before it holds)"
+rm -f "$rec32"; run env CI=true sh "$H/scripts/ci" selftest; [ ! -f "$rec32" ]; report $? "… nor written"
+run env JENKINS_URL=http://j.invalid/ sh "$H/scripts/ci" selftest; [ ! -f "$rec32" ]; report $? "record: under Jenkins (JENKINS_URL) or Azure (TF_BUILD) neither, as under CI"
+ci32; has "selftest-ran" "… and the next ci here runs it, then records"
+ci32; has "green for this input" "… the record holds again"
 hput scripts/y.sh 'echo red'
 run env STUB_st=1 sh "$H/scripts/ci" selftest; has "ci: FAIL — selftest" "record: a red run"
 [ ! -f "$rec32" ]; report $? "… removes the record"

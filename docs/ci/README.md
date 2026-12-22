@@ -23,13 +23,14 @@ changes no result.
 
 **An input that ran green does not run again** (spec 0032). After a green selftest through ci, ci
 records its input under the clone's git directory (`.git/anew-selftest-green`, never committed):
-the machine kind (`uname -sr`), `git --version`, the index entries of the input and every
-modified or untracked input file with its content. The next ci with the same input skips it:
-`ci: selftest skipped (green for this input @<commit>)`, green. Any other input, machine kind or
-git version runs it; so does a file that changed during the run (nothing is recorded), and a red
-run removes the record. Under CI (the `CI` variable set) the record is neither read nor written: a
-host that keeps `.git` between pipelines (GitLab's fetch strategy, a Jenkins workspace) could
-carry it across images. Delete the file to forget it.
+the machine kind (`uname -sr`), the OS release (`/etc/os-release`), `git --version`, the index
+entries of the input and every modified or untracked input file with its mode and content. The
+next ci with the same input skips it: `ci: selftest skipped (green for this input @<commit>)`,
+green. Any other input, machine, OS release or git version runs it; so does a file that changed
+during the run (nothing is recorded), and a red run removes the record. On a CI host (`CI`,
+`JENKINS_URL` or `TF_BUILD` set) the record is neither read nor written: a host that keeps `.git`
+between pipelines (GitLab's fetch strategy, a Jenkins workspace) could carry it across images.
+Delete the file to forget it.
 
 ## What doctor compares with
 

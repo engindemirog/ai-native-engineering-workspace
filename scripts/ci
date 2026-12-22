@@ -68,8 +68,8 @@ drop_owned() {
     printf '%s\n' "$d_l"
   done
 }
-# st_key: the key of the selftest input as checked out — the machine kind, git's version, the index
-# entries and every modified or untracked file with its content's hash; exit 1 = none (a deleted file).
+# st_key: the key of the selftest input as checked out — the machine kind and OS release, git's version, the index
+# entries and every modified or untracked file with its mode and content's hash; exit 1 = none (a deleted file).
 st_key() {
   [ -n "$paths" ] || return 1
   set -f
@@ -79,15 +79,17 @@ st_key() {
   [ "$k1" -eq 0 ] && [ "$k2" -eq 0 ] || return 1
   k_ls=$(printf '%s\n' "$k_ls" | drop_owned)
   k_dirty=$(printf '%s\n' "$k_dirty" | drop_owned | sort -u)
-  k_hash=""
+  k_hash=""; k_mode=""
   if [ -n "$k_dirty" ]; then
     k_old=$IFS; IFS='
 '; set -f
     k_hash=$(git -C "$ROOT" hash-object -- $k_dirty 2>/dev/null); k3=$?
+    k_mode=$(cd "$ROOT" && ls -ld -- $k_dirty 2>/dev/null | cut -c1-10)
     set +f; IFS=$k_old
     [ "$k3" -eq 0 ] || return 1
   fi
-  printf '%s\n' "$(uname -sr)" "$(git --version)" "$k_ls" "$k_dirty" "$k_hash" | git hash-object --stdin 2>/dev/null
+  k_os=$(sed -n -e 's/^ID=//p' -e 's/^VERSION_ID=//p' /etc/os-release 2>/dev/null | tr '\n' ' ')
+  printf '%s\n' "$(uname -sr)" "$k_os" "$(git --version)" "$k_ls" "$k_dirty" "$k_mode" "$k_hash" | git hash-object --stdin 2>/dev/null
 }
 # st_record: the green record's file, under the clone's git directory (never committed)
 st_record() {
@@ -121,7 +123,7 @@ selftest_rule() {
   first=$(printf '%s\n%s\n' "$ch" "$un" | drop_owned | head -n 1)
   if [ -z "$first" ]; then st_run=0; st_note="ANEW files unchanged since $short"; return; fi
   st_note="changed: $first"
-  [ -z "${CI:-}" ] || return 0
+  [ -z "${CI:-}${JENKINS_URL:-}${TF_BUILD:-}" ] || return 0
   st_k=$(st_key) || { st_k=""; return 0; }
   rec=$(st_record) || return 0
   [ -f "$rec" ] || return 0
@@ -133,7 +135,7 @@ selftest_rule() {
 # st_remember <rc> <key before the run>: a green run with a key that did not change during it is
 # recorded; a red run removes the record. Under CI nothing is written. Any failure is ignored.
 st_remember() {
-  [ -z "${CI:-}" ] || return 0
+  [ -z "${CI:-}${JENKINS_URL:-}${TF_BUILD:-}" ] || return 0
   rec=$(st_record) || return 0
   if [ "$1" -ne 0 ]; then rm -f "$rec" 2>/dev/null; return 0; fi
   [ -n "$2" ] || return 0
@@ -151,7 +153,7 @@ for s in $steps; do
     doctor)   sh "$ROOT/scripts/doctor" --strict; rc=$? ;;
     selftest) selftest_rule; note=$st_note
               if [ "$st_run" -eq 1 ]; then
-                [ -n "$st_k" ] || [ -n "${CI:-}" ] || st_k=$(st_key) || st_k=""
+                [ -n "$st_k" ] || [ -n "${CI:-}${JENKINS_URL:-}${TF_BUILD:-}" ] || st_k=$(st_key) || st_k=""
                 sh "$ROOT/scripts/selftest"; rc=$?; st_remember "$rc" "$st_k"
               else rc=skip; fi ;;
     check)    if [ -f "$ROOT/scripts/check.conf" ]; then sh "$ROOT/scripts/check"; rc=$?; else rc=skip; fi ;;
