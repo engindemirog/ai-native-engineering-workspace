@@ -78,7 +78,7 @@ Every `git push` then runs `./scripts/ci` first and is refused when it is red. I
 checked-out tree, not the branch being pushed: push from the branch you mean. A workspace in a
 subfolder of the repository is found (the one folder whose tracked `scripts/ci` sits next to
 `scripts/doctor` and `AGENTS.md`; none or several: the hook refuses and names them). Lighter: edit the
-hook's last line to `./scripts/ci doctor` (the selftest already runs only when ANEW's files changed since its last green run). The first
+hook's last line to `./scripts/ci doctor` (the selftest already runs only when ANEW's files changed, and not again once green in this clone). The first
 push of a new repository has no remote-tracking branch yet: push once before installing the hook,
 or run `./scripts/ci --base <ref>` by hand. In a linked worktree git hands hooks `GIT_DIR`; the
 hook clears it (and `scripts/selftest` does too) so nothing runs against the wrong repository.

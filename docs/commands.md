@@ -747,7 +747,7 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 | `scripts/doctor` | Workspace health; `--strict` in CI | Exit 0 / 1 | Same | Same |
 | `scripts/check` | The verification contract; `--fast` to iterate | `CHECK GREEN` / `CHECK FAILED` | Same | Same |
 | `scripts/residue` | Check leaves nothing running | `RESIDUE CLEAN` / `RESIDUE FOUND` / `RESIDUE NOT MEASURED` | Same | Same |
-| `scripts/selftest` | ANEW's scripts behave as documented (through `ci`: when its input changed since its last green run) | Pass / fail count | Same | Same |
+| `scripts/selftest` | ANEW's scripts behave as documented (through `ci`: when its input changed; outside CI, not again once green) | Pass / fail count | Same | Same |
 | `/bootstrap` | Adapt ANEW to the project | Language · interview · report | Sets the mode | Sets the mode |
 | `/new-feature` | Chain the segments | Each of the four gates | Chains | Refuses |
 | `/analyze` | Intent → approved spec | Spec approval | Clarify folded into draft | Clarify first |

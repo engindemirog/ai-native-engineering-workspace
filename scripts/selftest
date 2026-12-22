@@ -1122,6 +1122,10 @@ for p in docs/decisions/anew/ANEW-0099-x.md docs/decisions/README.md docs/decisi
   git -C "$H" checkout -q -- . 2>/dev/null; git -C "$H" clean -qfd
 done
 [ "$(runs32)" -eq 4 ]; report $? "owned: … the stub ran only for ANEW's files ($(runs32) of 4)"
+# a committed rename of an ANEW file to an owned path: the ANEW file is gone — it runs (no rename detection)
+git -C "$H" mv docs/decisions/README.md docs/decisions/0010-index.md; hcommit "rename"
+ci32; has "selftest-ran" "owned: an ANEW file renamed to an owned path runs it"; has "changed: docs/decisions/README.md" "… naming the ANEW file"
+git -C "$H" reset -q --hard HEAD~1
 # AC-1: in the template (.anew-dev/README.md in the base) an owned file still counts
 git -C "$H" checkout -q -b tmain main; hput .anew-dev/README.md '# ANEW development'; hcommit "template"; git -C "$H" push -q origin tmain
 git -C "$H" checkout -q -b t32 tmain; git -C "$H" commit -q --allow-empty -m start; hput README.md 'changed in the template'
@@ -1164,9 +1168,11 @@ printf 'deadbeef %s\n' "$(git -C "$H" rev-parse HEAD)" > "$rec32"
 ci32; has "selftest-ran" "record: a record of another key runs it"
 run env CI=true sh "$H/scripts/ci" selftest; has "selftest-ran" "record: under CI the record is not read"
 rm -f "$rec32"; run env CI=true sh "$H/scripts/ci" selftest; [ ! -f "$rec32" ]; report $? "… nor written"
-run env JENKINS_URL=http://j.invalid/ sh "$H/scripts/ci" selftest; [ ! -f "$rec32" ]; report $? "record: under Jenkins (JENKINS_URL) or Azure (TF_BUILD) neither, as under CI"
+run env JENKINS_URL=http://j.invalid/ sh "$H/scripts/ci" selftest; [ ! -f "$rec32" ]; report $? "record: under Jenkins (JENKINS_URL) it is not written"
 ci32; has "selftest-ran" "… and the next ci here runs it, then records"
 ci32; has "green for this input" "… the record holds again"
+run env TF_BUILD=True sh "$H/scripts/ci" selftest; has "selftest-ran" "record: under Azure DevOps (TF_BUILD) it is not read"
+run env JENKINS_URL=http://j.invalid/ sh "$H/scripts/ci" selftest; has "selftest-ran" "record: under Jenkins (JENKINS_URL) it is not read"
 hput scripts/y.sh 'echo red'
 run env STUB_st=1 sh "$H/scripts/ci" selftest; has "ci: FAIL — selftest" "record: a red run"
 [ ! -f "$rec32" ]; report $? "… removes the record"

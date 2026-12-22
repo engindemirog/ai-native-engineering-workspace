@@ -82,7 +82,7 @@ ANEW upgrade with two fix rounds, ci run twice per push: v2.4.2 ran the selftest
   green run.
 - `scripts/selftest`: behavior: + `OWNED`, `owned_path` (the same text as in ci), `standins`;
   `--input` prints a second marker (`# anew selftest owned`) and the owned entries — a v2.4.2 ci
-  reads them as extra pathspecs that match nothing new.
+  reads them as extra pathspecs that match almost nothing new (more runs only).
 - `docs/ci/README.md`: intent: which files start the selftest, and the green record.
 - `docs/commands.md`, `README.md`, `workflows/upgrade.md`: intent: the same, in a line each.
 

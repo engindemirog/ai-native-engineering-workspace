@@ -116,7 +116,7 @@ selftest_rule() {
   fi
   [ -f "$ROOT/.anew-dev/README.md" ] || owned=$(printf '%s\n' "$inp" | sed '1,/^# anew selftest owned$/d' | sed '/^$/d')
   set -f
-  ch=$(git -C "$ROOT" -c core.quotePath=false diff --name-only --relative "$sha" -- $paths 2>/dev/null); r1=$?
+  ch=$(git -C "$ROOT" -c core.quotePath=false diff --no-renames --name-only --relative "$sha" -- $paths 2>/dev/null); r1=$?
   un=$(git -C "$ROOT" -c core.quotePath=false ls-files --others --exclude-standard -- $paths 2>/dev/null); r2=$?
   set +f
   if [ "$r1" -ne 0 ] || [ "$r2" -ne 0 ]; then st_note="ran: cannot diff against $short"; return; fi
