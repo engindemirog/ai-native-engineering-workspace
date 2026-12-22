@@ -1,6 +1,6 @@
 # Spec 0032 — The selftest runs when ANEW's input changed since its last green run
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: Engin Demirog, 2026-12-22 ("0032'yi başlat, selftest süresini kısalt" — the two changes proposed on 2026-12-21: a project's own files do not start the selftest; an input that already ran green does not run again)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0032-plan.md`
@@ -51,20 +51,20 @@ for them, and then not running is safe by construction.
    CHANGELOG say what starts the selftest now, and that a fresh clone (most hosted CI) has no record.
 
 ## Acceptance criteria
-- [ ] AC-1 — In an adopted project, a change to any owned file alone leaves ci's selftest skipped
+- [x] AC-1 — In an adopted project, a change to any owned file alone leaves ci's selftest skipped
   ("ANEW files unchanged since <base>"); a change to any other input file runs it; in the template,
   an owned file still runs it (selftest, the ci stubs).
-- [ ] AC-2 — The fixtures hold the stand-ins: the selftest is green, with the same check names and
+- [x] AC-2 — The fixtures hold the stand-ins: the selftest is green, with the same check names and
   outcomes, in a project copy whose owned files are replaced by hostile content (sensitive areas that
   cover everything, an unclosed comment, the phrases the template-only checks look for, empty files,
   CRLF); in node:24 and Git Bash.
-- [ ] AC-3 — A second ci with the same input skips with the green record's line; a change to an input
+- [x] AC-3 — A second ci with the same input skips with the green record's line; a change to an input
   file (committed, modified, untracked, deleted), to the machine kind or to the record, or a red
   run, runs it; a file changed during the run is not recorded; `ANEW_SELFTEST=always` runs it
   (selftest, with a stub selftest that counts its runs).
-- [ ] AC-4 — Measured: in a project copy, the commits of a typical feature (spec, plan, code, backlog,
+- [x] AC-4 — Measured: in a project copy, the commits of a typical feature (spec, plan, code, backlog,
   ship) and three pushes of one branch: how many selftest runs ci makes, v2.4.2 against v2.5.0.
-- [ ] AC-5 — The selftest is green on Windows and in node:24; its check names are v2.4.2's plus the
+- [x] AC-5 — The selftest is green on Windows and in node:24; its check names are v2.4.2's plus the
   added ones.
 
 ## Self-critique
@@ -83,8 +83,8 @@ for them, and then not running is safe by construction.
 - G-6 **Release.** v2.5.0: ci's behavior changes.
 
 ## Definition of done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `.anew-dev/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `.anew-dev/done/` (it becomes immutable there)
