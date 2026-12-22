@@ -4,7 +4,7 @@
 until bootstrap writes `scripts/check.conf`). It is the same command on GitHub, GitLab, Bitbucket,
 Azure DevOps, Gitea, Jenkins, a pre-push hook or a terminal. Exit 0 = green.
 
-**The selftest runs when what it tests changed** (spec 0024). It proves ANEW's own scripts, so ci
+**The selftest runs when what it tests changed** (specs 0024, 0032). It proves ANEW's own scripts, so ci
 runs it only when a file it copies or reads (`./scripts/selftest --input`: `scripts/`, `docs/`,
 `workflows/`, `prompts/`, `adapters/`, `AGENTS.md`, `.anew-version`, …) changed against the
 comparison base below — committed or not. Otherwise its line reads
@@ -12,6 +12,24 @@ comparison base below — committed or not. Otherwise its line reads
 in your application code skips it; an ANEW upgrade runs it. When the base cannot be read (no git,
 no remote, a shallow clone, a ref that is not a commit) it runs, and the line says why. To run it
 whatever changed: `ANEW_SELFTEST=always` (any other value is refused), or `./scripts/selftest` itself.
+
+**Your own files do not start it** (spec 0032). In an adopted project the files that are yours —
+`README.md`, `CHANGELOG.md`, `specs/backlog.md`, `scripts/check.conf`, the six docs
+(`docs/architecture.md`, `domain.md`, `conventions.md`, `testing.md`, `security.md`, `git.md`) and
+your ADRs in `docs/decisions/` — are left out of the comparison (the second section of
+`--input`). ANEW's ADRs (`docs/decisions/anew/`), `docs/decisions/README.md` and `TEMPLATE.md` still
+count. The selftest's fixtures hold a fixed stand-in for each of your files, so their content
+changes no result.
+
+**An input that ran green does not run again** (spec 0032). After a green selftest through ci, ci
+records its input under the clone's git directory (`.git/anew-selftest-green`, never committed):
+the machine kind (`uname -sr`), `git --version`, the index entries of the input and every
+modified or untracked input file with its content. The next ci with the same input skips it:
+`ci: selftest skipped (green for this input @<commit>)`, green. Any other input, machine kind or
+git version runs it; so does a file that changed during the run (nothing is recorded), and a red
+run removes the record. Under CI (the `CI` variable set) the record is neither read nor written: a
+host that keeps `.git` between pipelines (GitLab's fetch strategy, a Jenkins workspace) could
+carry it across images. Delete the file to forget it.
 
 ## What doctor compares with
 
@@ -59,7 +77,7 @@ Every `git push` then runs `./scripts/ci` first and is refused when it is red. I
 checked-out tree, not the branch being pushed: push from the branch you mean. A workspace in a
 subfolder of the repository is found (the one folder whose tracked `scripts/ci` sits next to
 `scripts/doctor` and `AGENTS.md`; none or several: the hook refuses and names them). Lighter: edit the
-hook's last line to `./scripts/ci doctor` (the selftest already runs only when ANEW's files changed). The first
+hook's last line to `./scripts/ci doctor` (the selftest already runs only when ANEW's files changed since its last green run). The first
 push of a new repository has no remote-tracking branch yet: push once before installing the hook,
 or run `./scripts/ci --base <ref>` by hand. In a linked worktree git hands hooks `GIT_DIR`; the
 hook clears it (and `scripts/selftest` does too) so nothing runs against the wrong repository.

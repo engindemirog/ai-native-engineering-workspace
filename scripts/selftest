@@ -1203,6 +1203,8 @@ git -C "$H" checkout -q -f main; git -C "$H" reset -q --hard HEAD~1; git -C "$H"
 # AC-7: the rule is written where ci and the selftest are described; no "runs on every CI run" left
 for fl in "docs/commands.md|ci: selftest skipped (ANEW files unchanged since <base>)" "docs/commands.md|ANEW_SELFTEST=always" \
           "docs/ci/README.md|ci: selftest skipped (ANEW files unchanged since <base>)" "docs/ci/README.md|ANEW_SELFTEST=always" \
+          "docs/commands.md|ci: selftest skipped (green for this input @<commit>)" "docs/ci/README.md|ci: selftest skipped (green for this input @<commit>)" \
+          "docs/ci/README.md|Your own files do not start it" \
           "workflows/upgrade.md|the selftest run directly always runs" "CHANGELOG.md|ANEW_SELFTEST=always"; do
   f=${fl%%|*}; t=${fl#*|}; out=$f
   # CHANGELOG.md is the template's own (never adopted): checked in the template only (.anew-dev/)

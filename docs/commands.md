@@ -356,7 +356,10 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   `scripts/check.conf`). The selftest runs only when a file it tests (`scripts/selftest --input`)
   changed against doctor's comparison base (`scripts/doctor --print-base`), committed or not;
   otherwise `ci: selftest skipped (ANEW files unchanged since <base>)`, green. A base it cannot read
-  runs it, the reason on its line (spec 0024). Every chosen step runs and shows its output; then one line per step and
+  runs it, the reason on its line (spec 0024). In an adopted project its own files (the owned section
+  of `--input`) do not count, and an input that already ran green through ci in this clone, on this
+  machine and git, is skipped: `ci: selftest skipped (green for this input @<commit>)` — not under
+  `CI` (spec 0032). Every chosen step runs and shows its output; then one line per step and
   `ci: green (<n> steps)` or `ci: FAIL — <steps>`. Wiring for any CI or a hook: `docs/ci/`.
 - **When to use it:** as the one command of a CI job (GitHub's `check.yml` calls it, GitLab and
   others: `docs/ci/README.md`), in a pre-push hook (`docs/ci/pre-push`), and with no git host
@@ -365,7 +368,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   the merge-base, and sets an exported `ANEW_BASE_REF` aside); `--description <file>` is the pull
   or merge request description as plain text (`ANEW_DESCRIPTION_FILE`, read for fast evidence).
   Step names (`doctor`, `selftest`, `check`) run only those. `ANEW_SELFTEST=always` runs the
-  selftest whatever changed. Writes what its steps write.
+  selftest whatever changed. Writes what its steps write, and the selftest's green record
+  (`.git/anew-selftest-green`, spec 0032).
 - **Stops at:** `ci: green (<n> steps)` (exit 0) or `ci: FAIL — <steps>` (exit 1).
 - **Lite / Strict:** no difference.
 - **Refusal:** an unknown argument prints the usage (exit 2); `--base` that is not a commit or has
@@ -392,11 +396,14 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   check.conf changes; or asking a human to idle the machine — attribution makes that unnecessary.
 
 ### `scripts/selftest`
-- **What it does:** proves that `scripts/check`, `scripts/doctor`, `scripts/residue` and
-  `scripts/status` behave as documented, scenario by scenario.
+- **What it does:** proves that `scripts/check`, `scripts/doctor`, `scripts/residue`, `scripts/status`,
+  `scripts/gate`, `scripts/adopt`, `scripts/upgrade` and `scripts/number` behave as documented,
+  scenario by scenario.
 - **When to use it:** after changing any ANEW script, and in an upgrade. `scripts/ci` runs it when
-  its input changed (spec 0024); run directly, it always runs. `--input` prints that input (a marker
-  line, then one pathspec per line).
+  its input changed (spec 0024) — in an adopted project not for its own files, and not again for an
+  input already green in this clone (spec 0032); run directly, it always runs and records nothing.
+  `--input` prints that input (a marker line, then one pathspec per line), then the owned entries
+  (a second marker, one per line).
 - **Reads / writes:** copies the ANEW core into a temp dir outside the repo; writes nothing in the repo.
 - **Stops at:** `== selftest: <n> passed, <m> failed ==` (exit 1 on any failure).
 - **Lite / Strict:** no difference.
@@ -739,7 +746,7 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 | `scripts/doctor` | Workspace health; `--strict` in CI | Exit 0 / 1 | Same | Same |
 | `scripts/check` | The verification contract; `--fast` to iterate | `CHECK GREEN` / `CHECK FAILED` | Same | Same |
 | `scripts/residue` | Check leaves nothing running | `RESIDUE CLEAN` / `RESIDUE FOUND` / `RESIDUE NOT MEASURED` | Same | Same |
-| `scripts/selftest` | ANEW's scripts behave as documented (through `ci`: when its input changed) | Pass / fail count | Same | Same |
+| `scripts/selftest` | ANEW's scripts behave as documented (through `ci`: when its input changed since its last green run) | Pass / fail count | Same | Same |
 | `/bootstrap` | Adapt ANEW to the project | Language · interview · report | Sets the mode | Sets the mode |
 | `/new-feature` | Chain the segments | Each of the four gates | Chains | Refuses |
 | `/analyze` | Intent → approved spec | Spec approval | Clarify folded into draft | Clarify first |
