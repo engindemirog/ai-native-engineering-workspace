@@ -68,11 +68,11 @@ ANEW upgrade with two fix rounds, ci run twice per push: v2.4.2 ran the selftest
 - `scripts/selftest`: `CI`, `JENKINS_URL` and `TF_BUILD` are cleared at its start with the host
   variables, so it answers the same
   on a CI host.
-- `scripts/selftest`: + section "ci: owned files and the green record" (52 checks): each owned kind
-  alone, ANEW's part of `docs/decisions/`, the template; the record against a commit, a staged,
-  modified, untracked or deleted file, another `uname`, a mode change, a forged record, `CI` and
-  `JENKINS_URL`, a red run, a change during the run, `ANEW_SELFTEST=always`, a workspace in a
-  subfolder of its repository; `standins`.
+- `scripts/selftest`: + section "ci: owned files and the green record" (56 checks): each owned kind
+  alone, ANEW's part of `docs/decisions/`, an ANEW file renamed to an owned path, the template; the
+  record against a commit, a staged, modified, untracked or deleted file, another `uname`, a mode
+  change, a forged record, `CI`, `JENKINS_URL` and `TF_BUILD`, a red run, a change during the run,
+  `ANEW_SELFTEST=always`, a workspace in a subfolder of its repository; `standins`.
 
 ### Upgrading
 
