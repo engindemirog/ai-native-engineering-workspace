@@ -196,7 +196,9 @@ A screenshot proves a criterion only against the spec's "User experience": every
    (a test step with `--no-build` declares the build's inputs too), and the files that pin its tools
    (`global.json`, a lockfile, `.nvmrc`). Never in the key: ignored files, links, submodules, files
    marked skip-worktree, the network, a service, the clock — a step that reads them gets no
-   `inputs` line and runs every time (a dependency audit is one). A line-ending-only change to a
+   `inputs` line and runs every time (a dependency audit is one), unless a declared file pins them (a
+   lockfile pins the installed packages). Outputs built outside check (an IDE build into `bin/`, a
+   manual `dist/`) are not tracked: after one, run `--clean`. A line-ending-only change to a
    tracked file is not seen where git normalizes line endings, nor a same-size edit that keeps its
    timestamps where `core.trustctime` or `core.checkStat` is relaxed; containers sharing one clone share
    its record unless a pinning file tells them apart. A step without `inputs` always runs.

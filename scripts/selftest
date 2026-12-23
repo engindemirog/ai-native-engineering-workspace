@@ -304,6 +304,14 @@ grep -q " b [0-9a-f]* green@[0-9a-f]* red@" "$MIS" 2>/dev/null; report $? "… l
 grep -q "^b$tab" "$REC" 2>/dev/null; [ $? -ne 0 ]; report $? "a red step's line leaves the record"
 kc --fast
 exits 1 "the next --fast runs the red step again (not reused)";  hasnt "MISS" "… and is no miss (no green recorded)"
+# A red step drops its line even when no key could be made for it (VERIFY round 1, L-1).
+echo ok > "$K/undeclared.txt"; kc --fast
+grep -q "^b$tab" "$REC" 2>/dev/null; report $? "green again: the step's line is back"
+git -C "$K" update-index --assume-unchanged src/a.txt
+echo bad > "$K/undeclared.txt"; kc --fast
+exits 1 "red with no key (assume-unchanged file under the path)"
+grep -q "^b$tab" "$REC" 2>/dev/null; [ $? -ne 0 ]; report $? "… the red step's line leaves the record all the same"
+git -C "$K" update-index --no-assume-unchanged src/a.txt
 
 # A step that changes its own inputs is not recorded.
 kinit; kconf "g [fast]: date >> src/gen.txt; echo . >> '$KC/g'" "inputs g: src/"; kcommit

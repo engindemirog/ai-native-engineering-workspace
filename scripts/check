@@ -321,8 +321,9 @@ EOF
         echo "MISS $tname: green on these inputs @$(short "${rgot#* }"), red now — an input is not declared, or the step is not deterministic (R-03)" >&2
         printf '%s %s %s green@%s red@%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" "$tname" "$key" "${rgot#* }" "$head" >> "$mis" 2>/dev/null
       fi
-      rec_drop "$tname"
     fi
+    # Drop the line even when no key could be made: a red step must never stay green on record.
+    [ "$keyed" -eq 1 ] && [ -n "$paths" ] && rec_drop "$tname"
     echo "CHECK FAILED ($label) at step: $name" >&2
     exit 1
   fi
