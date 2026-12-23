@@ -35,7 +35,8 @@ LANGUAGE → INSPECT → INTERVIEW → GENERATE → VERIFY → REPORT
    **[GATE: human]** — your answers are the input; nothing is assumed.
 
 3. **GENERATE.** The agent fills `docs/*.md` from the interview, writes `scripts/check.conf`
-   (build/test/lint commands for your stack), sets the Mode, Approvals (default `auto`, ANEW-0013) and Language lines in `AGENTS.md`, and rewrites
+   (build/test/lint commands for your stack, and an `inputs` line per step whose files are clear —
+   `docs/testing.md`, Two speeds, rule 12), sets the Mode, Approvals (default `auto`, ANEW-0013) and Language lines in `AGENTS.md`, and rewrites
    `AGENTS.md`'s project summary — **keeping the invariant rules block verbatim**, keeping the
    "Approvals", "Start work" and "Language" sentences of the Operating mode section (values filled in), and
    keeping the file ≤ 40 lines. For existing repos it may also propose toolchain steps for `.github/workflows/check.yml`.

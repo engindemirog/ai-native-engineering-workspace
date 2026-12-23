@@ -20,7 +20,8 @@ BASELINE → SPEC & PLAN → [APPROVAL] → REFACTOR → PROVE UNCHANGED → REV
 3. **APPROVAL.** **[GATE: approvals]** (an independent plan check under `Approvals: auto`,
    `feature-development.md` step 4). Especially: is the blast radius worth the payoff?
 4. **REFACTOR.** Small, committable steps; `./scripts/check --fast` green after each step
-   (drift → R-07). BASELINE and PROVE UNCHANGED run the full profile (`docs/testing.md`).
+   (drift → R-07). BASELINE and PROVE UNCHANGED run the clean full profile (plain `./scripts/check`, nothing
+   reused — `docs/testing.md`, Two speeds, rule 12).
 5. **PROVE UNCHANGED.** Same tests green in the full profile, zero test edits (a needed test edit
    means behavior changed — stop, that's a feature). Performance-sensitive paths: measure
    before/after (R-12).

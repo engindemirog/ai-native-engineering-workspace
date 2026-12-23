@@ -14,6 +14,12 @@
   before a push, `--fast` runs plus the touched area's full-only tests, by the test tool's
   filter (`docs/testing.md`, Two speeds, rule 8) — authoring, not evidence; when CI runs full
   on the pushed commit, full is not also run locally. Only full green is evidence — unchanged.
+- Revised: 2026-12-23 — v2.6.0, from a field project whose full profile grew to ~45 minutes and re-ran
+  every step for each change: a step declares its inputs (`inputs <step>: <path> …`) and is reused
+  when they match its last green (`--fast` by default, `--reuse` in full; `docs/testing.md`, Two
+  speeds, rule 12). A full run that reused a step says so in its green line and is not evidence:
+  only a clean full green is. Revisit once the misses log (a red on a key recorded green) shows
+  how often projects declare inputs wrong.
 
 ## Context
 Agents run `./scripts/check` after every fix and before every handoff. When the contract holds

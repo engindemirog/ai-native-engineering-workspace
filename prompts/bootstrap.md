@@ -42,7 +42,9 @@ every other question is asked as below.
    gates — ANEW-0013).
 3. GENERATE from my answers: fill every template in docs/ (architecture, domain, conventions,
    testing, security, git); write scripts/check.conf with real build/test/lint commands for this
-   stack; set the Mode, Approvals and Language lines in AGENTS.md; rewrite the AGENTS.md project summary.
+   stack; where a step reads clear parts of the tree, add its inputs line (docs/testing.md,
+   Two speeds, rule 12: everything it reads, the files that pin its tools; none for a step that reads
+   the network); set the Mode, Approvals and Language lines in AGENTS.md; rewrite the AGENTS.md project summary.
    Greenfield: those commands need code that does not exist yet (rule 1: no spec, no code), so
    write the planned steps and their requires lines as comments; the walking skeleton (5.)
    activates them. Commit the bootstrap output on branch chore/bootstrap (docs/git.md), never on
