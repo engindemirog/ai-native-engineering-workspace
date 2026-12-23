@@ -353,6 +353,12 @@ has "reuse b (" "a workspace in a subfolder of its repository reuses"
 echo a2 > "$TMP/outer/ws/src/a.txt"; run sh "$TMP/outer/ws/scripts/check" --fast
 has "==> b" "… and runs again when its input changes"
 
+# residue measures what the steps leave behind: every step runs, reuse or not (plan round 1, M-3).
+kinit; cp "$ROOT/scripts/residue" "$K/scripts/residue"; kconf "$SB" "inputs b: src/"; kcommit; kc --fast
+run env ANEW_RESIDUE_SETTLE=1 ANEW_RESIDUE_MB=1000000 sh "$K/scripts/residue" --fast
+ran b 3 "residue --fast runs each step twice, though its inputs are recorded green"
+has "==> run 1/2: ./scripts/check --fast" "… and still prints the command as before"
+
 # --- scripts/residue: same bare copy. Assertions never require an idle machine: they look for
 # this run's own marker, so another process starting meanwhile cannot make them flaky.
 cp "$ROOT/scripts/residue" "$C/scripts/residue"
@@ -553,6 +559,17 @@ has "ok    verification contract configured" "… and reported as configured"
 hasnt "prerequisite" "no requires line → no prerequisite output";  hasnt "profile fast" "… and no profile verdict"
 put scripts/check.conf 'requires unit: true'
 doctor;            has "WARN  scripts/check.conf has no steps" "a requires line is not a step"
+put scripts/check.conf 'inputs unit: src/'
+doctor;            has "WARN  scripts/check.conf has no steps" "an inputs line is not a step (spec 0033)"
+put scripts/check.conf 'unit [fast]: true' 'inputs unit: src/ # sources'
+doctor;            has "ok    inputs lines readable" "readable inputs lines are reported"; hasnt "profile fast" "… and start no profile verdict"
+hasnt "inputs unit" "… nor read as a step"
+for b33 in "inputs unit src/|inputs line has no ':': inputs unit src/" "inputs unit:|inputs has no path: unit" "inputs unit: /x|inputs path must be a relative path inside the workspace: /x" "inputs unit: a/../b|inputs path must be a relative path inside the workspace: a/../b" "inputs nosuch: src/|inputs names no step: nosuch"; do
+  put scripts/check.conf 'unit [fast]: true' "${b33%%|*}"; doctor
+  has "WARN  check.conf: ${b33#*|} — check fails on it" "doctor warns as check fails: ${b33#*|}"
+done
+put scripts/check.conf 'unit [fast]: true' 'unit: true' 'inputs unit: src/'; doctor
+has "WARN  check.conf: inputs names a step that appears twice: unit — check fails on it" "doctor warns on an inputs line naming a step twice"
 
 # Prerequisites: reported per command and as a per-profile verdict; WARN in every mode.
 reset; put scripts/check.conf 'compile [fast]: true' 'e2e: true' 'requires compile: true' \
@@ -863,6 +880,15 @@ reset; printf '{"action":"opened","pull_request":{"body":"Evidence: CHECK GREEN 
 doctor_pr "$TMP/pr.json"; has "WARN  fast output cited as evidence: the pull request description" "a PR citing only fast output is reported (CI)"
 printf '{"action":"opened","pull_request":{"body":"Evidence: CHECK GREEN (full, 9 steps, 300 s)"}}\n' > "$TMP/pr.json"
 doctor_pr "$TMP/pr.json"; hasnt "fast output cited as evidence" "a PR citing full output is fine"
+# A full green that reused a step is not evidence (spec 0033): only a clean full line counts.
+reset; put specs/done/0010-reuse.md '# Spec 0010' '- Status: Shipped' '| AC-1 | CHECK GREEN (full, 5 steps, 4 reused, 9 s) |'
+doctor;            exits 0 "reused evidence only warns"; has "WARN  reused output cited as evidence: specs/done/0010-reuse.md" "a shipped spec citing only reused full output is reported"
+put specs/done/0010-reuse.md '# Spec 0010' '- Status: Shipped' '| AC-1 | CHECK GREEN (full, 5 steps, 4 reused, 9 s) · CHECK GREEN (full, 5 steps, 90 s) |'
+doctor;            hasnt "reused output cited as evidence" "a reused line next to a clean full line is fine"
+put specs/done/0010-reuse.md '# Spec 0010' '- Status: Shipped' '| AC-1 | CHECK GREEN (full, 5 steps, 90 s) — nothing reused |'
+doctor;            hasnt "reused output cited as evidence" "a clean line whose comment says reused is clean"
+reset; printf '{"action":"opened","pull_request":{"body":"Evidence: CHECK GREEN (full, 9 steps, 8 reused, 30 s)"}}\n' > "$TMP/pr.json"
+doctor_pr "$TMP/pr.json"; has "WARN  reused output cited as evidence: the pull request description" "a PR citing only reused full output is reported (CI)"
 
 reset; put specs/active/0007-mini.md '# Spec 0007 (mini)' '- Status: Draft' '- Source:' '## Preserved behavior'
 doctor;            has "mini-spec 0007 has no Source work item" "mini-spec without Source is caught"
@@ -1553,6 +1579,11 @@ mkplan 0001 "selftest, 2026-01-01" "- CHECK GREEN (full, 1 steps, 1 s) @deadbee"
 has "evidence @deadbee is not a commit in this repository" "status: an unknown evidence sha is named"
 mkplan 0001 "selftest, 2026-01-01" "$GREEN" "- CHECK GREEN (full, 1 steps, 1 s) @$(git -C "$W" rev-parse HEAD)"; status
 hasnt "evidence is older" "status: the last evidence line is the one that counts"
+mkplan 0001 "selftest, 2026-01-01" "$GREEN" "- CHECK GREEN (full, 1 steps, 1 reused, 1 s) @deadbee"; status
+hasnt "deadbee" "status: a full line that reused a step is not the evidence (spec 0033)"
+mkplan 0001 "selftest, 2026-01-01" "- CHECK GREEN (full, 1 steps, 1 reused, 1 s) @$BASE"; status
+has "record ./scripts/check (full) in ## Build evidence" "status: only a reused full line → no evidence yet"
+mkplan 0001 "selftest, 2026-01-01" "$GREEN" "- CHECK GREEN (full, 1 steps, 1 s) @$(git -C "$W" rev-parse HEAD)"
 put "çalışma.txt" new; status
 has "then changed: çalışma.txt — re-run" "status: a path with non-ASCII letters is named as it is, not octal-quoted"
 # Changed after approval: the approval commit's spec and plan against the working files.
