@@ -11,26 +11,45 @@
 # (exit 0 = met). Before the first step, each prerequisite of the profile's steps runs once per
 # distinct command; an unmet one fails check before any step runs (environment gap, R-13).
 # A `requires` line naming no step fails check too: a typo must not drop a prerequisite silently.
+# Inputs (spec 0033): `inputs <step>: <path> …` declares the files a step reads — paths relative to
+# the workspace, literal (no globs, no spaces), a folder takes everything under it. After a step goes
+# green, check records a key of its inputs (their content, check.conf, this script, the machine) under
+# the clone's git directory, never committed. A step whose key equals its record is reused instead of
+# run: by default with --fast, with --reuse in the full profile, never with --clean or on a CI host.
+# A full run that reused a step says so in its green line and is not evidence: a clean full run is.
+# A step that goes red on a key recorded as green is a MISS (logged): an undeclared input, or R-03.
 # Steps run in order, fail fast.
 # Two speeds, one contract (docs/testing.md): ./scripts/check runs every step (full — the only
 # evidence); ./scripts/check --fast runs only steps whose name carries [fast] (inner loop).
 # A conf without [fast] tags runs every step in both profiles.
 # Output: "==> <step>" before each step, "<== <step> (n s)" after it, and the total in the green
-# line: CHECK GREEN (full, 14 steps, 1080 s).
+# line: CHECK GREEN (full, 14 steps, 1080 s) — or (full, 14 steps, 9 reused, 120 s).
 set -u
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 CONF="$ROOT/scripts/check.conf"
 
-profile=full
-case "$#:${1:-}" in
-  0:) ;;
-  1:--fast) profile=fast ;;
-  *)
-    echo "usage: ./scripts/check [--fast]" >&2
-    echo "  (no argument)  full profile: every step — the only evidence" >&2
-    echo "  --fast         inner loop: only steps tagged [fast] in scripts/check.conf" >&2
-    exit 2 ;;
-esac
+usage() {
+  echo "usage: ./scripts/check [--fast] [--reuse | --clean]" >&2
+  echo "  (no argument)  full profile: every step — the only evidence" >&2
+  echo "  --fast         inner loop: only steps tagged [fast] in scripts/check.conf; reuses green steps" >&2
+  echo "  --reuse        reuse a step that went green on the same inputs (inputs lines); not evidence" >&2
+  echo "  --clean        reuse nothing" >&2
+  exit 2
+}
+profile=full; want_reuse=; clean=
+for a in "$@"; do
+  case $a in
+    --fast)  [ "$profile" = fast ] && usage; profile=fast ;;
+    --reuse) [ -n "$want_reuse" ] && usage; want_reuse=1 ;;
+    --clean) [ -n "$clean" ] && usage; clean=1 ;;
+    *) usage ;;
+  esac
+done
+[ -n "$want_reuse" ] && [ -n "$clean" ] && usage
+# Reuse follows the options given, never $profile (which --fast on an untagged conf rewrites).
+reuse=0
+if [ "$profile" = fast ] || [ -n "$want_reuse" ]; then reuse=1; fi
+[ -n "$clean" ] && reuse=0
 
 if [ ! -f "$CONF" ]; then
   echo "check: no scripts/check.conf yet." >&2
@@ -54,16 +73,20 @@ start=$(now)
 
 ws=" $(printf '\t\r\v\f')"   # ASCII whitespace only: the same set in every shell and locale
 tab=$(printf '\t')
+NL='
+'
 trim() { t=${1#"${1%%[!$ws]*}"}; printf '%s' "${t%"${t##*[!$ws]}"}"; }
 
-# --- prerequisites, before any step; only when a requires line exists (otherwise nothing runs
-# and nothing prints). A requires line: first word `requires`, then a space or tab — the same
-# rule in check, doctor and residue. Pass 1 lists every step ("S<TAB>selected<TAB>name"), every
-# requires line ("R<TAB>step<TAB>command") and malformed ones ("E<TAB>message"); awk pairs them,
-# reports requires lines that name no step ("U"), and dedupes by command text
-# ("P<TAB>steps<TAB>command", each step listed once). ---
+# --- the pre-pass, before any step; only when a requires or an inputs line exists (otherwise
+# nothing runs and nothing prints). A requires/inputs line: first word `requires`/`inputs`, then a
+# space or tab — the same rule in check, doctor and residue. Pass 1 lists every step
+# ("S<TAB>selected<TAB>name"), every requires line ("R<TAB>step<TAB>command"), every inputs line
+# ("I<TAB>step<TAB>paths") and malformed ones ("E<TAB>message"); awk pairs them, reports requires
+# lines that name no step ("U"), inputs lines that name no step ("V") or a step named twice ("D"),
+# checks and joins each step's paths ("N<TAB>step<TAB>paths"), and dedupes prerequisites by command
+# text ("P<TAB>steps<TAB>command", each step listed once). ---
 plan=
-if grep -q "^[$ws]*requires[ $tab]" "$CONF"; then
+if grep -q -e "^[$ws]*requires[ $tab]" -e "^[$ws]*inputs[ $tab]" "$CONF"; then
   plan=$(
     while IFS= read -r line || [ -n "$line" ]; do
       case "$line" in *[!$ws]*) ;; *) continue ;; esac
@@ -81,6 +104,14 @@ if grep -q "^[$ws]*requires[ $tab]" "$CONF"; then
           case "$cmd" in ''|\#*) printf 'E\trequires has no command: %s\n' "${name:-(empty)}"; continue ;; esac
           printf 'R\t%s\t%s\n' "$name" "$cmd"
           continue ;;
+        inputs[" $tab"]*)
+          case "$rest" in
+            *:*) ;;
+            *) printf "E\tinputs line has no ':': %s\n" "$(trim "$rest")"; continue ;;
+          esac
+          name=$(trim "${rest%%:*}"); name=$(trim "${name#inputs}")
+          printf 'I\t%s\t%s\n' "$name" "${rest#*:}"
+          continue ;;
       esac
       name=${line%%:*}
       case "$name" in
@@ -90,10 +121,33 @@ if grep -q "^[$ws]*requires[ $tab]" "$CONF"; then
       printf 'S\t%s\t%s\n' "$sel" "$(trim "$(printf '%s' "$name" | sed 's/[[:space:]]*\[fast\]//')")"
     done < "$CONF" | awk '
       $1 == "E" { print; next }
-      $1 == "S" { s = substr($0, 3); n = substr(s, 3); known[n] = 1; if (substr(s, 1, 1) == "1") want[n] = 1; next }
-      $1 == "R" { r = substr($0, 3); i = index(r, "\t"); st[++k] = substr(r, 1, i - 1); cm[k] = substr(r, i + 1) }
+      $1 == "S" { s = substr($0, 3); n = substr(s, 3); known[n]++; if (substr(s, 1, 1) == "1") want[n] = 1; next }
+      $1 == "R" { r = substr($0, 3); i = index(r, "\t"); st[++k] = substr(r, 1, i - 1); cm[k] = substr(r, i + 1); next }
+      $1 == "I" {
+        r = substr($0, 3); i = index(r, "\t"); s = substr(r, 1, i - 1); p = substr(r, i + 1)
+        gsub(/[\t\r\v\f]/, " ", p); nt = split(p, tok, / +/); got = ""
+        for (j = 1; j <= nt; j++) {
+          t = tok[j]; if (t == "") continue
+          if (substr(t, 1, 1) == "#") break          # the rest of the line is a comment
+          o = t
+          if (substr(t, 1, 1) == "/" || substr(t, 1, 1) == ":" || index(t, "\\") || t ~ /^[A-Za-z]:/ || ("/" t "/") ~ /\/\.\.\//) {
+            printf "E\tinputs path must be a relative path inside the workspace: %s\n", o; bad = 1; continue }
+          while (sub(/\/\.\//, "/", t)) ; gsub(/\/\/+/, "/", t)
+          while (substr(t, 1, 2) == "./") t = substr(t, 3)
+          if (t == "" || t == "./") t = "."
+          got = got " " t
+        }
+        if (got == "") { printf "E\tinputs has no path: %s\n", (s == "" ? "(empty)" : s); next }
+        is[++q] = s; ip[q] = substr(got, 2); next }
       END {
         for (j = 1; j <= k; j++) if (!(st[j] in known)) printf "U\t%s\n", st[j]
+        for (j = 1; j <= q; j++) {
+          if (!(is[j] in known)) { printf "V\t%s\n", is[j]; continue }
+          if (known[is[j]] > 1) { if (!(is[j] in dup)) printf "D\t%s\n", is[j]; dup[is[j]] = 1; continue }
+          if (!(is[j] in paths)) order2[++m2] = is[j]
+          paths[is[j]] = (is[j] in paths) ? paths[is[j]] " " ip[j] : ip[j]
+        }
+        for (j = 1; j <= m2; j++) if (!(order2[j] in dup)) printf "N\t%s\t%s\n", order2[j], paths[order2[j]]
         for (j = 1; j <= k; j++) {
           if (!(st[j] in want)) continue
           c = cm[j]
@@ -106,12 +160,16 @@ if grep -q "^[$ws]*requires[ $tab]" "$CONF"; then
   )
 fi
 unmet=0
+ins=   # "step<TAB>paths" per line, from the N lines
 while IFS= read -r entry; do
   [ -n "$entry" ] || continue
   kind=${entry%%"$tab"*}; entry=${entry#*"$tab"}
   case "$kind" in
     E) printf 'CHECK FAILED (%s) %s\n' "$label" "$entry" >&2; unmet=$((unmet + 1)); continue ;;
     U) printf 'CHECK FAILED (%s) requires names no step: %s\n' "$label" "${entry:-(empty)}" >&2; unmet=$((unmet + 1)); continue ;;
+    V) printf 'CHECK FAILED (%s) inputs names no step: %s\n' "$label" "${entry:-(empty)}" >&2; unmet=$((unmet + 1)); continue ;;
+    D) printf 'CHECK FAILED (%s) inputs names a step that appears twice: %s\n' "$label" "$entry" >&2; unmet=$((unmet + 1)); continue ;;
+    N) ins="$ins$entry$NL"; continue ;;
   esac
   on=${entry%%"$tab"*}; cmd=${entry#*"$tab"}
   if pout=$(cd "$ROOT" && sh -c "$cmd" </dev/null 2>&1); then
@@ -126,12 +184,97 @@ $plan
 EOF
 [ "$unmet" -eq 0 ] || exit 1
 
-steps=0
+# --- the green record (spec 0033): only with inputs lines, in a git work tree, off a CI host ---
+G() { git -C "$ROOT" -c core.quotePath=false --literal-pathspecs "$@" 2>/dev/null; }
+keyed=0; rec=; mis=; head=none; run_part=
+if [ -n "$ins" ]; then
+  if [ -n "${CI:-}${JENKINS_URL:-}${TF_BUILD:-}" ]; then
+    [ "$reuse" -eq 1 ] && echo "check: CI host — reuse is off; the record is neither read nor written"
+    reuse=0
+  elif [ "$(G rev-parse --is-inside-work-tree)" = true ] && rec=$(G rev-parse --git-path anew-check-green) && [ -n "$rec" ] \
+       && mis=$(G rev-parse --git-path anew-check-misses) && [ -n "$mis" ]; then
+    case $rec in /*|[A-Za-z]:*) ;; *) rec="$ROOT/$rec" ;; esac
+    case $mis in /*|[A-Za-z]:*) ;; *) mis="$ROOT/$mis" ;; esac
+    head=$(G rev-parse HEAD) || head=none; [ -n "$head" ] || head=none
+    # Once per run: check.conf and this script, the machine, git.
+    if run_part=$(G hash-object -- scripts/check.conf scripts/check); then
+      run_part="$run_part$NL$(uname -sr 2>/dev/null)$NL$(sed -n -e 's/^ID=//p' -e 's/^VERSION_ID=//p' /etc/os-release 2>/dev/null | tr '\n' ' ')$NL$(git --version 2>/dev/null)"
+      keyed=1
+    fi
+  else
+    [ "$reuse" -eq 1 ] && echo "check: not a git work tree — reuse is off"
+    reuse=0
+  fi
+fi
+
+# step_key <name> <command> <line> <paths>: "OK <key>", or "NO <why>" — then the step runs and
+# records nothing. A subshell: set -f and IFS stay in it.
+step_key() (
+  set -f
+  k_name=$1; k_cmd=$2; k_ln=$3; IFS=' '; set -- $4; IFS=$NL
+  no() { echo "NO $1"; exit 0; }
+  k_ls=$(G ls-files -s -v -- "$@") || no "the key could not be computed (git ls-files) — the step runs"
+  for l in $k_ls; do
+    case $l in
+      [!H]" "*) no "an entry is marked skip-worktree or assume-unchanged ($l) — the step runs" ;;
+      ?" 160000 "*) no "holds a submodule (${l#*"$tab"}): its changes are not seen — the step runs" ;;
+      ?" 120000 "*) no "holds a link (${l#*"$tab"}): its target is not in the key — the step runs" ;;
+      *"$tab\""*) no "a file name could not be read (${l#*"$tab"}) — the step runs" ;;
+    esac
+  done
+  k_d=$(G ls-files -m -d -o --exclude-standard -- "$@") || no "the key could not be computed (git ls-files) — the step runs"
+  k_d=$(printf '%s\n' "$k_d" | LC_ALL=C sort -u)
+  k_ex=; k_del=
+  for f in $k_d; do
+    case $f in
+      \"*) no "a file name could not be read ($f) — the step runs" ;;
+      */) no "holds a nested repository ($f) — the step runs" ;;
+    esac
+    if [ -e "$ROOT/$f" ] || [ -h "$ROOT/$f" ]; then k_ex="$k_ex$f$NL"; else k_del="${k_del}D $f$NL"; fi
+  done
+  k_h=; k_m=
+  if [ -n "$k_ex" ]; then
+    k_h=$(printf '%s' "$k_ex" | (cd "$ROOT" && git hash-object --no-filters --stdin-paths 2>/dev/null)) || no "the key could not be computed (git hash-object) — the step runs"
+    k_m=$(cd "$ROOT" && LC_ALL=C ls -ld -- $k_ex 2>/dev/null) || no "the key could not be computed (ls) — the step runs"
+    k_m=$(printf '%s\n' "$k_m" | cut -c1-10)
+    case "$NL$k_m" in *"${NL}l"*) no "holds a link: its target is not in the key — the step runs" ;; esac
+  fi
+  # Coverage: every declared path matches a tracked or untracked name (a typo must not freeze a step).
+  k_names=$(printf '%s\n' "$k_ls" | sed -n "s/^[^$tab]*$tab//p"; printf '%s' "$k_d")
+  for p in "$@"; do
+    q=${p%/}
+    if [ "$p" = . ]; then [ -n "$k_names" ] && continue
+    else
+      case "$NL$k_names$NL" in *"$NL$q$NL"*|*"$NL$q/"*) continue ;; esac
+    fi
+    # check-ignore refuses --literal-pathspecs; it reads plain paths, not pathspecs, anyway.
+    if git -C "$ROOT" check-ignore -q -- "$p" 2>/dev/null || git -C "$ROOT" check-ignore -q -- "$q/" 2>/dev/null; then no "$p is ignored by git — the step runs"; fi
+    no "$p matches no file — the step runs"
+  done
+  k=$(printf '%s\n' "$run_part" "$k_name" "$k_cmd" "$k_ln" "$k_ls" "$k_d" "$k_del" "$k_h" "$k_m" | git hash-object --stdin 2>/dev/null) \
+    && [ -n "$k" ] || no "the key could not be computed (git hash-object) — the step runs"
+  echo "OK $k"
+)
+rec_get() { [ -f "$rec" ] && ANEW_STEP=$1 awk -F'\t' 'NF == 3 && $1 == ENVIRON["ANEW_STEP"] { print $2 " " $3; exit }' "$rec" 2>/dev/null; }
+rec_drop() {
+  [ -f "$rec" ] || return 0
+  ANEW_STEP=$1 awk -F'\t' '$1 != ENVIRON["ANEW_STEP"]' "$rec" > "$rec.$$" 2>/dev/null && mv -f "$rec.$$" "$rec" 2>/dev/null
+  rm -f "$rec.$$" 2>/dev/null; return 0
+}
+rec_put() {
+  { [ -f "$rec" ] && ANEW_STEP=$1 awk -F'\t' '$1 != ENVIRON["ANEW_STEP"]' "$rec"; printf '%s\t%s\t%s\n' "$1" "$2" "$head"; } > "$rec.$$" 2>/dev/null \
+    && mv -f "$rec.$$" "$rec" 2>/dev/null
+  rm -f "$rec.$$" 2>/dev/null; return 0
+}
+short() { s=${1%"${1#???????}"}; printf '%s' "${s:-$1}"; }
+
+steps=0; reused=0; ln=0
 while IFS= read -r line || [ -n "$line" ]; do
+  ln=$((ln + 1))
   # Whitespace-only lines (a stray CR included) and indented comments are not steps either:
   # each would run as an empty command and count as a green step.
   case "$line" in *[!$ws]*) ;; *) continue ;; esac
-  case "${line#"${line%%[!$ws]*}"}" in \#*|requires[" $tab"]*) continue ;; esac
+  case "${line#"${line%%[!$ws]*}"}" in \#*|requires[" $tab"]*|inputs[" $tab"]*) continue ;; esac
   name=${line%%:*}
   cmd=${line#*:}
   case "$name" in
@@ -139,15 +282,49 @@ while IFS= read -r line || [ -n "$line" ]; do
     *) if [ "$profile" = fast ]; then echo "skip  $name (full only)"; continue; fi ;;
   esac
   steps=$((steps + 1))
+  key=; rgot=
+  if [ "$keyed" -eq 1 ]; then
+    tname=$(trim "$name"); paths=
+    while IFS= read -r e; do
+      [ "${e%%"$tab"*}" = "$tname" ] && { paths=${e#*"$tab"}; break; }
+    done <<EOF
+$ins
+EOF
+    if [ -n "$paths" ]; then
+      r=$(step_key "$tname" "$cmd" "$ln" "$paths")
+      case $r in
+        "OK "*) key=${r#OK }; rgot=$(rec_get "$tname") ;;
+        *) [ "$reuse" -eq 1 ] && echo "inputs $tname: ${r#NO }" ;;
+      esac
+    fi
+  fi
+  if [ "$reuse" -eq 1 ] && [ -n "$key" ] && [ -n "$rgot" ] && [ "${rgot%% *}" = "$key" ]; then
+    echo "reuse $name (green for these inputs @$(short "${rgot#* }"))"
+    reused=$((reused + 1))
+    continue
+  fi
   echo "==> $name"
   t0=$(now)
   # </dev/null: a step that reads stdin must not swallow the rest of check.conf (silent false green).
   if ! ( cd "$ROOT" && sh -c "$cmd" </dev/null ); then
     echo "<== $name$(took "$t0" "$(now)")"
+    if [ -n "$key" ]; then
+      if [ -n "$rgot" ] && [ "${rgot%% *}" = "$key" ]; then
+        echo "MISS $tname: green on these inputs @$(short "${rgot#* }"), red now — an input is not declared, or the step is not deterministic (R-03)" >&2
+        printf '%s %s %s green@%s red@%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)" "$tname" "$key" "${rgot#* }" "$head" >> "$mis" 2>/dev/null
+      fi
+      rec_drop "$tname"
+    fi
     echo "CHECK FAILED ($label) at step: $name" >&2
     exit 1
   fi
   echo "<== $name$(took "$t0" "$(now)")"
+  if [ -n "$key" ]; then
+    r=$(step_key "$tname" "$cmd" "$ln" "$paths")
+    if [ "$r" = "OK $key" ]; then rec_put "$tname" "$key"
+    else rec_drop "$tname"; [ "$reuse" -eq 1 ] && echo "inputs $tname: changed during the step — not recorded"
+    fi
+  fi
 done < "$CONF"
 
 if [ "$steps" -eq 0 ]; then
@@ -156,4 +333,5 @@ if [ "$steps" -eq 0 ]; then
 fi
 total=$(took "$start" "$(now)")   # " (n s)" → ", n s" inside the green line
 total=${total# (}; total=${total%)}
-echo "CHECK GREEN ($label, $steps steps${total:+, $total})"
+r_part=; [ "$reused" -gt 0 ] && r_part=", $reused reused"
+echo "CHECK GREEN ($label, $steps steps$r_part${total:+, $total})"

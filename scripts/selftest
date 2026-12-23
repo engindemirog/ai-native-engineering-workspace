@@ -188,6 +188,171 @@ printf 'a: echo a ran\r\nrequires a: true\r\n' > "$C/scripts/check.conf"
 check
 exits 0 "CRLF conf with a requires line";         has "ok    prerequisite: true (steps: a)" "… pairs step and prerequisite"
 
+# --- check: inputs and reuse (spec 0033). A throwaway git repository with a copy of scripts/check;
+# steps append to counter files outside it, so a run is counted, never inferred from the output. ---
+echo "== check: inputs and reuse (spec 0033) =="
+K="$TMP/reuse"; KC="$TMP/reuse-count"; tab=$(printf '\t')
+kinit() {
+  rm -rf "$K" "$KC"; mkdir -p "$K/scripts" "$K/src" "$K/web" "$KC"
+  git -C "$K" init -q; git -C "$K" config core.autocrlf false
+  git -C "$K" config user.name selftest; git -C "$K" config user.email selftest@example.invalid
+  cp "$ROOT/scripts/check" "$K/scripts/check"
+  echo a > "$K/src/a.txt"; echo w > "$K/web/w.txt"; echo ok > "$K/undeclared.txt"; printf '*.log\n' > "$K/.gitignore"
+}
+kconf()   { printf '%s\n' "$@" > "$K/scripts/check.conf"; }
+kcommit() { git -C "$K" add -A; git -C "$K" commit -qm "${1:-step}" >/dev/null 2>&1 || :; }
+kc()      { run sh "$K/scripts/check" "$@"; }
+cnt()     { if [ -f "$KC/$1" ]; then wc -l < "$KC/$1" | tr -d ' '; else echo 0; fi; }
+ran()     { [ "$(cnt "$1")" -eq "$2" ]; report $? "$3 ($1 ran $(cnt "$1") times, expected $2)"; }
+REC="$K/.git/anew-check-green"; MIS="$K/.git/anew-check-misses"
+SB="b [fast]: echo . >> '$KC/b'"; SW="w [fast]: echo . >> '$KC/w'"
+
+# Parsing (AC-1): each malformed line fails before the first step.
+kinit; kcommit
+for bad in "inputs b src/|inputs line has no ':': inputs b src/" "inputs b:|inputs has no path: b" \
+           "inputs b: /etc|must be a relative path inside the workspace: /etc" \
+           'inputs b: src\a.txt|must be a relative path inside the workspace: src\a.txt' \
+           "inputs b: C:src|must be a relative path inside the workspace: C:src" \
+           "inputs b: :(glob)src|must be a relative path inside the workspace: :(glob)src" \
+           "inputs b: src/../web|must be a relative path inside the workspace: src/../web" \
+           "inputs nosuch: src/|inputs names no step: nosuch" "inputs b [fast]: src/|inputs names no step: b [fast]"; do
+  kconf "$SB" "${bad%%|*}"; kc --fast
+  [ "$rc" -eq 1 ]; report $? "inputs: '${bad%%|*}' fails check (exit 1)"
+  has "${bad#*|}" "… and says: ${bad#*|}"
+  hasnt "==>" "… before any step ('${bad%%|*}')"
+done
+kconf "$SB" "b: true" "inputs b: src/"; kc --fast
+exits 1 "inputs naming a step that appears twice fails check"; has "inputs names a step that appears twice: b" "… and names it"
+kconf "$SB" "inputs b: ./src/ # the sources"; kc --fast; kc --fast
+has "reuse b (green for these inputs @" "a ./ path and a trailing comment: the step is reused"
+hasnt "matches no file" "… the comment is not read as paths"
+printf "%s\r\ninputs b: src\r\n" "$SB" > "$K/scripts/check.conf"; kc --fast; kc --fast
+has "reuse b (" "a CRLF conf: the last path keeps no CR, the step is reused"
+kconf "$SB" "w: true" "inputs b: src/" "inputs b: web"; kc --fast; kc --fast
+has "reuse b (" "two inputs lines for one step add up"
+echo w2 > "$K/web/w.txt"; kc --fast
+has "==> b" "… a change under the second line's path runs the step"
+
+# Reuse (AC-2).
+kinit; kconf "$SB" "$SW" "x: echo . >> '$KC/x'" "inputs b: src/" "inputs w: web"; kcommit
+kc --fast
+exits 0 "first --fast with inputs";               ran b 1 "the first run runs the step"
+hasnt "reused" "… and reuses nothing"
+kc --fast
+ran b 1 "a second --fast on the same inputs reuses the step"
+has "reuse b (green for these inputs @" "… and says so with the commit"
+has "CHECK GREEN (fast, 2 steps, 2 reused" "… the green line counts the reused steps"
+echo a2 > "$K/src/a.txt"; kc --fast
+ran b 2 "a modified file under the path runs the step";   ran w 1 "… another step's inputs did not change: reused"
+kc --fast;                    ran b 2 "a dirty tree that did not change since: reused"
+kcommit; kc --fast;           has "CHECK GREEN (fast" "after a commit the run is green"
+kc --fast;                    ran b 3 "after the commit, reused again"
+echo n > "$K/src/new.txt"; kc --fast;    ran b 4 "an untracked file under the path runs the step"
+rm "$K/src/new.txt"; kc --fast;          ran b 5 "an untracked file removed runs the step"
+kcommit; kc --fast; n0=$(cnt b); rm "$K/src/a.txt"; kc --fast; ran b $((n0 + 1)) "a deleted file runs the step"
+git -C "$K" checkout -q -- src/a.txt; kc --fast; kc --fast; n0=$(cnt b)
+echo staged > "$K/src/a.txt"; git -C "$K" add src/a.txt; kc --fast
+ran b $((n0 + 1)) "a staged change runs the step"
+kcommit; kc --fast; n0=$(cnt b)
+echo x > "$K/src/x.log"; kc --fast;      ran b "$n0" "an ignored file under the path: reused"
+echo r > "$K/README.md"; kc --fast;      ran b "$n0" "a file outside the paths: reused"
+printf 'u\n' > "$K/src/ü ç.txt"; kc --fast; ran b $((n0 + 1)) "a non-ASCII name with a space, untracked: runs"
+kc --fast;                               ran b $((n0 + 1)) "… then reused"
+kcommit; kc --fast; kc --fast; n0=$(cnt b)
+echo v > "$K/src/ü ç.txt"; kc --fast;    ran b $((n0 + 1)) "… modified after its commit: runs"
+kc --fast;                               ran b $((n0 + 1)) "… then reused"
+echo z > "$K/src/m.txt"; kc --fast; kc --fast; n0=$(cnt b); m0=$(ls -ld "$K/src/m.txt" | cut -c1-10)
+chmod +x "$K/src/m.txt"; m1=$(ls -ld "$K/src/m.txt" | cut -c1-10); kc --fast
+if [ "$m0" != "$m1" ]; then ran b $((n0 + 1)) "a mode change runs the step"
+else report 0 "a mode change runs the step (this file system keeps no modes: not run)"; fi
+kcommit; kc --fast; kc --fast; n0=$(cnt b); w0=$(cnt w)
+echo "# a comment" >> "$K/scripts/check.conf"; kc --fast; ran b $((n0 + 1)) "a change to check.conf runs the step"
+ran w $((w0 + 1)) "… and every other step with inputs"
+echo "# a comment" >> "$K/scripts/check"; kc --fast; ran b $((n0 + 2)) "a change to scripts/check runs the step"
+mkdir -p "$TMP/uname33"; printf '#!/bin/sh\necho Other 9.9\n' > "$TMP/uname33/uname"; chmod +x "$TMP/uname33/uname"
+run env PATH="$TMP/uname33:$PATH" sh "$K/scripts/check" --fast; ran b $((n0 + 3)) "another machine (uname) runs the step"
+kc --fast; kc --fast; n0=$(cnt b)
+awk -F"$tab" -v OFS="$tab" '{ $2 = "0000000000000000000000000000000000000000"; print }' "$REC" > "$REC.f" && mv "$REC.f" "$REC"; kc --fast
+ran b $((n0 + 1)) "a forged record runs the step"
+kc --clean --fast;            ran b $((n0 + 2)) "--clean runs the step"
+hasnt "reuse b" "… and reuses nothing"
+kc --reuse;                   has "reuse b (" "--reuse reuses in the full profile"
+has "==> x" "… a step without inputs runs every time";   has "reused" "… and the green line says reused"
+kc;                           hasnt "reuse b" "plain full runs every step"
+hasnt "reused" "… and its green line is today's"
+kc --reuse --clean
+exits 2 "--reuse with --clean is a usage error";   hasnt "==>" "… nothing runs"
+kc --fast --fast;             exits 2 "an option given twice is a usage error"
+for v in CI JENKINS_URL TF_BUILD; do
+  r0=$(cksum < "$REC"); n0=$(cnt b)
+  run env "$v=1" sh "$K/scripts/check" --fast
+  ran b $((n0 + 1)) "$v set: the step runs"
+  has "CI host — reuse is off; the record is neither read nor written" "… and says so ($v)"
+  [ "$(cksum < "$REC")" = "$r0" ]; report $? "… the record is not written ($v)"
+done
+
+# A red step drops its line; a green on a key recorded green, then red, is a MISS (AC-4).
+kinit; kconf "b [fast]: grep -q ok undeclared.txt && echo . >> '$KC/b'" "inputs b: src/"; kcommit
+kc --fast; kc --fast;          ran b 1 "a step that reads an undeclared file is reused"
+echo bad > "$K/undeclared.txt"; kc --fast --clean
+exits 1 "the undeclared file breaks it: red"
+has "MISS b: green on these inputs @" "a red on a key recorded green is a MISS"
+has "an input is not declared, or the step is not deterministic (R-03)" "… naming both causes"
+grep -q " b [0-9a-f]* green@[0-9a-f]* red@" "$MIS" 2>/dev/null; report $? "… logged in the misses file"
+grep -q "^b$tab" "$REC" 2>/dev/null; [ $? -ne 0 ]; report $? "a red step's line leaves the record"
+kc --fast
+exits 1 "the next --fast runs the red step again (not reused)";  hasnt "MISS" "… and is no miss (no green recorded)"
+
+# A step that changes its own inputs is not recorded.
+kinit; kconf "g [fast]: date >> src/gen.txt; echo . >> '$KC/g'" "inputs g: src/"; kcommit
+kc --fast; has "inputs g: changed during the step — not recorded" "a step that changes its inputs is not recorded, and says so"
+kc --fast; ran g 2 "… so it runs again"
+
+# A conf without inputs: today's behaviour, no record.
+kinit; kconf "$SB"; kcommit; kc --fast; kc --fast
+ran b 2 "a step without inputs runs on every --fast"
+[ ! -f "$REC" ]; report $? "… and nothing is recorded"
+hasnt "reuse" "… nor reused"
+kconf "b: echo . >> '$KC/b2'" "inputs b: src/"; kc --fast; kc --fast
+has "fast = full: no steps tagged fast, 1 steps, 1 reused" "--fast on an untagged conf still reuses"
+
+# Paths that give no key: the step runs, and says why (only when reuse is on).
+for c in "srcc/|srcc/ matches no file" "src/x.log|src/x.log is ignored by git"; do
+  kinit; echo x > "$K/src/x.log"; kconf "$SB" "inputs b: ${c%%|*}"; kcommit
+  kc --fast; kc --fast
+  ran b 2 "inputs '${c%%|*}': no key, the step runs every time"
+  has "inputs b: ${c#*|} — the step runs" "… and says: ${c#*|}"
+  kc; hasnt "${c#*|}" "… plain full prints nothing new ('${c%%|*}')"
+done
+kinit; kconf "$SB" "inputs b: src/"; kcommit
+blob=$(git -C "$K" rev-parse HEAD:src/a.txt)
+git -C "$K" update-index --add --cacheinfo "160000,$(git -C "$K" rev-parse HEAD),src/sub"
+kc --fast; kc --fast; ran b 2 "a submodule under the path: no key, the step runs"; has "holds a submodule" "… and says so"
+git -C "$K" rm -q --cached src/sub
+git -C "$K" update-index --add --cacheinfo "120000,$blob,src/lnk"
+kc --fast; kc --fast; ran b 4 "a tracked link under the path: no key"; has "holds a link" "… and says so"
+git -C "$K" rm -q --cached src/lnk
+git -C "$K" update-index --skip-worktree src/a.txt
+kc --fast; kc --fast; ran b 6 "a skip-worktree file under the path: no key"; has "skip-worktree or assume-unchanged" "… and says so"
+git -C "$K" update-index --no-skip-worktree src/a.txt
+git init -q "$K/src/nested"; echo n > "$K/src/nested/n.txt"
+kc --fast; kc --fast; ran b 8 "a nested repository under the path: no key"; has "holds a nested repository" "… and says so"
+exits 0 "… and the run is green"
+
+# Outside a work tree, and in a workspace that is a subfolder of its repository.
+rm -rf "$TMP/nogit"; mkdir -p "$TMP/nogit/scripts" "$TMP/nogit/src"; cp "$ROOT/scripts/check" "$TMP/nogit/scripts/"
+printf '%s\n' "$SB" "inputs b: src/" > "$TMP/nogit/scripts/check.conf"; : > "$KC/b"
+run env GIT_CEILING_DIRECTORIES="$TMP" sh "$TMP/nogit/scripts/check" --fast
+exits 0 "outside a git work tree: green";        has "not a git work tree — reuse is off" "… reuse is off, and it says so"
+rm -rf "$TMP/outer"; mkdir -p "$TMP/outer/ws/scripts" "$TMP/outer/ws/src"; cp "$ROOT/scripts/check" "$TMP/outer/ws/scripts/"
+echo a > "$TMP/outer/ws/src/a.txt"; printf '%s\n' "$SB" "inputs b: src/" > "$TMP/outer/ws/scripts/check.conf"
+git -C "$TMP/outer" init -q; git -C "$TMP/outer" -c core.autocrlf=false add -A
+git -C "$TMP/outer" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm ws
+run sh "$TMP/outer/ws/scripts/check" --fast; run sh "$TMP/outer/ws/scripts/check" --fast
+has "reuse b (" "a workspace in a subfolder of its repository reuses"
+echo a2 > "$TMP/outer/ws/src/a.txt"; run sh "$TMP/outer/ws/scripts/check" --fast
+has "==> b" "… and runs again when its input changes"
+
 # --- scripts/residue: same bare copy. Assertions never require an idle machine: they look for
 # this run's own marker, so another process starting meanwhile cannot make them flaky.
 cp "$ROOT/scripts/residue" "$C/scripts/residue"
