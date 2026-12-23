@@ -197,7 +197,8 @@ A screenshot proves a criterion only against the spec's "User experience": every
    (`global.json`, a lockfile, `.nvmrc`). Never in the key: ignored files, links, submodules, files
    marked skip-worktree, the network, a service, the clock — a step that reads them gets no
    `inputs` line and runs every time (a dependency audit is one). A line-ending-only change to a
-   tracked file is not seen where git normalizes line endings; containers sharing one clone share
+   tracked file is not seen where git normalizes line endings, nor a same-size edit that keeps its
+   timestamps where `core.trustctime` or `core.checkStat` is relaxed; containers sharing one clone share
    its record unless a pinning file tells them apart. A step without `inputs` always runs.
    **Not evidence:** a reused step is one whose last run on these inputs was green, nothing more; the
    evidence each gate cites is a clean full run (rule 2). A clean run that goes red on a key recorded

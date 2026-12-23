@@ -232,6 +232,8 @@ kconf "$SB" "w: true" "inputs b: src/" "inputs b: web"; kc --fast; kc --fast
 has "reuse b (" "two inputs lines for one step add up"
 echo w2 > "$K/web/w.txt"; kc --fast
 has "==> b" "… a change under the second line's path runs the step"
+echo a3 > "$K/src/a.txt"; kc --fast
+has "==> b" "… and a change under the first line's path too (review round 1, L-2)"
 
 # Reuse (AC-2).
 kinit; kconf "$SB" "$SW" "x: echo . >> '$KC/x'" "inputs b: src/" "inputs w: web"; kcommit
@@ -338,6 +340,27 @@ git -C "$K" update-index --no-skip-worktree src/a.txt
 git init -q "$K/src/nested"; echo n > "$K/src/nested/n.txt"
 kc --fast; kc --fast; ran b 8 "a nested repository under the path: no key"; has "holds a nested repository" "… and says so"
 exits 0 "… and the run is green"
+
+# Names git quotes, untracked links, assume-unchanged, and core.filemode=false (review round 1, M-1, M-2).
+# A Windows file system cannot hold the first four: there they report as not run, with the same names.
+case $(uname -s) in MINGW*|MSYS*|CYGWIN*) posixfs=0 ;; *) posixfs=1 ;; esac
+kinit; kconf "$SB" "inputs b: src/"; kcommit
+git -C "$K" update-index --assume-unchanged src/a.txt
+kc --fast; kc --fast; ran b 2 "an assume-unchanged file under the path: no key"; has "skip-worktree or assume-unchanged" "… and says so (assume-unchanged)"
+git -C "$K" update-index --no-assume-unchanged src/a.txt
+Q1="an untracked name with a tab (git quotes it): no key"; Q2="… and says the name could not be read"
+Q3="a tracked name with a quote (git quotes it): no key"; Q4="an untracked link under the path: no key"
+Q5="… and says it holds a link"; Q6="core.filemode=false where modes are kept: an executable-bit change runs the step"
+if [ "$posixfs" -eq 1 ]; then
+  printf 't\n' > "$K/src/a${tab}b.txt"; kc --fast; kc --fast; ran b 4 "$Q1"; has "a file name could not be read" "$Q2"
+  rm "$K/src/a${tab}b.txt"; printf 'q\n' > "$K/src/q\"q.txt"; kcommit; kc --fast; kc --fast; ran b 6 "$Q3"
+  rm -f "$K/src/q\"q.txt"; kcommit
+  ln -s ../undeclared.txt "$K/src/ul"; kc --fast; kc --fast; ran b 8 "$Q4"; has "holds a link" "$Q5"
+  kinit; kconf "$SB" "inputs b: src/"; printf '#!/bin/sh\n' > "$K/src/run.sh"; kcommit; git -C "$K" config core.filemode false
+  kc --fast; kc --fast; chmod +x "$K/src/run.sh"; kc --fast; ran b 2 "$Q6"
+else
+  for q in "$Q1" "$Q2" "$Q3" "$Q4" "$Q5" "$Q6"; do report 0 "$q (not on this file system: not run)"; done
+fi
 
 # Outside a work tree, and in a workspace that is a subfolder of its repository.
 rm -rf "$TMP/nogit"; mkdir -p "$TMP/nogit/scripts" "$TMP/nogit/src"; cp "$ROOT/scripts/check" "$TMP/nogit/scripts/"

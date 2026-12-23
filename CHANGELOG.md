@@ -59,6 +59,8 @@ before.
   after the step equals the key before. A red step drops its line. No key (the step runs) when a
   path matches no file or is ignored, or the paths hold a submodule, a link, a skip-worktree or
   assume-unchanged file, a nested repository or an unreadable name; with reuse on, check says why.
+  Where `core.filemode` is false on a file system that keeps modes (WSL on a Windows drive), the key
+  reads each tracked input's executable bit itself.
 - `scripts/check`: `--fast` reuses a step whose key matches (`reuse <step> (green for these inputs
   @<commit>)`); `--reuse` does so in the full profile; `--clean` and plain `./scripts/check` run every
   step; a CI host (`CI`, `JENKINS_URL`, `TF_BUILD`) neither reads nor writes the record. A run that

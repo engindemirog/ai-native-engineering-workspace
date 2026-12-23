@@ -186,7 +186,7 @@ EOF
 
 # --- the green record (spec 0033): only with inputs lines, in a git work tree, off a CI host ---
 G() { git -C "$ROOT" -c core.quotePath=false --literal-pathspecs "$@" 2>/dev/null; }
-keyed=0; rec=; mis=; head=none; run_part=
+keyed=0; rec=; mis=; head=none; run_part=; xbits=0
 if [ -n "$ins" ]; then
   if [ -n "${CI:-}${JENKINS_URL:-}${TF_BUILD:-}" ]; then
     [ "$reuse" -eq 1 ] && echo "check: CI host — reuse is off; the record is neither read nor written"
@@ -200,6 +200,9 @@ if [ -n "$ins" ]; then
     if run_part=$(G hash-object -- scripts/check.conf scripts/check); then
       run_part="$run_part$NL$(uname -sr 2>/dev/null)$NL$(sed -n -e 's/^ID=//p' -e 's/^VERSION_ID=//p' /etc/os-release 2>/dev/null | tr '\n' ' ')$NL$(git --version 2>/dev/null)"
       keyed=1
+      # core.filemode=false on a file system that keeps modes (WSL on a Windows drive, vfat): git does
+      # not see an executable bit change, so the key reads the bit itself (review round 1, M-1).
+      case $(uname -s 2>/dev/null) in MINGW*|MSYS*|CYGWIN*) ;; *) [ "$(G config --bool core.filemode)" = false ] && xbits=1 ;; esac
     fi
   else
     [ "$reuse" -eq 1 ] && echo "check: not a git work tree — reuse is off"
@@ -216,12 +219,17 @@ step_key() (
   k_ls=$(G ls-files -s -v -- "$@") || no "the key could not be computed (git ls-files) — the step runs"
   for l in $k_ls; do
     case $l in
+      M" "*) no "holds an unmerged entry (${l#*"$tab"}) — the step runs" ;;
       [!H]" "*) no "an entry is marked skip-worktree or assume-unchanged ($l) — the step runs" ;;
       ?" 160000 "*) no "holds a submodule (${l#*"$tab"}): its changes are not seen — the step runs" ;;
       ?" 120000 "*) no "holds a link (${l#*"$tab"}): its target is not in the key — the step runs" ;;
       *"$tab\""*) no "a file name could not be read (${l#*"$tab"}) — the step runs" ;;
     esac
   done
+  k_x=
+  if [ "$xbits" -eq 1 ]; then
+    for l in $k_ls; do f=${l#*"$tab"}; if [ -x "$ROOT/$f" ]; then k_x="${k_x}x"; else k_x="${k_x}-"; fi; done
+  fi
   k_d=$(G ls-files -m -d -o --exclude-standard -- "$@") || no "the key could not be computed (git ls-files) — the step runs"
   k_d=$(printf '%s\n' "$k_d" | LC_ALL=C sort -u)
   k_ex=; k_del=
@@ -251,7 +259,7 @@ step_key() (
     if git -C "$ROOT" check-ignore -q -- "$p" 2>/dev/null || git -C "$ROOT" check-ignore -q -- "$q/" 2>/dev/null; then no "$p is ignored by git — the step runs"; fi
     no "$p matches no file — the step runs"
   done
-  k=$(printf '%s\n' "$run_part" "$k_name" "$k_cmd" "$k_ln" "$k_ls" "$k_d" "$k_del" "$k_h" "$k_m" | git hash-object --stdin 2>/dev/null) \
+  k=$(printf '%s\n' "$run_part" "$k_name" "$k_cmd" "$k_ln" "$k_ls" "$k_d" "$k_del" "$k_h" "$k_m" "$k_x" | git hash-object --stdin 2>/dev/null) \
     && [ -n "$k" ] || no "the key could not be computed (git hash-object) — the step runs"
   echo "OK $k"
 )
