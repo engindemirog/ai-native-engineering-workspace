@@ -1,6 +1,6 @@
 # Spec 0033 — check reuses a step that already went green on the same inputs
 
-- Status: Approved
+- Status: Shipped
 - Approved by / on: Engin Demirog, 2026-12-23 ("Onaylıyorum. Bitirene kadar bana sormadan devam et. Önerilerini kabul ederek" — reuse is not evidence yet; `--fast` reuses by default, full only with `--reuse`)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0033-plan.md` 
@@ -78,25 +78,25 @@ is amended to measure the worker count instead of defaulting to serial.
    check.conf, `workflows/` where they name the evidence run, and the CHANGELOG.
 
 ## Acceptance criteria
-- [ ] AC-1 — `inputs` lines: a folder and a file path select what they should; several lines add up;
+- [x] AC-1 — `inputs` lines: a folder and a file path select what they should; several lines add up;
   a line naming no step or no path fails before the first step; a step without `inputs` runs every
   time (selftest).
-- [ ] AC-2 — A second `--fast` with the same inputs reuses each declared step with the reuse line; a
+- [x] AC-2 — A second `--fast` with the same inputs reuses each declared step with the reuse line; a
   change to a declared file (committed, modified, untracked, deleted, mode), to check.conf, to
   `scripts/check`, to the machine or to the record runs the step again; an undeclared file does not; a
   red step's line is removed; a file changed during the step is not recorded; on a CI host the record
   is neither read nor written; `--clean` reuses nothing (selftest, with stub steps that count their
   runs).
-- [ ] AC-3 — Plain `./scripts/check` runs every step, with v2.5.0's output; `--reuse` reuses and its
+- [x] AC-3 — Plain `./scripts/check` runs every step, with v2.5.0's output; `--reuse` reuses and its
   green line names the count; doctor warns on reused-only full evidence and not on a clean one
   (selftest).
-- [ ] AC-4 — A clean run that goes red on a key recorded as green prints the MISS line, logs it, and
+- [x] AC-4 — A clean run that goes red on a key recorded as green prints the MISS line, logs it, and
   stays red (selftest).
-- [ ] AC-5 — Measured on the field project's clone, with `inputs` declared for its steps: a web-only
+- [x] AC-5 — Measured on the field project's clone, with `inputs` declared for its steps: a web-only
   change, a docs-only change and a .NET change, each `--reuse` against a clean full run — which steps
   ran and the seconds; and the history replay over its 64 specs and 1429 branch commits (recorded in
   the plan).
-- [ ] AC-6 — The selftest is green on Windows and in node:24; its check names are v2.5.0's plus the
+- [x] AC-6 — The selftest is green on Windows and in node:24; its check names are v2.5.0's plus the
   added ones.
 
 ## Self-critique
@@ -121,8 +121,8 @@ is amended to measure the worker count instead of defaulting to serial.
 - G-8 **Release.** v2.6.0: a new check.conf line, new check options, a doctor warning.
 
 ## Definition of done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `.anew-dev/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `.anew-dev/done/` (it becomes immutable there)
