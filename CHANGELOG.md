@@ -80,7 +80,7 @@ before.
   state are not kept serial by default (the field suite: 40 min serial, 17 min at four workers, all
   green). ANEW-0009 revised.
 - `scripts/selftest`: + section "check: inputs and reuse" and cases in the doctor, residue and status
-  sections (141 checks).
+  sections (144 checks).
 
 ### Upgrading
 
