@@ -33,11 +33,11 @@ case "$tolerance" in ''|*[!0-9]*) usage ;; esac
 
 # A conf without steps runs nothing, so there is nothing to measure — say so instead of "clean".
 # Same rule as check: blank or whitespace-only lines, (indented) comments and requires lines
-# (prerequisites) are not steps.
+# (prerequisites) and inputs lines (spec 0033) are not steps.
 CONF="$ROOT/scripts/check.conf"
 ws=" $(printf '\t\r\v\f')"   # ASCII whitespace only, as in check
 tab=$(printf '\t')            # a requires line: `requires`, then a space or tab — as in check
-if [ -f "$CONF" ] && ! grep -q -v -e "^[$ws]*\$" -e "^[$ws]*#" -e "^[$ws]*requires[ $tab]" "$CONF"; then
+if [ -f "$CONF" ] && ! grep -q -v -e "^[$ws]*\$" -e "^[$ws]*#" -e "^[$ws]*requires[ $tab]" -e "^[$ws]*inputs[ $tab]" "$CONF"; then
   echo "RESIDUE NOT MEASURED ($profile): scripts/check.conf has no steps — rerun when steps exist"
   exit 0
 fi
@@ -149,7 +149,8 @@ found=0
 for run in 1 2; do
   if [ "$profile" = fast ]; then set -- --fast; else set --; fi
   echo "==> run $run/2: ./scripts/check${1:+ $1}"
-  if ! sh "$ROOT/scripts/check" "$@" </dev/null; then
+  # --clean (spec 0033): every step runs — a reused step would leave nothing to measure.
+  if ! sh "$ROOT/scripts/check" "$@" --clean </dev/null; then
     echo "RESIDUE TEST ABORTED ($profile): check failed in run $run — the residue test needs a green check" >&2
     exit 1
   fi

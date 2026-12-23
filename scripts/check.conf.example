@@ -14,6 +14,18 @@
 # requires integration: docker info
 # requires integration: podman info
 #
+# Inputs (spec 0033):  inputs <step name>: <path> …   — what the step reads, relative to the
+# workspace, literal (no globs, no spaces); a folder takes everything under it. A step whose inputs,
+# check.conf, scripts/check and the machine are as at its last green is reused instead of run:
+# by default with --fast, with --reuse in the full profile; a clean full run is still the evidence.
+# Declare every file the step reads, what another step built for it (a test step run with --no-build
+# declares the build's inputs too) and the files that pin its tools. Ignored files, links,
+# submodules, the network, services and the clock are never in the key: a step that reads them gets
+# no inputs line and runs every time (a dependency audit). A step without inputs always runs.
+# inputs build: src/ tests/ Directory.Build.props global.json
+# inputs test: src/ tests/ Directory.Build.props global.json
+# inputs web-test: web/ package.json pnpm-lock.yaml
+#
 # JVM (Gradle, Java) example:
 # resource hygiene: no Gradle daemon
 # build [fast]: ./gradlew assemble --no-daemon

@@ -94,3 +94,12 @@ test('F-5: when the push is not offered, the commands can be copied', () => {
   const h = html(view({ result: { written: true, code: 0, text: 'x', next: '' }, pr: prStep({ branch: 'feat/x', defaultBranch: '', remote: 'origin', gh: true }) }));
   assert.ok(h.includes('<button id="copy-cmds" class="secondary" data-keep="1">Copy the commands</button>'));
 });
+
+test('a full green that reused a step is not the evidence (spec 0033); a clean one is', () => {
+  const p = (lines: string[]) => ['# Plan', '', '## Build evidence', ...lines, ''].join('\n');
+  assert.equal(model(spec, p(['- CHECK GREEN (full, 11 steps, 600 s) @abc1234', '- CHECK GREEN (full, 11 steps, 9 reused, 40 s) @def5678'])).evidence,
+    'CHECK GREEN (full, 11 steps, 600 s) @abc1234');
+  assert.equal(model(spec, p(['- CHECK GREEN (full, 11 steps, 9 reused, 40 s) @def5678'])).evidence, null);
+  assert.equal(model(spec, p(['- CHECK GREEN (full, 11 steps, 600 s) @abc1234 — nothing reused'])).evidence,
+    'CHECK GREEN (full, 11 steps, 600 s) @abc1234 — nothing reused');
+});

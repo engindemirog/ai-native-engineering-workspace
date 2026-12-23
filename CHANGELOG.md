@@ -38,6 +38,69 @@ From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>`
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
 
+## v2.6.0 — check reuses a step that already went green on the same inputs
+
+A current release (not in `1.24.x`). Reported from the field: tests eat more time as a project
+grows, and adding a feature re-runs the tests of parts nobody touched. On a field project (.NET and
+two pnpm packages, 57 specs in a month) the full profile grew from 104 s to 2600–3700 s; its five
+web-only specs each re-ran ~3350 s of .NET and render-worker steps whose files had not changed, and
+65 % of its 1429 branch commits changed no step's files at all. A step now declares what it reads
+and is reused when that is unchanged since its last green. Only a clean full run is evidence, as
+before.
+
+- `scripts/check`: `inputs <step>: <path> …` lines in check.conf (paths relative to the workspace,
+  literal, a folder takes everything under it; several lines add up; a `#` ends the line). A
+  malformed one fails check before the first step: no `:`, no path, a path that is absolute, holds
+  `\` or `..`, starts with `X:` or `:`, a name that is no step, or a step whose name appears twice.
+- `scripts/check`: after a green step with `inputs`, a key is recorded in `.git/anew-check-green`
+  (never committed): the index entries under its paths, every modified, deleted or untracked file
+  there with its content (no line-ending filter) and mode, the step's name, command and line,
+  check.conf, `scripts/check`, `uname -sr`, the OS release and `git --version` — only when the key
+  after the step equals the key before. A red step drops its line. No key (the step runs) when a
+  path matches no file or is ignored, or the paths hold a submodule, a link, a skip-worktree or
+  assume-unchanged file, a nested repository or an unreadable name; with reuse on, check says why.
+  Where `core.filemode` is false on a file system that keeps modes (WSL on a Windows drive), the key
+  reads each tracked input's executable bit itself.
+- `scripts/check`: `--fast` reuses a step whose key matches (`reuse <step> (green for these inputs
+  @<commit>)`); `--reuse` does so in the full profile; `--clean` and plain `./scripts/check` run every
+  step; a CI host (`CI`, `JENKINS_URL`, `TF_BUILD`) neither reads nor writes the record. A run that
+  reused a step ends `CHECK GREEN (<profile>, n steps, k reused, t s)`.
+- `scripts/check`: a step that goes red on a key recorded green prints `MISS <step>: …` and appends a
+  line to `.git/anew-check-misses` — an undeclared input, or a step that is not deterministic. This
+  log is the measurement a later release needs before reuse could count as evidence.
+- `scripts/doctor`: `inputs` lines are not steps; every case that makes check fail on one is a WARN in
+  check's words; readable ones are reported. A shipped spec, a pull request description or
+  `--description` whose full greens all name reused steps warns: `reused output cited as evidence`.
+- `scripts/residue`: runs check with `--clean` — a reused step would leave nothing to measure.
+- `scripts/status` and the VS Code extension's ship card: a full line that names reused steps is not
+  the evidence they read.
+- `docs/testing.md`: rule 2 and rule 6 say a clean full green; new rule 12 (reuse, what belongs in
+  `inputs`, what never is in the key, misses, R-03); rule 11: a heavy group's worker limit is
+  measured at 1, 2 and 4+ workers — e2e keeps its single worker, and tests that each hold their own
+  state are not kept serial by default (the field suite: 40 min serial, 17 min at four workers, all
+  green). ANEW-0009 revised.
+- `scripts/selftest`: + section "check: inputs and reuse" and cases in the doctor, residue and status
+  sections (144 checks).
+
+### Upgrading
+
+- `scripts/check`: behavior: + options `--reuse`, `--clean`; + `inputs` lines (parsed in the
+  pre-pass, skipped by the step loop); + `step_key`, the record (`rec_get`, `rec_put`, `rec_drop`),
+  reuse, misses; the green line adds `k reused`. A check.conf with `inputs` lines needs this
+  `scripts/check`: an older one runs `inputs <step>` as a step and goes red. A step whose name starts
+  with `inputs ` is now read as an `inputs` line.
+- `scripts/doctor`: behavior: skips `inputs` lines in both check.conf readings; + the inputs warnings;
+  + `reused_only` next to `fast_only`.
+- `scripts/residue`: behavior: `inputs` lines are not steps; check runs with `--clean`.
+- `scripts/status`: behavior: evidence readers skip `CHECK GREEN (full, n steps, k reused` lines.
+- `scripts/check.conf.example`: intent: the `inputs` line and what belongs in it.
+- `docs/testing.md`, `docs/decisions/anew/ANEW-0009-*.md`, `prompts/build.md`, `prompts/review.md`,
+  `prompts/verify.md`, `workflows/refactor.md`, `workflows/bug-fix.md`: intent: the evidence is a
+  clean full run; reuse is a working state.
+- `prompts/bootstrap.md`, `workflows/bootstrap.md`: intent: bootstrap writes `inputs` lines where a
+  step's files are clear.
+- `docs/commands.md`, `README.md`, `workflows/upgrade.md`: intent: the same, in a line each.
+
 ## v2.5.0 — The selftest runs when ANEW's input changed since its last green run
 
 A current release (not in `1.24.x`). Reported from the field: projects spent serious time in the

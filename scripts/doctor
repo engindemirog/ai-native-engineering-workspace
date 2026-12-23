@@ -228,13 +228,47 @@ fi
 # Same rule as check: blank or whitespace-only lines and (indented) comments are not steps.
 ws=" $(printf '\t\r\v\f')"   # ASCII whitespace only, as in check
 tab=$(printf '\t')
-# A requires line (first word `requires`, then a space or tab, as in check) is not a step.
-if [ -f "$ROOT/scripts/check.conf" ] && ! grep -q -v -e "^[$ws]*\$" -e "^[$ws]*#" -e "^[$ws]*requires[ $tab]" "$ROOT/scripts/check.conf"; then
+# A requires or inputs line (first word `requires`/`inputs`, then a space or tab, as in check) is not a step.
+if [ -f "$ROOT/scripts/check.conf" ] && ! grep -q -v -e "^[$ws]*\$" -e "^[$ws]*#" -e "^[$ws]*requires[ $tab]" -e "^[$ws]*inputs[ $tab]" "$ROOT/scripts/check.conf"; then
   warn "scripts/check.conf has no steps — check and residue prove nothing until the first steps exist"
 elif [ -f "$ROOT/scripts/check.conf" ]; then
   ok "verification contract configured (scripts/check.conf)"
 else
   warn "scripts/check.conf missing — bootstrap generates it; until then './scripts/check' has nothing to run"
+fi
+
+# --- inputs lines (spec 0033): every case that makes check fail, as a WARN, in check's words ---
+if [ -f "$ROOT/scripts/check.conf" ] && grep -q "^[$ws]*inputs[ $tab]" "$ROOT/scripts/check.conf"; then
+  ierr=$(awk '
+    function trim(s) { sub(/^[ \t\r\v\f]+/, "", s); sub(/[ \t\r\v\f]+$/, "", s); return s }
+    { t = $0; sub(/^[ \t\r\v\f]+/, "", t) }
+    t == "" || substr(t, 1, 1) == "#" || t ~ /^requires[ \t]/ { next }
+    t ~ /^inputs[ \t]/ {
+      i = index(t, ":"); if (!i) { print "inputs line has no '"'"':'"'"': " trim(t); next }
+      n = trim(substr(t, 7, i - 7)); p = substr(t, i + 1); gsub(/[\t\r\v\f]/, " ", p); nt = split(p, tok, / +/); got = 0
+      for (j = 1; j <= nt; j++) {
+        x = tok[j]; if (x == "") continue
+        if (substr(x, 1, 1) == "#") break
+        if (substr(x, 1, 1) == "/" || substr(x, 1, 1) == ":" || index(x, "\\") || x ~ /^[A-Za-z]:/ || ("/" x "/") ~ /\/\.\.\//) {
+          print "inputs path must be a relative path inside the workspace: " x; continue }
+        got = 1
+      }
+      if (!got) { print "inputs has no path: " (n == "" ? "(empty)" : n); next }
+      in_[++q] = n; next }
+    { n = $0; i = index(n, ":"); if (i) n = substr(n, 1, i - 1); gsub(/[ \t\r\v\f]*\[fast\]/, "", n); known[trim(n)]++ }
+    END {
+      for (j = 1; j <= q; j++) {
+        if (!(in_[j] in known)) print "inputs names no step: " (in_[j] == "" ? "(empty)" : in_[j])
+        else if (known[in_[j]] > 1 && !(in_[j] in said)) { print "inputs names a step that appears twice: " in_[j]; said[in_[j]] = 1 }
+      }
+    }' "$ROOT/scripts/check.conf")
+  if [ -n "$ierr" ]; then
+    while IFS= read -r l; do warn "check.conf: $l — check fails on it"; done <<EOF
+$ierr
+EOF
+  else
+    ok "inputs lines readable: check can reuse a step that went green on the same inputs (scripts/check.conf)"
+  fi
 fi
 
 # --- step prerequisites (requires <step>: <command>): can this machine run each profile? ---
@@ -264,6 +298,7 @@ if [ -f "$ROOT/scripts/check.conf" ] && grep -q "^[$ws]*requires[ $tab]" "$ROOT/
           case "$cmd" in ''|\#*) printf 'E\trequires has no command: %s\n' "${name:-(empty)}"; continue ;; esac
           printf 'R\t%s\t%s\n' "$name" "$cmd"
           continue ;;
+        inputs[" $tab"]*) continue ;;   # judged above (spec 0033); never a step
       esac
       name=${line%%:*}
       case "$name" in *"[fast]"*) f=1 ;; *) f=0 ;; esac
@@ -804,19 +839,25 @@ fi
 # --- fast output cited as evidence (docs/testing.md, Two speeds rule 2): every mode, WARN ---
 # Fast green is a working state; only full green is evidence. Shipped specs, and in CI the pull
 # request description from the event payload ($GITHUB_EVENT_PATH — read locally, no network).
+# A full green that reused a step (spec 0033) is a working state too: a clean full green is evidence.
 fast_only() { grep -qF 'CHECK GREEN (fast,' "$1" && ! grep -qF 'CHECK GREEN (full,' "$1"; }
+reused_only() { grep -qF 'CHECK GREEN (full,' "$1" && ! grep -oE 'CHECK GREEN \(full,[^)]*' "$1" | grep -qvE 'CHECK GREEN \(full, [0-9]+ steps, [0-9]+ reused'; }
+RU='shows only CHECK GREEN (full, … reused …) — a clean full run is the evidence'
 for s in "$ROOT"/specs/done/*.md; do
   [ -f "$s" ] && fast_only "$s" && warn "fast output cited as evidence: ${s#"$ROOT"/} shows CHECK GREEN (fast, …) and no (full, …)"
+  [ -f "$s" ] && reused_only "$s" && warn "reused output cited as evidence: ${s#"$ROOT"/} $RU"
 done
-if [ -f "${GITHUB_EVENT_PATH:-}" ] && grep -q '"pull_request"' "$GITHUB_EVENT_PATH" && fast_only "$GITHUB_EVENT_PATH"; then
-  warn "fast output cited as evidence: the pull request description shows CHECK GREEN (fast, …) and no (full, …)"
+if [ -f "${GITHUB_EVENT_PATH:-}" ] && grep -q '"pull_request"' "$GITHUB_EVENT_PATH"; then
+  fast_only "$GITHUB_EVENT_PATH" && warn "fast output cited as evidence: the pull request description shows CHECK GREEN (fast, …) and no (full, …)"
+  reused_only "$GITHUB_EVENT_PATH" && warn "reused output cited as evidence: the pull request description $RU"
 fi
 # any host or none (spec 0021): the description as a plain-text file, $ANEW_DESCRIPTION_FILE
 if [ -n "${ANEW_DESCRIPTION_FILE:-}" ]; then
   if [ ! -f "$ANEW_DESCRIPTION_FILE" ]; then
     warn "ANEW_DESCRIPTION_FILE names no file: $ANEW_DESCRIPTION_FILE — the description was not read"
-  elif fast_only "$ANEW_DESCRIPTION_FILE"; then
-    warn "fast output cited as evidence: the request description shows CHECK GREEN (fast, …) and no (full, …)"
+  else
+    fast_only "$ANEW_DESCRIPTION_FILE" && warn "fast output cited as evidence: the request description shows CHECK GREEN (fast, …) and no (full, …)"
+    reused_only "$ANEW_DESCRIPTION_FILE" && warn "reused output cited as evidence: the request description $RU"
   fi
 fi
 

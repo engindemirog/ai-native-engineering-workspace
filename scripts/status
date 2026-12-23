@@ -285,11 +285,13 @@ FILES
   return 0
 }
 
+# A full green that reused a step (spec 0033) is a working state, not evidence: evidence readers skip it.
+REUSED='CHECK GREEN \(full, [0-9]+ steps, [0-9]+ reused'
 # evidence_age <plan>: a warning when the last "CHECK GREEN (full, …) @<sha>" line no longer proves
 # the code — files outside specs/ and .anew-dev/ changed since <sha>, committed or not
 # (docs/testing.md, rule 6), or <sha> is not a commit here.
 evidence_age() {
-  line=$(clean "$1" | section "Build evidence" | grep -F 'CHECK GREEN (full,' | tail -n 1)
+  line=$(clean "$1" | section "Build evidence" | grep -F 'CHECK GREEN (full,' | grep -vE "$REUSED" | tail -n 1)
   [ -n "$line" ] || return 0
   sha=$(printf '%s\n' "$line" | sed -n 's/.*@\([0-9a-fA-F]\{7,40\}\).*/\1/p')
   if [ -z "$sha" ]; then printf '%s\n' "the evidence line has no @<sha>: status cannot check its age"; return 0; fi
@@ -650,7 +652,7 @@ for spec in "$ROOT/specs/active/"[0-9]*.md "$ROOT/specs/done/"[0-9]*.md; do
     "In progress")
       if [ ! -f "$plan" ]; then stage="unclear: the spec is In progress but has no plan"
       elif [ "$approved" -eq 0 ]; then stage="unclear: build started but the plan has no Approved by / on"
-      elif ! clean "$plan" | section "Build evidence" | grep -qF 'CHECK GREEN (full,'; then
+      elif ! clean "$plan" | section "Build evidence" | grep -F 'CHECK GREEN (full,' | grep -qvE "$REUSED"; then
         stage="BUILD"; who="Developer"; next="finish the plan's steps; record ./scripts/check (full) in ## Build evidence"
         [ "$bug" -eq 0 ] || next="finish the fix; record ./scripts/check (full) in ## Build evidence"
       else

@@ -333,21 +333,29 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **What it does:** the single verification contract — runs the steps in `scripts/check.conf` in
   order, fail fast. `--fast` runs only the steps tagged `[fast]`. Before the first step it runs
   the prerequisites (`requires <step>: <command>`) of the profile's steps, once per command.
-  **Fast green is a working state; only full green is evidence.** (`docs/testing.md`, Two speeds,
-  one contract)
+  A step with `inputs <step>: <path> …` lines is reused instead of run when its inputs, check.conf,
+  the script and the machine are as at its last green (a record under the clone's git directory):
+  by default with `--fast`, with `--reuse` in the full profile, never with `--clean`, plain
+  `./scripts/check` or on a CI host (`reuse <step> (green for these inputs @<commit>)`). A red step on
+  a key recorded green prints `MISS <step>: …` and is logged (`.git/anew-check-misses`).
+  **Fast green is a working state; only a clean full green is evidence** — a full line that names
+  reused steps is not. (`docs/testing.md`, Two speeds, rules 2 and 12)
 - **When to use it:** `--fast` while iterating, and before a push together with the touched
   area's full-only tests (`docs/testing.md`, Two speeds, rule 8); plain `./scripts/check` at every
   handoff, PROVE step, ramp exit and in CI. When CI runs full on the pushed commit, that run is
   the handoff's full green (rule 6) — not a second local full run.
 - **Reads / writes:** reads `scripts/check.conf` (format: `scripts/check.conf.example`); writes
-  only what its steps write.
-- **Stops at:** `CHECK GREEN (full, n steps, t s)` (exit 0) or `CHECK FAILED (full) at step: <name>` (exit 1).
+  what its steps write, and with `inputs` lines `.git/anew-check-green` (never committed).
+- **Stops at:** `CHECK GREEN (full, n steps, t s)` — `(full, n steps, k reused, t s)` when it reused (exit 0) or `CHECK FAILED (full) at step: <name>` (exit 1).
 - **Lite / Strict:** no difference.
 - **Refusal:** `check: no scripts/check.conf yet.` (exit 1); an unknown argument prints the
   usage (exit 2); an unmet prerequisite: `CHECK FAILED (<profile>) prerequisite not met: <command>
   (steps: …) — environment gap, …(R-13)` before any step (exit 1); a malformed `requires` line:
   `CHECK FAILED (<profile>) requires names no step: <name>`, `… requires has no command: <step>`
-  or `… requires line has no ':': <line>` (exit 1).
+  or `… requires line has no ':': <line>` (exit 1); a malformed `inputs` line: `… inputs names no step:
+  <name>`, `… inputs names a step that appears twice: <name>`, `… inputs has no path: <step>`, `…
+  inputs path must be a relative path inside the workspace: <path>` or `… inputs line has no ':'`
+  (exit 1); `--reuse` with `--clean`: usage (exit 2).
 - **Common mistake:** citing `CHECK GREEN (fast, …)` as evidence.
 
 ### `scripts/ci`
@@ -388,7 +396,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   the fast profile.
 - **When to use it:** at bootstrap and whenever `scripts/check.conf` changes (BUILD's Done), both
   profiles. The agent runs it; the gate shows one line, `Residue: clean (fast + full)`.
-- **Reads / writes:** runs `scripts/check`; writes only a temp dir, deleted on exit.
+- **Reads / writes:** runs `scripts/check` with `--clean` (every step runs; nothing is reused); writes
+  only a temp dir, deleted on exit.
 - **Stops at:** `RESIDUE CLEAN (<profile>, 2 runs)` (exit 0) or `RESIDUE FOUND (<profile>)` (exit 1).
   A `check.conf` without steps: `RESIDUE NOT MEASURED (<profile>)` (exit 0) — never evidence of clean.
 - **Lite / Strict:** no difference.
@@ -745,7 +754,7 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 | `scripts/upgrade` | The unchanged ANEW files to a new release | Replaced / kept / merge, a summary | Same | Same |
 | `scripts/init` | Install an adapter | Prints next step | Same | Same |
 | `scripts/doctor` | Workspace health; `--strict` in CI | Exit 0 / 1 | Same | Same |
-| `scripts/check` | The verification contract; `--fast` to iterate | `CHECK GREEN` / `CHECK FAILED` | Same | Same |
+| `scripts/check` | The verification contract; `--fast` to iterate (reuses green steps); `--reuse`, `--clean` | `CHECK GREEN` / `CHECK FAILED` | Same | Same |
 | `scripts/residue` | Check leaves nothing running | `RESIDUE CLEAN` / `RESIDUE FOUND` / `RESIDUE NOT MEASURED` | Same | Same |
 | `scripts/selftest` | ANEW's scripts behave as documented (through `ci`: when its input changed; outside CI, not again once green) | Pass / fail count | Same | Same |
 | `/bootstrap` | Adapt ANEW to the project | Language · interview · report | Sets the mode | Sets the mode |

@@ -124,8 +124,9 @@ A screenshot proves a criterion only against the spec's "User experience": every
 ## Two speeds, one contract
 1. `./scripts/check` is still the one way to ask "is this good?"; `--fast` is a speed of the
    contract, not a second contract.
-2. **Fast green is a working state; only full green is evidence.** Per step, per finding, per
-   iteration → `--fast`. Segment exits, PROVE steps, recovery-ramp exits, the verify table and CI
+2. **Fast green is a working state; only a clean full green is evidence.** A full run that reused a
+   step (rule 12) names it in its green line — `CHECK GREEN (full, n steps, k reused, …)` — and is a
+   working state too. Per step, per finding, per iteration → `--fast`. Segment exits, PROVE steps, recovery-ramp exits, the verify table and CI
    → `CHECK GREEN (full, …)`. `scripts/doctor` warns when a shipped spec, or in CI the pull
    or merge request description (GitHub's event, or `./scripts/ci --description <file>` on any host), shows `CHECK GREEN (fast, …)` and no `(full, …)`.
 3. Fast: compile and the quick tests (unit, lint). Full only: long integration suites, e2e, and
@@ -141,7 +142,7 @@ A screenshot proves a criterion only against the spec's "User experience": every
 5. Durations come from check itself (`<== <step> (n s)` per step, the total in the green line).
    Decide a split, or report a profile's duration, on the median of at least 3 runs — single
    runs vary too much to decide on.
-6. **A full green is evidence for its commit — run it once.** When `CHECK GREEN (full, …)` exists
+6. **A full green is evidence for its commit — run it once.** When a clean `CHECK GREEN (full, …)` exists
    for the exact commit at hand (the builder's handoff, or a CI run), review, verify and the gates
    cite it — the line, plus the CI run link and its commit SHA, which must equal HEAD — instead of
    running full again. A new commit needs a new full run — with one exception: a commit whose
@@ -177,11 +178,34 @@ A screenshot proves a criterion only against the spec's "User experience": every
    selector, the steps' selectors together selecting every test, each in exactly one step (rule 4:
    the full-only step's selector leaves the heavy group out) — whose worker limit is
    written in that step's check.conf line (for example a test runner's max-workers option) instead
-   of being inherited from the unit tests' default. The limit starts low — for e2e at Resource
-   hygiene's default of one worker (rule 4 there), for other heavy groups at one worker too — and
-   is raised only on a measured median (rule 5); the step usually states its machine needs too
-   (rule 9). Under R-03, starvation under parallel load is the first cause to check for a test that
+   of being inherited from the unit tests' default. The limit is measured, not assumed — e2e keeps Resource
+   hygiene's default of one worker (rule 4 there); any other heavy group is timed at 1, 2 and 4 or
+   more workers and its limit set on the medians (rule 5). A group whose tests each hold their own
+   state (their own database, schema or folder) is not kept serial by default: one field suite of
+   about 1200 database tests, each on its own database but all in one shared-fixture collection, ran
+   one test at a time in 40 minutes and in 17 at four workers, all green. The step usually states
+   its machine needs too (rule 9). Under R-03, starvation under parallel load is the first cause to check for a test that
    fails in the full run and passes alone.
+12. **A step that went green on the same inputs is reused, not run again.** `inputs <step>: <path> …`
+   in check.conf declares what a step reads (paths relative to the workspace, literal: no globs, no
+   spaces; a folder takes everything under it). After a green step, check records a key of those
+   inputs — their content, check.conf, `scripts/check` and the machine — under the clone's git
+   directory, never committed. `--fast` reuses a step whose key matches; the full profile reuses only
+   with `--reuse`; `--clean` and plain `./scripts/check` run every step; a CI host never reuses.
+   **What belongs in `inputs`:** every file the step reads, including what another step built for it
+   (a test step with `--no-build` declares the build's inputs too), and the files that pin its tools
+   (`global.json`, a lockfile, `.nvmrc`). Never in the key: ignored files, links, submodules, files
+   marked skip-worktree, the network, a service, the clock — a step that reads them gets no
+   `inputs` line and runs every time (a dependency audit is one), unless a declared file pins them (a
+   lockfile pins the installed packages). Outputs built outside check (an IDE build into `bin/`, a
+   manual `dist/`) are not tracked: after one, run `--clean`. A line-ending-only change to a
+   tracked file is not seen where git normalizes line endings, nor a same-size edit that keeps its
+   timestamps where `core.trustctime` or `core.checkStat` is relaxed; containers sharing one clone share
+   its record unless a pinning file tells them apart. A step without `inputs` always runs.
+   **Not evidence:** a reused step is one whose last run on these inputs was green, nothing more; the
+   evidence each gate cites is a clean full run (rule 2). A clean run that goes red on a key recorded
+   green prints `MISS` and logs it: an input is not declared, or the step is not deterministic
+   (R-03). A reusing run never counts as a repeat run for R-03 or the five runs of Determinism.
 
 ## Determinism
 Flaky tests are fixed, not retried or skipped — see R-03. Evidence of a fix: 5 consecutive green runs.

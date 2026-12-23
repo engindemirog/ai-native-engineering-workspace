@@ -21,6 +21,8 @@ FETCH → SCRIPT → MERGE (agent) → CHECK → PR
 4. **CHECK.** `./scripts/doctor` and `./scripts/selftest` green — the selftest run directly always runs
    (it takes minutes; through `./scripts/ci` it runs here too, as the upgrade changed its files — your
    own files, such as `README.md` or `docs/domain.md`, do not start it).
+   From v2.6.0 `scripts/check.conf` may hold `inputs` lines: only a v2.6.0 or later `scripts/check` reads
+   them (an older one runs `inputs <step>` as a step and goes red) — take `scripts/check` with them.
 5. **PR.** Push `chore/anew-<new tag>` and open its PR; the team reviews and merges. Then delete
    `.git/anew-upgrade/`. **[GATE: human]**
 

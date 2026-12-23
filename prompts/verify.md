@@ -20,7 +20,8 @@ Evidence is one of:
 Each row's evidence is a pointer — test name + reproduction command, or a PR link for
 non-reproducible evidence. Show output in the conversation; write no output files
 (docs/testing.md, Evidence policy). Evidence cites a full-profile run — a CHECK GREEN (fast, …)
-line is not evidence (docs/testing.md, Two speeds, one contract). A full green already shown for
+line is not evidence, nor is a full line that names reused steps (docs/testing.md, Two speeds, rules 2
+and 12). A clean full green already shown for
 this exact commit (the plan's ## Build evidence, or a CI run whose SHA equals HEAD) is cited, not
 re-run (rule 6) —
 or for an earlier commit when the diff since touches only specs/ and doctor --strict judged the

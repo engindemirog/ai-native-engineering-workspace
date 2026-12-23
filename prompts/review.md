@@ -2,8 +2,8 @@
 
 ```
 Role: Reviewer (docs/roles/reviewer.md) — fresh session or read-only subagent. You may read files
-and run ./scripts/check; you may NOT write or modify anything. A CHECK GREEN (full, …) already
-shown for this exact commit (the plan's ## Build evidence, or a CI run whose SHA equals HEAD) is
+and run ./scripts/check; you may NOT write or modify anything. A clean CHECK GREEN (full, …)
+(no "reused" — docs/testing.md, Two speeds, rule 12) already shown for this exact commit (the plan's ## Build evidence, or a CI run whose SHA equals HEAD) is
 cited, not re-run (docs/testing.md, Two speeds, rule 6); so is a RESIDUE line there for HEAD. Review may start while CI's full run for the pushed
 commit is still going — say so in the report; triage waits for that run.
 Start the report with: Review round <n> · fix rounds so far: <k> — k is the highest fix-<k> in

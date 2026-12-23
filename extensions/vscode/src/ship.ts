@@ -31,7 +31,8 @@ export function model(spec: string, plan: string): Model {
   const struck = new Set([...raw.matchAll(/~~((?:AC|CB|PB)-\d+)/g)].map((m) => m[1]));
   const dod = items(s['Definition of Done'] ?? '').map((i) => /^\[( |x|X)\]\s+(.*)$/s.exec(i.replace(/\s*\n\s*/g, ' '))).filter((m): m is RegExpExecArray => m !== null)
     .map((m) => ({ text: plain(m[2]), done: m[1] !== ' ' }));
-  const evidence = (p['Build evidence'] ?? '').split('\n').filter((l) => l.includes('CHECK GREEN (full,')).pop()?.replace(/^[-*]\s+/, '').trim() ?? null;
+  // A full green that reused a step (spec 0033) is a working state, not evidence.
+  const evidence = (p['Build evidence'] ?? '').split('\n').filter((l) => l.includes('CHECK GREEN (full,') && !/CHECK GREEN \(full, \d+ steps, \d+ reused/.test(l)).pop()?.replace(/^[-*]\s+/, '').trim() ?? null;
   return {
     criteria: cs === null ? null : cs.map((c) => ({ id: c.id, text: c.text, proof: proof.get(c.id) ?? '', moved: struck.has(c.id) })),
     dod,
