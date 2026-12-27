@@ -1525,7 +1525,7 @@ out=$(grep -rnE 'scripts/selftest`? green' "$ROOT/workflows" "$ROOT/prompts" "$R
 out=$(grep -n 'selftest' "$ROOT/workflows/upgrade.md" "$ROOT/prompts/upgrade.md")
 [ -z "$out" ]; report $? "upgrade: its workflow and prompt offer no selftest"
 if [ -f "$ROOT/.anew-dev/README.md" ]; then
-  out=$(sed -n '/^## How to upgrade$/,/^## v/p' "$ROOT/CHANGELOG.md"); has "takes minutes" "upgrade: CHANGELOG's How to upgrade says what the selftest costs"; hasnt "then tells you" "… and does not send you to it"
+  out=$(sed -n '/^## How to upgrade$/,/^## v/p' "$ROOT/CHANGELOG.md"); has "never a plain copy" "upgrade: CHANGELOG's How to upgrade is read"; hasnt "selftest" "… and does not send you to the selftest, which a project does not have (spec 0036)"
 fi
 # README.md is the project's in an adopted project (spec 0032, OWNED): read in the template only
 if [ -f "$ROOT/.anew-dev/README.md" ]; then rd=$ROOT/README.md; else rd=$ROOT/docs/commands.md; fi
