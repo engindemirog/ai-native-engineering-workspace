@@ -1,6 +1,6 @@
 # Spec 0036 — A project gets only the files it uses
 
-- Status: In progress
+- Status: Shipped
 - Approved by / on: Engin Demirog, 2026-12-27 ("evet, spec 0036'yı taslak olarak yaz. uygula. bana sormadan bitir" — the scope below as put in chat, before this text was written)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0036-plan.md`
@@ -27,16 +27,16 @@ from a release's copy). They stay in the template and no longer go into a projec
 6. ADR ANEW-0014 records it; ANEW-0010's part about derived projects is superseded. It ships as v2.8.0.
 
 ## Acceptance criteria
-- [ ] AC-1 — `adopt` into an empty folder writes the core without the five; `init claude-code` then gives 92 files. doctor has no FAIL.
-- [ ] AC-2 — `./scripts/init <tool>` without `adapters/` installs, for each of the four tools, the same files as the release's
+- [x] AC-1 — `adopt` into an empty folder writes the core without the five; `init claude-code` then gives 92 files. doctor has no FAIL.
+- [x] AC-2 — `./scripts/init <tool>` without `adapters/` installs, for each of the four tools, the same files as the release's
   own; `--from` is used; the temp folder goes; without a readable `.anew-version` or tag it fails, says why and writes nothing.
-- [ ] AC-3 — `init` of the CLI and `install.sh` connect a tool in a new project with no second fetch and write the same files;
+- [x] AC-3 — `init` of the CLI and `install.sh` connect a tool in a new project with no second fetch and write the same files;
   the CLI connects a second tool later; an older release (which copies `adapters/`) still works with the new CLI.
-- [ ] AC-4 — An upgrade from v2.7.0 of an unchanged project removes the 96 files and leaves no empty folder; a changed one is
+- [x] AC-4 — An upgrade from v2.7.0 of an unchanged project removes the 96 files and leaves no empty folder; a changed one is
   kept; a project's own file under `adapters/` is untouched; the installed adapter is upgraded; a later upgrade puts nothing back.
-- [ ] AC-5 — `ci` in a project without `scripts/selftest`: green with `ci`, `ci doctor selftest`, `ci selftest` and `ANEW_SELFTEST=always`.
-- [ ] AC-6 — No document that goes into a project tells the reader to run or open one of the 96 files as if it were there.
-- [ ] AC-7 — The selftest and the CLI's tests are green on Linux; the scripts changed here run in Git Bash.
+- [x] AC-5 — `ci` in a project without `scripts/selftest`: green with `ci`, `ci doctor selftest`, `ci selftest` and `ANEW_SELFTEST=always`.
+- [x] AC-6 — No document that goes into a project tells the reader to run or open one of the 96 files as if it were there.
+- [x] AC-7 — The selftest and the CLI's tests are green on Linux; the scripts changed here run in Git Bash.
 
 ## Self-critique
 - G-1 **ANEW-0010 rejected this** ("loses the why"). The rules themselves are in `docs/`, `workflows/` and `AGENTS.md`; the
@@ -52,8 +52,8 @@ from a release's copy). They stay in the template and no longer go into a projec
 Fewer files in `docs/`, `workflows/`, `prompts/`; simplifying the selftest's support for running inside a project (backlog).
 
 ## Definition of done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green (the template has none: the full selftest)
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `.anew-dev/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green (the template has none: the full selftest)
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `.anew-dev/done/` (it becomes immutable there)
