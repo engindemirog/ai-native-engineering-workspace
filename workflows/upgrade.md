@@ -23,8 +23,8 @@ FETCH → SCRIPT → MERGE (agent) → CHECK → PR
    takes minutes, half an hour or more in Git Bash — and it is run only on a yes.
    From v2.6.0 `scripts/check.conf` may hold `inputs` lines: only a v2.6.0 or later `scripts/check` reads
    them (an older one runs `inputs <step>` as a step and goes red) — take `scripts/check` with them.
-5. **PR.** Push `chore/anew-<new tag>` and open its PR; the agent may do both when
-   you ask, never the merge: the team reviews and merges. Then delete
+5. **PR.** Push `chore/anew-<new tag>` and open its PR yourself: the agent does
+   neither, and never the merge. The team reviews and merges. Then delete
    `.git/anew-upgrade/`. **[GATE: human]**
 
 `npx @anewdev/create-anew upgrade` does FETCH and SCRIPT after a confirmation. The LTS line (`v1.24.x`) has no `scripts/upgrade`: within

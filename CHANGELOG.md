@@ -56,8 +56,8 @@ is turned around: the selftest is ANEW's product test and runs by itself in ANEW
 - `/upgrade`: `doctor` only. The selftest is offered only
   when the project itself changed one of ANEW's scripts, and run only on a yes.
 
-The VS Code extension is removed (`extensions/`): the scripts and the agent's commands do everything it did, and every
-change had to be made twice. If you installed it, uninstall it: it gets no updates, and its last version (0.7.0) still
+The VS Code extension is removed (`extensions/`): every decision made on its screens can be made with the
+scripts and the agent's commands, and every change had to be made twice. The screens themselves have no successor. If you installed it, uninstall it: it gets no updates, and its last version (0.7.0) still
 runs the selftest in **Run checks**. Approve, triage and ship are `scripts/gate` (`docs/commands.md`); the published
 `.vsix` files stay on their releases.
 
@@ -67,15 +67,17 @@ runs the selftest in **Run checks**. Approve, triage and ship are `scripts/gate`
 
 ### Upgrading
 
-- `.github/workflows/check.yml`: if your project changed the file, delete the `extension` job when merging, and drop it
-  from the branch's required checks if it is one.
+- `.github/workflows/check.yml`: behavior: − the `extension` job; intent: the doctor step's name (its `run` line is
+  unchanged). If your project changed the file, delete the job when merging, and drop it from the branch's required
+  checks if it is one.
+- `.gitignore`: − the extension's three lines.
 - `README.md`, `docs/commands.md`, `workflows/bootstrap.md`, `workflows/upgrade.md`, `prompts/bootstrap.md`,
   `adapters/codex/README.md`, `scripts/adopt` (a comment): intent: no mention of the extension.
 - `scripts/ci`: behavior: + `own_repo`; in a project `selftest` is taken out of the steps; − `owned_path`,
   `drop_owned`. The file `.git/anew-selftest-green` in a project is no longer read: delete it if you like.
-- `scripts/selftest`: behavior: + `own_repo` and the first line; cases for the above.
+- `scripts/selftest`: behavior: + `own_repo` and the first line; cases for the above; − the checks of the
+  `extension` job; + the workflow's jobs, in ANEW's own repository.
 - `scripts/doctor`: a comment only.
-- `.github/workflows/check.yml`: intent: the step's name; its `run` line is unchanged.
 - `workflows/upgrade.md`, `prompts/upgrade.md`, the adapters' `upgrade` command: intent: the evidence is a green
   doctor; the selftest is an offer.
 - `docs/ci/README.md`, `docs/commands.md`, `docs/git.md`: intent: ci is doctor and check in a project.

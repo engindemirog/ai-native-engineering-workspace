@@ -1,5 +1,5 @@
 // The release code in src/shared/release.ts (specs 0013, 0015, 0022): tags, the offer, the CHANGELOG headings,
-// scripts/upgrade's answer, the clone arguments. Moved from the VS Code extension's tests (spec 0035).
+// scripts/upgrade's answer, the clone arguments.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cloneArgs, cmpTag, DEFAULT_REPOSITORY, headings, offer, readScript, tagsFrom } from '../src/shared/release.ts';

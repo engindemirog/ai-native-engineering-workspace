@@ -1,4 +1,4 @@
-// findShell in src/shared/shell.ts. Moved from the VS Code extension's tests (spec 0035).
+// findShell in src/shared/shell.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findShell } from '../src/shared/shell.ts';

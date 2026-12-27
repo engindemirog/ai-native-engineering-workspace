@@ -2664,7 +2664,7 @@ exits 1 "adopt: refused from a configured project";  has "is not an unconfigured
 [ -z "$(ls -A "$TMP/adopt-other")" ]; report $? "adopt: … and writes nothing"
 # the template's workflow has these jobs and no other (spec 0035); a project may have its own
 if [ -f "$ROOT/.anew-dev/README.md" ]; then
-  out=$(sed -n '/^jobs:/,$p' "$ROOT/.github/workflows/check.yml" | sed -n 's/^  \([a-z]*\):$/\1/p' | tr '\n' ' ')
+  out=$(sed -n '/^jobs:/,$p' "$ROOT/.github/workflows/check.yml" | sed -n 's/^  \([A-Za-z0-9_-]*\):$/\1/p' | tr '\n' ' ')
   [ "$out" = "doctor check cli " ]; report $? "check.yml: its jobs are doctor, check and cli (got $out)"
 fi
 # the CLI's job (spec 0022): every step after the checkout runs only in the template — cli/ and
