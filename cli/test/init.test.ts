@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
-import { tmp, cli, git, makeSource, files, put } from './helpers.ts';
-import { init, detect, nextLine } from '../src/init.ts';
+import { tmp, cli, git, makeSource, files, put, REPO } from './helpers.ts';
+import { init, detect, nextLine, GENERIC } from '../src/init.ts';
 import { pick } from '../src/fetch.ts';
 import { preflight, fromProcess } from '../src/env.ts';
 import { Cancelled } from '../src/ask.ts';
@@ -66,10 +66,46 @@ test('A-1: where ANEW is: init alone refused, init <tool> connects it and makes 
   const r2 = cli(['init', '--yes', '--from', SRC], path.join(a, 'docs'));
   assert.equal(r2.code, 1, 'a subfolder of an ANEW project resolves to its top'); assert.match(r2.err, /already in/);
   assert.equal(existsSync(path.join(a, 'AGENTS.md.anew')), false, 'nothing adopted again');
-  const r3 = cli(['init', 'claude-code'], a);
+  const r3 = cli(['init', 'claude-code', '--from', SRC], a);
   assert.equal(r3.code, 0, r3.err); assert.ok(existsSync(path.join(a, '.claude', 'commands')));
   assert.equal(existsSync(path.join(a, 'claude-code')), false, 'a tool name is never a folder');
   assert.equal(lastLine(r3.out), 'Next: /bootstrap in Claude Code');
+});
+
+test('spec 0036: a project gets no adapters/, ANEW decisions, selftest, adopt or upgrade; the tool is connected from the release already fetched', () => {
+  const a = fresh('lean');
+  const r = cli(['init', '--yes', '--from', SRC, '--to', 'v9.9.0', '--tool', 'cursor'], a);
+  assert.equal(r.code, 0, r.err + r.out);
+  assert.ok(existsSync(path.join(a, '.cursor', 'commands', 'bootstrap.md')));
+  assert.doesNotMatch(r.out, /Fetching/, 'no second fetch');
+  assert.deepEqual(files(a).filter((f) => /^(adapters\/|docs\/decisions\/anew\/|scripts\/(adopt|upgrade|selftest)$)/.test(f)), []);
+  const r2 = cli(['init', 'codex', '--from', SRC], a);
+  assert.equal(r2.code, 0, r2.err + r2.out); assert.match(r2.out, /Fetching the codex adapter of ANEW v9\.9\.0/);
+  assert.ok(existsSync(path.join(a, '.agents', 'skills', 'bootstrap', 'SKILL.md')));
+});
+
+test('spec 0036: a relative --from is read from where the command runs, not from the project\'s top', () => {
+  const a = fresh('rel');
+  assert.equal(cli(['init', '--yes', '--from', SRC, '--to', 'v9.9.0'], a).code, 0);
+  const sub = path.join(a, 'docs');
+  const r = cli(['init', 'cursor', '--from', path.relative(sub, SRC)], sub);
+  assert.equal(r.code, 0, r.err + r.out); assert.ok(existsSync(path.join(a, '.cursor', 'commands')));
+});
+
+test('spec 0036: an older release (adopt copies adapters/, init takes a tool alone) still works, also with --from later (M-1)', () => {
+  const a = fresh('older');
+  const r = cli(['init', '--yes', '--from', SRC, '--to', 'v9.6.0', '--tool', 'cursor'], a);
+  assert.equal(r.code, 0, r.err + r.out); assert.ok(existsSync(path.join(a, 'adapters', 'cursor')));
+  assert.match(r.out, /Installed: old/); assert.ok(existsSync(path.join(a, '.cursor', 'commands', 'bootstrap.md')));
+  assert.equal(cli(['init', 'cursor', '--from', SRC], a).code, 0);
+});
+
+test('spec 0036: generic links its instructions, in every place they are named (M-3)', () => {
+  const a = fresh('generic');
+  const r = cli(['init', '--yes', '--from', SRC, '--to', 'v9.9.0', '--tool', 'generic'], a);
+  assert.equal(r.code, 0, r.err); assert.equal(lastLine(r.out), nextLine('generic')); assert.ok(lastLine(r.out).includes(GENERIC));
+  for (const f of ['scripts/init', 'install.sh']) assert.ok(readFileSync(path.join(REPO, f), 'utf8').includes(`GENERIC=${GENERIC}\n`), f);
+  assert.ok(existsSync(path.join(REPO, GENERIC.split('/blob/main/')[1])));
 });
 
 test('A-1 / L-7: from a subfolder of a plain repository, the repository\'s top is the target', () => {

@@ -56,6 +56,19 @@ test('AC-8: a tool by marker, like the CLI; without a terminal and without --yes
   assert.equal(y.status, 0, y.stderr + y.stdout); assert.ok(files(c).includes('AGENTS.md'));
 });
 
+test('spec 0036: --tool installs from the release, the same files as the CLI; an older release installs from the project; generic links', () => {
+  const from = ['--from', SRC.replace(/\\/g, '/')];
+  const a = repo(); const b = repo(); const c = repo(); const d = repo();
+  const i = install(['v9.9.0', '--yes', '--tool', 'claude-code', ...from], a);
+  assert.equal(i.status, 0, i.stderr + i.stdout); assert.doesNotMatch(i.stdout, /Fetching/);
+  assert.equal(cli(['init', '--yes', '--from', SRC, '--to', 'v9.9.0', '--tool', 'claude-code'], b).code, 0);
+  assert.deepEqual(files(a), files(b)); assert.ok(files(a).includes('.claude/commands/bootstrap.md')); assert.ok(!files(a).some((f) => f.startsWith('adapters/')));
+  const o = install(['v9.6.0', '--yes', '--tool', 'cursor', ...from], c);
+  assert.equal(o.status, 0, o.stderr + o.stdout); assert.match(o.stdout, /Installed: old/); assert.ok(files(c).includes('.cursor/commands/bootstrap.md'));
+  const g = install(['v9.9.0', '--yes', '--tool', 'generic', ...from], d);
+  assert.equal(g.status, 0, g.stderr); assert.match(g.stdout.trim().split('\n').pop() ?? '', /^Next: .*https:\/\/github\.com\/.*adapters\/generic\/README\.md$/);
+});
+
 test('a release without scripts/adopt, a missing tag: refused, nothing written', () => {
   const a = repo();
   const r1 = install(['v9.7.0', '--yes', '--from', SRC.replace(/\\/g, '/')], a);

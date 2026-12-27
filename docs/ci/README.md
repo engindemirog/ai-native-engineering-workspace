@@ -4,12 +4,10 @@
 writes `scripts/check.conf`). It is the same command on GitHub, GitLab, Bitbucket, Azure DevOps,
 Gitea, Jenkins, a pre-push hook or a terminal. Exit 0 = green.
 
-**In your project the selftest never starts by itself** (spec 0034). `scripts/selftest` is ANEW's test
-of its own scripts: it takes minutes (up to half an hour or more in Git Bash) and says nothing about
-your code. ci neither runs nor mentions it, whatever changed and whichever host; `ci doctor selftest`, the
-line in `check.yml`, is `doctor` in a project. Did you change one of ANEW's scripts yourself and want to
-know whether it still behaves as documented? `./scripts/selftest`, or `ANEW_SELFTEST=always ./scripts/ci`
-(any other value is refused).
+**In your project the selftest never starts by itself** (spec 0034), and `scripts/selftest` is not there (spec 0036):
+it is ANEW's test of its own scripts and says nothing about your code. ci neither runs nor mentions it, whatever
+changed and whichever host; `ci doctor selftest`, the line in `check.yml`, is `doctor` in a project.
+A copy that still has the file runs it with `ANEW_SELFTEST=always ./scripts/ci` (any other value is refused).
 
 **In ANEW's own repository** ci runs it as a third step. That repository is told by all of: `.anew-dev/`, the
 unconfigured `AGENTS.md`, and an `origin` (without one, any remote) named

@@ -54,14 +54,16 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 
 ### `scripts/adopt`
 - **What it does:** copies the ANEW core from a template copy into a project folder:
-  `AGENTS.md`, `.anew-version`, `docs/`, `workflows/`, `prompts/`, `scripts/`, `adapters/`,
+  `AGENTS.md`, `.anew-version`, `docs/`, `workflows/`, `prompts/`, `scripts/`,
   `specs/` (templates, READMEs, `backlog.md`), `.gitattributes`, `.gitignore`,
   `.github/workflows/check.yml`, `.github/pull_request_template.md`, and a three-line
   `README.md` when the project has none. Never the template's own files (`.anew-dev/`,
-  `cli/`, `install.sh`, its README, `CHANGELOG.md`, `LICENSE`, `.claude/`).
+  `cli/`, `install.sh`, its README, `CHANGELOG.md`, `LICENSE`, `.claude/`), nor what only the template
+  needs (ANEW-0014): `adapters/`, `docs/decisions/anew/`, `scripts/adopt`, `scripts/upgrade`, `scripts/selftest`.
+  **It is in the template only, not in your project.**
 - **When to use it:** once, to bring ANEW into an existing project or an empty folder — run from a
-  clone of the release tag: `<template>/scripts/adopt <project>`. Then `scripts/init`, then
-  `/bootstrap`.
+  clone of the release tag: `<template>/scripts/adopt <project>`. Then `<template>/scripts/init <tool>
+  <project>`, then `/bootstrap`.
 - **Reads / writes:** reads the template it runs from — a clean clone of a release tag, since it
   copies every file it finds in the folders; writes the core into the target. Files that exist
   are kept and named (`kept   <path> (exists)`), never overwritten or merged; a kept `AGENTS.md`,
@@ -81,7 +83,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   as `scripts/adopt` copies it, but `.anew-version`, plus each installed adapter's files where
   `scripts/init` put them — is compared with the base release's copy and the new release's:
   unchanged by the project → `replaced`, `added` or `removed`; changed by the project, left by
-  the new release → `kept`; changed by both → `merge`.
+  the new release → `kept`; changed by both → `merge`. What only the template needs (see `scripts/adopt`) is
+  removed from a project that never changed it, `kept` and named otherwise, never added.
+  **It is in the template only, not in your project.**
 - **When to use it:** on a branch `chore/anew-<tag>`, with clones of the project's base tag and
   the new tag: `<new>/scripts/upgrade <base> <project>` — the new release's own copy. Then
   `/upgrade` merges the `merge` files and writes `.anew-version` (`workflows/upgrade.md`;
@@ -100,16 +104,20 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Common mistake:** running the project's own (older) copy — run the new release's.
 
 ### `scripts/init`
-- **What it does:** installs one AI tool adapter into the repo root: `claude-code`,
-  `github-copilot`, `cursor`, `codex` or `generic`.
+- **What it does:** installs one AI tool adapter into the project: `claude-code`,
+  `github-copilot`, `cursor`, `codex` or `generic`. Your project does not hold the adapters: the tool's files come from
+  its own release (`.anew-version`), fetched by its git tag into a temp folder that is removed at the end.
 - **When to use it:** once, before `/bootstrap`; again to add or refresh an adapter.
-- **Reads / writes:** reads `adapters/<tool>/`; writes `CLAUDE.md` + `.claude/`, or `.github/`
+  `./scripts/init [--force] [--from <git url>] <tool> [<project>]`: `--from` names a mirror, a GitLab copy or a folder;
+  a release's own copy installs into the `<project>` given, without a fetch.
+- **Reads / writes:** reads `.anew-version` and the release's `adapters/<tool>/`; writes `CLAUDE.md` + `.claude/`, or `.github/`
   (`copilot-instructions.md`, `prompts/`, `agents/`, `instructions/`), or `.cursor/` (`rules/`,
   `commands/`), or `.agents/skills/` (Codex). Existing files are kept unless `--force`; `generic`
   writes nothing.
 - **Stops at:** no gate; it prints the next step (`Next: open Claude Code here and run /bootstrap`).
 - **Lite / Strict:** no difference — it runs before a mode exists.
-- **Refusal:** an unknown adapter prints `Unknown adapter: <name>` and the usage (exit 1).
+- **Refusal (exit 1):** an unknown adapter prints `Unknown adapter: <name>` and the usage; no release tag in
+  `.anew-version`; `cannot fetch <tag> from <source>` (offline, or a tag the source does not have). Nothing is written.
 - **Common mistake:** `--force` over adapter files you customized — they are overwritten.
 
 ### `scripts/doctor`
@@ -377,7 +385,7 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   or merge request description as plain text (`ANEW_DESCRIPTION_FILE`, read for fast evidence).
   Step names (`doctor`, `selftest`, `check`) run only those; in a project `selftest` is left out, and
   asked for alone it says so and is green. `ANEW_SELFTEST=always` runs the
-  selftest anywhere, whatever changed. Writes what its steps write, and, in ANEW's own repository, the selftest's green record
+  selftest wherever the file is, whatever changed (a project does not have it: skipped, with a line). Writes what its steps write, and, in ANEW's own repository, the selftest's green record
   (`.git/anew-selftest-green`, spec 0032).
 - **Stops at:** `ci: green (<n> steps)` (exit 0) or `ci: FAIL — <steps>` (exit 1).
 - **Lite / Strict:** no difference.
@@ -407,10 +415,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 
 ### `scripts/selftest`
 - **What it does:** proves that `scripts/check`, `scripts/doctor`, `scripts/residue`, `scripts/status`,
-  `scripts/gate`, `scripts/adopt`, `scripts/upgrade` and `scripts/number` behave as documented,
-  scenario by scenario.
-- **When to use it:** after changing one of ANEW's scripts yourself, when you want to know whether it still
-  behaves as documented. It tests ANEW, not your project, and takes minutes (half an hour or more in Git
+  `scripts/gate`, `scripts/adopt`, `scripts/init`, `scripts/upgrade` and `scripts/number` behave as documented,
+  scenario by scenario. **It is in the template only, not in your project.**
+- **When to use it:** when working on ANEW itself, after changing one of its scripts. It tests ANEW, not your project, and takes minutes (half an hour or more in Git
   Bash): an agent runs it only when the human asks for it or says yes. `scripts/ci` starts it in ANEW's own
   repository only (specs 0024, 0032, 0034); run directly, it always runs and records nothing.
   `--input` prints what it reads (a marker line, then one pathspec per line), then the files an
@@ -604,7 +611,7 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
 - **What it does:** finishes an upgrade to a newer ANEW release (`workflows/upgrade.md`): applies
   each CHANGELOG entry above the base, oldest first, to the files `scripts/upgrade` listed
   `merge` — behavior lists to extended scripts, intents to documents in the project's words —
-  takes new `ANEW-*` decisions, writes `.anew-version` last, one commit.
+  writes `.anew-version` last, one commit.
 - **When to use it:** after `scripts/upgrade` ran on `chore/anew-<tag>` with both releases under
   `.git/anew-upgrade/` (`npx @anewdev/create-anew upgrade` prepares all three): `/upgrade v1.32`.
 - **Reads / writes:** `prompts/upgrade.md`, both releases, the new CHANGELOG, the script's answer
@@ -631,13 +638,14 @@ command is always written `npx @anewdev/create-anew …` (or `anew …` once ins
   tag of the CLI's own version (`--to <tag>`, `--to latest`) is read with `git ls-remote --tags`
   from the template (`--from <git url>`: a mirror, a GitLab copy, a local path), cloned one commit
   deep into a temp folder, shown with its commit and the target, confirmed once; then its
-  `scripts/adopt` runs into the project and `scripts/init <tool>` connects the tool found by its
+  `scripts/adopt` runs into the project and its `scripts/init <tool> <project>` connects the tool found by its
   marker (`.claude/` or `CLAUDE.md`; `.github/copilot-instructions.md` or `.github/prompts/`;
   `.cursor/`; `.codex/` or `.agents/` — `AGENTS.md` alone marks none) or named (`--tool`, or as
   the argument). One `Next:` line: `/bootstrap` in that tool.
 - **When to use it:** once per project — an existing repository, an empty folder, or a folder
   that does not exist yet (created and `git init` after the confirmation). Where ANEW already is,
-  `npx @anewdev/create-anew init <tool>` connects another tool.
+  `npx @anewdev/create-anew init <tool>` connects another tool: it runs the project's `scripts/init`, which
+  fetches that tool's files (`--from` for another source).
 - **Reads / writes:** writes what `scripts/adopt` and `scripts/init` write (existing files kept);
   the target is the git work tree's top when run inside one. Nothing is committed; the temp
   folder always goes.
@@ -667,7 +675,7 @@ command is always written `npx @anewdev/create-anew …` (or `anew …` once ins
 - **Common mistake:** an old `npx` cache — `npx @anewdev/create-anew@latest upgrade` takes the newest CLI.
 
 ### `anew <script> [args]`
-- **What it does:** runs the project's own `./scripts/<script>` (`status`, `gate`, `doctor`, `ci`,
+- **What it does:** runs the project's own `./scripts/<script>` (`status`, `gate`, `doctor`, `init`, `ci`,
   `number`, …) in the nearest folder up holding `AGENTS.md` and `.anew-version`, with the POSIX
   shell, its exit code returned — a Windows terminal needs no `sh -c`.
 - **Refusal (exit 2):** an unknown name lists the project's scripts; outside an ANEW project it
@@ -692,13 +700,13 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 |---|---|---|---|---|
 | `npx @anewdev/create-anew init` | ANEW into a project and the tool connected | One confirmation · `Next:` | Same | Same |
 | `npx @anewdev/create-anew upgrade` | A new release on `chore/anew-<tag>` | One confirmation · `/upgrade <tag>` | Same | Same |
-| `scripts/adopt` | Bring the ANEW core into a project | Written / kept, next step | Same | Same |
-| `scripts/upgrade` | The unchanged ANEW files to a new release | Replaced / kept / merge, a summary | Same | Same |
+| `scripts/adopt` (template only) | Bring the ANEW core into a project | Written / kept, next step | Same | Same |
+| `scripts/upgrade` (template only) | The unchanged ANEW files to a new release | Replaced / kept / merge, a summary | Same | Same |
 | `scripts/init` | Install an adapter | Prints next step | Same | Same |
 | `scripts/doctor` | Workspace health; `--strict` in CI | Exit 0 / 1 | Same | Same |
 | `scripts/check` | The verification contract; `--fast` to iterate (reuses green steps); `--reuse`, `--clean` | `CHECK GREEN` / `CHECK FAILED` | Same | Same |
 | `scripts/residue` | Check leaves nothing running | `RESIDUE CLEAN` / `RESIDUE FOUND` / `RESIDUE NOT MEASURED` | Same | Same |
-| `scripts/selftest` | ANEW's scripts behave as documented; on request only — `ci` starts it in ANEW's own repository, never in a project | Pass / fail count | Same | Same |
+| `scripts/selftest` (template only) | ANEW's scripts behave as documented; `ci` starts it in ANEW's own repository | Pass / fail count | Same | Same |
 | `/bootstrap` | Adapt ANEW to the project | Language · interview · report | Sets the mode | Sets the mode |
 | `/new-feature` | Chain the segments | Each of the four gates | Chains | Refuses |
 | `/analyze` | Intent → approved spec | Spec approval | Clarify folded into draft | Clarify first |
@@ -723,5 +731,5 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 
 The same commands exist in Claude Code, Cursor, GitHub Copilot and Codex (`./scripts/init <tool>`;
 in Codex they are skills, typed `$analyze` instead of `/analyze`); any other tool uses the generic
-adapter and pastes the prompts (`adapters/generic/README.md`). How strongly each rule holds per
+adapter and pastes the prompts ([how](https://github.com/engindemirog/ai-native-engineering-workspace/blob/main/adapters/generic/README.md)). How strongly each rule holds per
 tool is the README's "How strongly is each rule held?" table.

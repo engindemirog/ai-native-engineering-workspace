@@ -4,7 +4,7 @@
 # Every ANEW file the project never changed (identical to the base release's copy) is replaced by
 # the new release's, added or removed; a file the project changed is never touched: listed "kept"
 # when the new release left it as it was, "merge" when both changed it (for /upgrade). Installed
-# adapters' files are included. .anew-version is not written and nothing is committed.
+# adapters' files are included. What only the template needs (template_only) is removed when unchanged. .anew-version is not written and nothing is committed.
 set -e
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
@@ -15,6 +15,8 @@ usage() {
   echo "<base-release> (a clone of the tag in its .anew-version) and this release: unchanged files"
   echo "are replaced, added or removed; files the project changed are kept, or listed 'merge' when"
   echo "this release changed them too — /upgrade merges those and writes .anew-version."
+  echo "What only the template needs (adapters/, docs/decisions/anew/, scripts/adopt, upgrade, selftest) is"
+  echo "removed when the project never changed it, and kept when it did."
   echo "Installed adapters (as scripts/init places them) are included. Nothing is committed."
 }
 
@@ -23,6 +25,13 @@ FILES="AGENTS.md .gitattributes .gitignore .github/workflows/check.yml .github/p
 specs/TEMPLATE.md specs/TEMPLATE-mini.md specs/backlog.md specs/active/README.md specs/done/README.md
 specs/plans/README.md specs/plans/TEMPLATE.md specs/plans/TEMPLATE-fix.md"
 DIRS="docs workflows prompts scripts adapters"
+# template_only <path>: exit 0 for what stays in the template and never goes into a project (spec 0036, ANEW-0014):
+# every tool's adapter (scripts/init installs the chosen one), ANEW's own decisions, ANEW's own test, and the
+# two scripts that run from a release's copy (the same text in scripts/adopt and scripts/upgrade; selftest checks)
+template_only() {
+  case "$1" in adapters/*|docs/decisions/anew/*|scripts/adopt|scripts/upgrade|scripts/selftest) return 0 ;; esac
+  return 1
+}
 
 case "${1:-}" in -h|--help) usage; exit 0 ;; esac
 [ $# -eq 2 ] || { usage; exit 1; }
@@ -128,6 +137,19 @@ replaced=0; added=0; removed=0; kept=0; merges=0; exe=0
 while IFS="$TAB" read -r src dst; do
   [ -n "$src" ] || continue
   n="$ROOT/$src"; b="$B/$src"; p="$T/$dst"
+  if template_only "$dst"; then
+    # not a project's any more (spec 0036): an unchanged one goes, and its folders once empty
+    [ -e "$p" ] || continue
+    if same "$p" "$b" || same "$p" "$n"; then
+      rm -f "$p"
+      echo "removed  $dst"; removed=$((removed + 1))
+      d=$(dirname "$p")
+      while [ "$d" != "$T" ] && rmdir "$d" 2>/dev/null; do d=$(dirname "$d"); done
+    else
+      echo "kept     $dst (stays in the template from now on; this one is changed: delete it if you do not need it)"; kept=$((kept + 1))
+    fi
+    continue
+  fi
   same "$p" "$n" && continue
   if [ ! -e "$p" ] && [ -d "$(dirname "$b")" ] && [ ! -d "$(dirname "$p")" ]; then
     # the base had the folder, the project removed it: nothing put back there, nothing to merge (L-3)

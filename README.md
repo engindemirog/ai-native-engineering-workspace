@@ -50,7 +50,7 @@ npx @anewdev/create-anew init     # one confirmation; existing files are kept; n
 #    Without Node (Git Bash, macOS, Linux):
 #    curl -fsSL https://raw.githubusercontent.com/engindemirog/ai-native-engineering-workspace/v2.2.1/install.sh | sh -s -- v2.2.1
 #    By hand: git clone --branch <tag> the template, then <clone>/scripts/adopt <your repo>, then
-#    ./scripts/init claude-code   (or: github-copilot | cursor | codex | generic). Or use this
+#    <clone>/scripts/init claude-code <your repo>   (or: github-copilot | cursor | codex | generic). Or use this
 #    template on GitHub; a pinned version (training): v1.24.1 (Versions and support).
 #    Later, a new release: npx @anewdev/create-anew upgrade (then /upgrade in your tool).
 
@@ -122,7 +122,7 @@ run the project's scripts through the CLI: `npx @anewdev/create-anew doctor` ins
    Then create a branch: `git switch -c chore/anew`.
 2. **Add ANEW:** `npx @anewdev/create-anew init`, from anywhere in the repository. It targets the
    repository's top folder, shows it, and asks once. It adds `AGENTS.md`, `.anew-version`,
-   `docs/`, `workflows/`, `prompts/`, `scripts/`, `adapters/`, the `specs/` templates,
+   `docs/`, `workflows/`, `prompts/`, `scripts/`, the `specs/` templates,
    `.gitattributes`, `.gitignore`, `.github/workflows/check.yml`, a PR template, and a short
    `README.md` if you have none. **Nothing of yours is overwritten** and nothing is committed.
    - A file you already have is kept. For `AGENTS.md`, `.gitignore` and `.gitattributes`, ANEW's
@@ -250,20 +250,20 @@ branch protection setting makes "no force-push" Enforced for every tool.
 |---|---|
 | `AGENTS.md` | The signpost every agent auto-loads: invariant rules, operating mode, where everything lives. Rewritten by bootstrap; invariants survive. |
 | `docs/` | Long-term memory: architecture, domain language, conventions, testing, security, git rules — templates filled at bootstrap. |
-| `docs/decisions/` | ADRs — decisions with rationale, so "why" survives the people and the sessions. The project's own decisions number from 0001; ANEW's design decisions live in `docs/decisions/anew/` (ANEW-0001 onward), so upgrades never collide with them. |
+| `docs/decisions/` | ADRs — decisions with rationale, so "why" survives the people and the sessions. The project's own decisions number from 0001; ANEW's design decisions live in `docs/decisions/anew/` (ANEW-0001 onward), in the template only: they never go into a project. |
 | `docs/roles/` | Role cards bound to responsibility, not technology: analyst, developer, reviewer, QA. Producer and verifier are never the same session. |
 | `specs/` | One spec per piece of work: intent, behavior, testable acceptance criteria (`TEMPLATE-mini.md` for behavior changes: changed + preserved criteria). `active/` → `done/` (immutable once shipped). Plans live in `specs/plans/`. |
 | `workflows/` | The processes: bootstrap, feature-development, change-request, bug-fix, refactor, incident. Steps, roles, gates, evidence — each step points to its prompt. `segments.md` defines the feature stages as stop-at-handoff segments that every adapter maps onto. |
 | `prompts/` | Reusable prompt bodies with placeholders. `prompts/recovery/` is the catalog of safe ramps (R-01…R-13) for when things go wrong. |
-| `adapters/` | Per-tool wiring. `scripts/init <tool>` installs one. |
+| `adapters/` | Per-tool wiring. `scripts/init <tool>` installs one. In the template only: a project gets the files of the tool it connects, in the tool's own place. |
 | `scripts/check` | The single verification contract: humans, agents, hooks, and CI all run this one command. Stack-specific internals live in `check.conf`, written at bootstrap. `--fast` runs only the steps tagged `[fast]` for the inner loop; a step whose declared `inputs` match its last green is reused (`--fast`, `--reuse`); only a clean full run is evidence. Reports each step's duration and the total. |
 | `scripts/doctor` | Workspace health: structure, configuration state, adapter presence, spec/plan gate consistency (`--strict` in CI), evidence hygiene warnings. |
 | `scripts/residue` | The residue test (`docs/testing.md`, Resource hygiene): runs check twice and names every process check left running, judged by its parent chain (what others start meanwhile never counts; memory is reported, not judged). Bootstrap runs it for both profiles; BUILD reruns it whenever check.conf changes. |
 | `scripts/status` | Where every piece of work stands: one row per spec with its stage, who acts next and the next step, read from the files. Warns when the build evidence is older than the code, or approved content changed after approval. Read-only; `--json` for tools. |
 | `scripts/gate` | Writes a gate decision (approve-spec, approve-plan, triage, ship) — a human's, or with `--auto` the Approvals rule's for approve-plan and triage — in the form a hand edit takes, checks it, and commits it. Only at its stage, read from `scripts/status`. |
 | `scripts/number` | The next spec or ADR number, reserved on the shared git remote as the tag `spec/NNNN` or `adr/NNNN` (any git host): two people starting work at the same time never get the same number. Every new spec and `/adr` run it. |
-| `scripts/selftest` | Proves `scripts/check`, `scripts/doctor`, `scripts/residue`, `scripts/status`, `scripts/gate`, `scripts/adopt`, `scripts/upgrade` and `scripts/number` behave as documented: every scenario in a throwaway copy outside the repo. It tests ANEW, not your project: on request only — `scripts/ci` starts it in ANEW's own repository, never in yours. |
-| `scripts/init` | Installs an adapter; keeps existing files unless `--force`. |
+| `scripts/selftest` | Proves `scripts/check`, `scripts/doctor`, `scripts/residue`, `scripts/status`, `scripts/gate`, `scripts/adopt`, `scripts/init`, `scripts/upgrade` and `scripts/number` behave as documented: every scenario in a throwaway copy outside the repo. It tests ANEW and stays in the template, as `scripts/adopt` and `scripts/upgrade` do: your project does not get them. |
+| `scripts/init` | Installs an adapter; keeps existing files unless `--force`. In a project it fetches the tool's files from the project's own release. |
 | `scripts/upgrade` | The mechanical part of an upgrade, run as the new release's copy: every ANEW file the project never changed replaced, added or removed; the rest kept, or listed to merge for `/upgrade`. |
 | `cli/`, `install.sh` | The `@anewdev/create-anew` npm package (`npx @anewdev/create-anew init` · `upgrade` · `anew <script>`) and its Node-free fallback: fetch a release by its git tag, ask once, run its own `scripts/adopt`, `scripts/upgrade` and `scripts/init`. Template-own: never copied into a project. |
 | `CHANGELOG.md` | What changed between versions of the workspace, for template users upgrading their copy. |
