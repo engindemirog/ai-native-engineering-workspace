@@ -3,8 +3,8 @@
 ```
 Read AGENTS.md and workflows/bootstrap.md. We are adapting this workspace to a real project.
 
-ANSWERS GIVEN WITH THE COMMAND (e.g. /bootstrap chat=tr docs=en mode=lite trivial=1, as the VS
-Code extension's Start screen builds it): each one is my decision at its gate — chat= and docs=
+ANSWERS GIVEN WITH THE COMMAND (e.g. /bootstrap chat=tr docs=en mode=lite trivial=1):
+each one is my decision at its gate — chat= and docs=
 answer LANGUAGE (a) and (b), mode= the operating mode (lite or strict), trivial= the
 trivial-change policy (1, 2 or 3, as numbered in 2.). Confirm them in one line, in the chat
 language, and do not ask them again. If what you find argues against a given answer (INSPECT shows

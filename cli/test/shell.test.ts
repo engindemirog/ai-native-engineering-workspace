@@ -1,6 +1,7 @@
+// findShell in src/shared/shell.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findShell } from '../src/shell.ts';
+import { findShell } from '../src/shared/shell.ts';
 
 const has = (...files: string[]) => (f: string) => files.includes(f);
 

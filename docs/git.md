@@ -41,7 +41,7 @@
   default branch; elsewhere set `ANEW_TARGET_REF` or run `./scripts/ci --base <target>`.
 
 ## CI
-- One line on any host: `./scripts/ci` (doctor --strict, selftest, check), with full history and
+- One line on any host: `./scripts/ci` (doctor --strict, check), with full history and
   the target branch fetched. GitHub: `.github/workflows/check.yml`; GitLab, a pre-push hook, a
   container, no host: `docs/ci/README.md`.
 

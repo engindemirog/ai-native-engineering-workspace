@@ -15,7 +15,8 @@ jobs:
       # scripts/ci is the same verification on every host or none (docs/ci/README.md). A pull request
       # compares with origin/<its base> (GITHUB_BASE_REF); a push with the default branch, whatever
       # its name (actions/checkout leaves no origin/HEAD). Empty on pull_request = unset.
-      - name: Workspace health and self-test (doctor --strict, then selftest)
+      # In a project this is doctor alone: the selftest tests ANEW itself and runs in ANEW's own repository only.
+      - name: Workspace health (doctor --strict)
         env:
           ANEW_TARGET_REF: ${{ github.event_name == 'push' && format('origin/{0}', github.event.repository.default_branch) || '' }}
         run: ./scripts/ci doctor selftest
@@ -29,28 +30,6 @@ jobs:
       # --fast is for the inner loop only; CI always runs the full contract (docs/testing.md).
       - name: Verification contract (skipped while scripts/check.conf does not exist — pre-bootstrap)
         run: ./scripts/ci check
-
-  extension:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: extensions/vscode
-    steps:
-      - uses: actions/checkout@v4
-      # a project that adopted ANEW (scripts/adopt) has no extensions/: the job passes without it
-      - uses: actions/setup-node@v4
-        if: hashFiles('extensions/vscode/package.json') != ''
-        with:
-          node-version: 24
-      - name: Install (dev dependencies only)
-        if: hashFiles('extensions/vscode/package.json') != ''
-        run: npm ci
-      - name: Typecheck and tests (the integration tests run the real scripts/status and scripts/gate)
-        if: hashFiles('extensions/vscode/package.json') != ''
-        run: npm test
-      - name: Package the .vsix
-        if: hashFiles('extensions/vscode/package.json') != ''
-        run: npm run package
 
   cli:
     runs-on: ubuntu-latest

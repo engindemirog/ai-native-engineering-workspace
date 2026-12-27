@@ -24,7 +24,7 @@ test('AC-10: README leads with npx @anewdev/create-anew init, then install.sh, t
   const at = (s: string) => q.indexOf(s);
   assert.ok(at('npx @anewdev/create-anew init') > 0 && at('npx @anewdev/create-anew init') < at('install.sh') && at('install.sh') < at('git clone --branch'));
   const cmds = readFileSync(path.join(REPO, 'docs', 'commands.md'), 'utf8');
-  assert.match(cmds, /## G — The ANEW CLI/);
+  assert.match(cmds, /## F — The ANEW CLI/);
   for (const f of ['README.md', 'docs/commands.md', 'cli/README.md', 'CHANGELOG.md', 'install.sh']) {
     assert.doesNotMatch(readFileSync(path.join(REPO, f), 'utf8'), FOREIGN, f);
   }
@@ -69,10 +69,22 @@ test('CB-3: no user-facing file tells anyone to type the refused package name', 
 
 test('CB-4: docs/commands.md says why the name is scoped; CHANGELOG v2.2.1 sits above v2.2.0', () => {
   const g = readFileSync(path.join(REPO, 'docs', 'commands.md'), 'utf8');
-  const sec = g.slice(g.indexOf('## G — The ANEW CLI'));
+  const sec = g.slice(g.indexOf('## F — The ANEW CLI'));
   assert.match(sec.slice(0, 800), /`@anewdev\/create-anew`[\s\S]*refused[\s\S]*`create-a-new`/);
   const log = readFileSync(path.join(REPO, 'CHANGELOG.md'), 'utf8');
   const a = log.indexOf('## v2.2.1 — '), b = log.indexOf('## v2.2.0 — ');
   assert.ok(a > 0 && a < b);
   assert.match(log.slice(a, b), /never reached npm/);
+});
+
+// Spec 0034: scripts/ci knows ANEW's own repository by its name, and only there starts the selftest. A
+// rename, or an edited AGENTS.md marker, would stop it without a word: this job does not depend on it.
+test("own_repo still recognises ANEW's own repository (this is ANEW's check: a copy made from the template deletes .anew-dev/ and cli/)", () => {
+  const url = (JSON.parse(readFileSync(path.join(REPO, 'cli', 'package.json'), 'utf8')) as { repository: { url: string } }).repository.url;
+  const [, owner, name] = /github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/.exec(url) ?? [];
+  assert.ok(name, url);
+  assert.ok(readFileSync(path.join(REPO, 'scripts', 'ci'), 'utf8').includes(`[/:]${name}$'`), `scripts/ci's own_repo does not name ${name}`);
+  assert.match(readFileSync(path.join(REPO, 'AGENTS.md'), 'utf8'), /^> \*\*STATUS: NOT CONFIGURED/m, 'the marker own_repo reads');
+  const [o, n] = (process.env.GITHUB_REPOSITORY ?? '').split('/');
+  if (o === owner) assert.equal(n, name, 'the repository was renamed: update own_repo and cli/package.json');
 });

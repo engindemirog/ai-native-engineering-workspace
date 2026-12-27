@@ -20,6 +20,8 @@ AGENTS.md invariant rules) but live here so the template's `specs/` stays empty 
 
 - Every release is an annotated tag on the commit that ships it (message: its CHANGELOG heading),
   pushed by name; its GitHub release carries the CHANGELOG entry.
+- Before the tag: `ANEW_SELFTEST=always ./scripts/ci` green at the release commit — it does not depend on ci
+  recognising this repository by its name (`own_repo`, spec 0034; `cli/`'s tests alarm on a rename).
 - `lts/1.24` starts at the v1.24.1 tag and takes fixes only (`README.md`, Versions and support).
 - A fix lands on `main` first, through its own spec. It reaches `lts/1.24` by
   `git cherry-pick -x <main commit>` in a PR with CI green. Its `.anew-dev/` hunks are dropped;

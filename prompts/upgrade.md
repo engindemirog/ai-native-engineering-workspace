@@ -7,7 +7,7 @@ INPUTS: the base release (the tag in .anew-version) and the new one, cloned unde
 .git/anew-upgrade/<tag>/; the answer of <new>/scripts/upgrade <base> ., kept in
 .git/anew-upgrade/upgrade-<new tag>.out — read the "merge" lines there, and tell me any "skipped" line (an adapter folder
 with none of ANEW's files: upgraded by hand, if installed) (do not run the script
-again: it refuses the uncommitted tree it left). No such file → stop and ask me to run Fetch again (on a clean tree:
+again: it refuses the uncommitted tree it left). No such file → stop and ask me to redo FETCH and SCRIPT, workflow steps 1-2 or `npx @anewdev/create-anew upgrade` (on a clean tree:
 the script's earlier changes discarded or stashed first). We are
 on chore/anew-<new tag>; if not, stop and say so.
 
@@ -27,7 +27,8 @@ BOUNDARIES: AGENTS.md's invariant rules stay verbatim (take the new release's wo
 the project's own content in docs/ stays its own; no application code; nothing outside the
 ANEW files the script listed and the entries name.
 
-EVIDENCE: ./scripts/doctor and ./scripts/selftest green; a table: path · what changed upstream ·
+EVIDENCE: ./scripts/doctor green (./scripts/selftest tests ANEW itself and takes minutes: offer it only when a
+"merge" path was under scripts/, run only on my yes); a table: path · what changed upstream ·
 what you did. Then write <new tag> into .anew-version and make one commit on chore/anew-<new tag>:
 "chore: ANEW <base> → <new tag>".
 

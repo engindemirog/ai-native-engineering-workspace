@@ -1,7 +1,7 @@
 // Preflight (spec 0022, Requirement 4): git and a POSIX shell before anything is downloaded. The
-// scripts are POSIX sh; on Windows the shell is Git for Windows' bash (the extension's lookup).
+// scripts are POSIX sh; on Windows the shell is Git for Windows' bash.
 import { execFileSync } from 'node:child_process';
-import { findShell } from '../../extensions/shared/shell.ts';
+import { findShell } from './shared/shell.ts';
 
 export interface EnvQuery {
   platform: NodeJS.Platform;

@@ -1,6 +1,6 @@
 // ANEW releases (specs 0013, 0015, 0022): tags, the version offer, the CHANGELOG headings,
-// scripts/upgrade's answer and the clone arguments. Pure — shared by the VS Code extension and
-// the create-anew CLI; nothing here touches the network or the disk.
+// scripts/upgrade's answer and the clone arguments. Pure: nothing here
+// touches the network or the disk.
 
 export const DEFAULT_REPOSITORY = 'engindemirog/ai-native-engineering-workspace';
 // The official template as a git URL: the CLI's default source (spec 0022, G-4: git, no host API).

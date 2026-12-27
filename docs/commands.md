@@ -34,7 +34,6 @@ Always available, outside the loop:
 | Terminal scripts | `scripts/adopt` · `scripts/upgrade` · `scripts/init` · `scripts/doctor` · `scripts/status` · `scripts/gate` · `scripts/number` · `scripts/check` · `scripts/residue` · `scripts/selftest` |
 | Request lanes | `/change` (existing behavior) · `/fix-bug` (broken behavior) · `/refactor` (structure only) |
 | Setup · record · recover | `/bootstrap` · `/upgrade` · `/adr` · `/recover` |
-| Editor (optional) | the VS Code extension (`extensions/vscode/`) — a screen over `scripts/status`, `scripts/gate`, `scripts/init`, `scripts/adopt` and `scripts/upgrade` |
 | CLI (optional, Node) | `npx @anewdev/create-anew init` · `npx @anewdev/create-anew upgrade` · `anew <script>` — fetch a release by git tag and run its `scripts/adopt`, `scripts/upgrade`, `scripts/init`; `install.sh` without Node |
 
 ## How to read this page
@@ -59,7 +58,7 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   `specs/` (templates, READMEs, `backlog.md`), `.gitattributes`, `.gitignore`,
   `.github/workflows/check.yml`, `.github/pull_request_template.md`, and a three-line
   `README.md` when the project has none. Never the template's own files (`.anew-dev/`,
-  `extensions/`, its README, `CHANGELOG.md`, `LICENSE`, `.claude/`).
+  `cli/`, `install.sh`, its README, `CHANGELOG.md`, `LICENSE`, `.claude/`).
 - **When to use it:** once, to bring ANEW into an existing project or an empty folder — run from a
   clone of the release tag: `<template>/scripts/adopt <project>`. Then `scripts/init`, then
   `/bootstrap`.
@@ -85,8 +84,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   the new release → `kept`; changed by both → `merge`.
 - **When to use it:** on a branch `chore/anew-<tag>`, with clones of the project's base tag and
   the new tag: `<new>/scripts/upgrade <base> <project>` — the new release's own copy. Then
-  `/upgrade` merges the `merge` files and writes `.anew-version` (`workflows/upgrade.md`; the
-  VS Code extension does the clones, the branch and this run).
+  `/upgrade` merges the `merge` files and writes `.anew-version` (`workflows/upgrade.md`;
+  `npx @anewdev/create-anew upgrade` does the clones, the branch and this run).
 - **Reads / writes:** reads both releases and the project; writes the replaced, added and removed
   files, and its answer to `.git/anew-upgrade/upgrade-<tag>.out` (where `/upgrade` reads the
   `merge` list). Nothing is staged or committed; `.anew-version` is left as it is. An adapter
@@ -119,7 +118,7 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   adapter presence and parity, this page's coverage, spec/plan gate consistency, twin and shipped specs, twin ADR numbers, `specs/done/` immutability,
   evidence hygiene, fast-only evidence, criterion-map names no file holds (WARN). `--strict` turns gate warnings into failures; CI runs it that way.
   `--print-base` prints only the comparison base, `base <sha>` or `none <reason>` (exit 0), for
-  `scripts/ci`'s selftest rule (spec 0024).
+  `scripts/ci`'s selftest rule in ANEW's own repository (spec 0024).
   Step prerequisites (`requires` lines in `check.conf`): runs each distinct command once and
   prints, per profile, `runnable on this machine` or `not runnable on this machine (steps: …)`
   — a WARN in every mode, also under `--strict`: it describes the machine (R-13). A malformed
@@ -360,14 +359,14 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 
 ### `scripts/ci`
 - **What it does:** the verification every CI runs, on any git host or none (spec 0021): `doctor`
-  (`scripts/doctor --strict`), `selftest`, `check` (`scripts/check` full; skipped while there is no
-  `scripts/check.conf`). The selftest runs only when a file it tests (`scripts/selftest --input`)
-  changed against doctor's comparison base (`scripts/doctor --print-base`), committed or not;
-  otherwise `ci: selftest skipped (ANEW files unchanged since <base>)`, green. A base it cannot read
-  runs it, the reason on its line (spec 0024). In an adopted project its own files (the owned section
-  of `--input`) do not count, and an input that already ran green through ci in this clone, on this
-  machine and git, is skipped: `ci: selftest skipped (green for this input @<commit>)` — not under
-  `CI`, `JENKINS_URL` or `TF_BUILD` (spec 0032). Every chosen step runs and shows its output; then
+  (`scripts/doctor --strict`) and `check` (`scripts/check` full; skipped while there is no
+  `scripts/check.conf`). In a project the selftest never starts by itself: ci neither runs nor mentions it
+  (spec 0034). In ANEW's own repository it is a third step, run only when a file it tests
+  (`scripts/selftest --input`) changed against doctor's comparison base
+  (`scripts/doctor --print-base`) or that base cannot be read (spec 0024); otherwise
+  `ci: selftest skipped (ANEW files unchanged since <base>)`, or, once green in this clone,
+  `ci: selftest skipped (green for this input @<commit>)` — not on a CI host (spec 0032). Every step that
+  applies runs and shows its output; then
   one line per step and `ci: green (<n> steps)` or `ci: FAIL — <steps>`. Wiring for any CI or a
   hook: `docs/ci/`.
 - **When to use it:** as the one command of a CI job (GitHub's `check.yml` calls it, GitLab and
@@ -376,8 +375,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Reads / writes:** `--base <ref>` names the comparison branch (`ANEW_TARGET_REF`; doctor takes
   the merge-base, and sets an exported `ANEW_BASE_REF` aside); `--description <file>` is the pull
   or merge request description as plain text (`ANEW_DESCRIPTION_FILE`, read for fast evidence).
-  Step names (`doctor`, `selftest`, `check`) run only those. `ANEW_SELFTEST=always` runs the
-  selftest whatever changed. Writes what its steps write, and the selftest's green record
+  Step names (`doctor`, `selftest`, `check`) run only those; in a project `selftest` is left out, and
+  asked for alone it says so and is green. `ANEW_SELFTEST=always` runs the
+  selftest anywhere, whatever changed. Writes what its steps write, and, in ANEW's own repository, the selftest's green record
   (`.git/anew-selftest-green`, spec 0032).
 - **Stops at:** `ci: green (<n> steps)` (exit 0) or `ci: FAIL — <steps>` (exit 1).
 - **Lite / Strict:** no difference.
@@ -409,11 +409,12 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **What it does:** proves that `scripts/check`, `scripts/doctor`, `scripts/residue`, `scripts/status`,
   `scripts/gate`, `scripts/adopt`, `scripts/upgrade` and `scripts/number` behave as documented,
   scenario by scenario.
-- **When to use it:** after changing any ANEW script, and in an upgrade. `scripts/ci` runs it when
-  its input changed (spec 0024) — in an adopted project not for its own files, and not again for an
-  input already green in this clone (spec 0032); run directly, it always runs and records nothing.
-  `--input` prints that input (a marker line, then one pathspec per line), then the owned entries
-  (a second marker, one per line).
+- **When to use it:** after changing one of ANEW's scripts yourself, when you want to know whether it still
+  behaves as documented. It tests ANEW, not your project, and takes minutes (half an hour or more in Git
+  Bash): an agent runs it only when the human asks for it or says yes. `scripts/ci` starts it in ANEW's own
+  repository only (specs 0024, 0032, 0034); run directly, it always runs and records nothing.
+  `--input` prints what it reads (a marker line, then one pathspec per line), then the files an
+  adopted project owns (a second marker, one per line), for which its fixtures hold stand-ins.
 - **Reads / writes:** copies the ANEW core into a temp dir outside the repo; writes nothing in the repo.
 - **Stops at:** `== selftest: <n> passed, <m> failed ==` (exit 1 on any failure).
 - **Lite / Strict:** no difference.
@@ -429,8 +430,7 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   greenfield flow; existing code takes the adoption flow (stack and conventions detected from the
   code, confirmed rather than asked; flag changes proposed, never imposed).
 - **When to use it:** once per project, right after `scripts/init`; rerun to revise. Answers may
-  ride on the command — `/bootstrap chat=tr docs=en mode=lite trivial=1` (the VS Code extension's
-  Start screen builds it): each is your decision at its gate, confirmed in one line and not asked
+  ride on the command — `/bootstrap chat=tr docs=en mode=lite trivial=1`: each is your decision at its gate, confirmed in one line and not asked
   again (`prompts/bootstrap.md`, "ANSWERS GIVEN WITH THE COMMAND").
 - **Reads / writes:** reads `AGENTS.md`, `prompts/bootstrap.md` and the working tree; writes
   `docs/*.md`, `scripts/check.conf`, the `Mode` and `Language` lines and the project summary in
@@ -606,7 +606,7 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
   `merge` — behavior lists to extended scripts, intents to documents in the project's words —
   takes new `ANEW-*` decisions, writes `.anew-version` last, one commit.
 - **When to use it:** after `scripts/upgrade` ran on `chore/anew-<tag>` with both releases under
-  `.git/anew-upgrade/` (the VS Code extension prepares all three): `/upgrade v1.32`.
+  `.git/anew-upgrade/` (`npx @anewdev/create-anew upgrade` prepares all three): `/upgrade v1.32`.
 - **Reads / writes:** `prompts/upgrade.md`, both releases, the new CHANGELOG, the script's answer
   in `.git/anew-upgrade/upgrade-<tag>.out`; writes the `merge`
   files and `.anew-version`, commits on `chore/anew-<tag>`. Never pushes or merges.
@@ -617,65 +617,7 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
 - **Common mistake:** copying a newer script over one the project extended — the behavior list is
   applied instead.
 
-## F — Editor: the VS Code extension
-
-### The VS Code extension (`extensions/vscode/`)
-- **What it does:** the human's part of the process on a screen, over the template's scripts:
-  - **ANEW into a project** (a folder without ANEW): **Add ANEW to this project** — the latest
-    release cloned, its `scripts/adopt` run into the open folder (existing files kept, nothing
-    committed); **New ANEW project** — a new folder, `git init`, `scripts/adopt`, one commit
-    `chore: ANEW <tag>` with the scripts executable, opened; both after a confirmation naming the
-    folder and the version;
-  - the sidebar: **+ New work**, then the work as cards (your turn · in progress · shipped), each
-    naming the decision it waits for; a waiting badge and a status bar count — all from
-    `scripts/status --json`;
-  - **start new work:** the kind (`/new-feature`, `/change`, `/fix-bug`, `/refactor`; `/analyze`
-    for a feature in strict) and a description build the command, shown first; it opens a fresh
-    Claude Code or Codex session with it in a terminal, or you copy it to any agent, in the agent's form
-    (`$new-feature` for Codex). It writes no file;
-  - **setup** (on the start screen, and a sidebar card while something is missing): each adapter
-    installed or not, as `scripts/doctor` reads it; **Install** for a missing one, after a
-    confirmation naming the files → `./scripts/init <tool>` (never `--force`; existing files kept,
-    nothing committed);
-  - **bootstrap** (until `chore/bootstrap` is merged): the phases — not started · in the agent ·
-    generated · verified · merged — read from AGENTS.md and git; the chat and document languages,
-    the mode and the trivial-change policy answered on the screen and carried in `/bootstrap`;
-    **Run doctor** (read-only); **Push and open PR** of `chore/bootstrap` after a confirmation,
-    never the merge; merged on the remote but not pulled, it names the pull; **Start over** resets a
-    start that went nowhere;
-  - **upgrade** (a bootstrapped project, a newer release): the phases — available · in the agent ·
-    upgraded · verified · merged — read from `.anew-version` and git; on `v1.24.x` (no
-    `scripts/upgrade` on that line) the latest only as an explicit choice; **Fetch and prepare** after a confirmation (both
-    releases into `.git/anew-upgrade/`, `chore/anew-<tag>`, the new release's `scripts/upgrade`);
-    `/upgrade <tag>` with Copy and Continue; **Run checks** (doctor, then selftest); **Push and open
-    PR**, never the merge;
-  - **approve spec / plan** (ANALYZE, PLAN human): the file as cards; Approve after the full file
-    was opened → `scripts/gate approve-spec|approve-plan NNNN`;
-  - **triage** (REVIEW, VERIFY, an open investigate): paste the reviewer's report; it is split
-    into findings, each decided real · noise · defer · investigate (none chosen for you); a missed
-    finding is added by hand; the table is previewed → `scripts/gate triage NNNN --review|--verify`.
-    A defer's `specs/backlog.md` entry is appended first, shown in the preview, left uncommitted;
-  - **ship** (SHIP): criteria with their proof from the plan, the DoD, the evidence, the rounds →
-    `scripts/gate ship NNNN`; then **Push and open PR**, after a confirmation naming branch and
-    remote (`git push -u`, `gh pr create --fill`), or the two commands to copy. Never a merge;
-  - **the agent's next step** (a row at PLAN, BUILD, FIX ROUND, REVIEW or VERIFY, and after each
-    decision): the command that continues it (`/plan`, `/build`, `/review`, `/verify NNNN`, in
-    the agent's form) with Copy, and **Continue in Claude Code** or **in Codex** under Start's
-    rule — a fresh session; the chat that asked for the decision is not told of it.
-- **When to use it:** when you follow the work in VS Code rather than the terminal.
-- **Reads / writes:** reads what `scripts/status` and the spec and plan files say; every decision
-  is one `scripts/gate` call, every install one `scripts/init` call; the only file it writes itself
-  is a defer's backlog entry. A pasted
-  report lives only in the open screen. No state of its own.
-- **Stops at:** Approve appears only after "Open the full file" has opened the file: the decision
-  is on the file, not the summary.
-- **Lite / Strict:** no difference (gate's own rules apply).
-- **Refusal:** gate's message, unchanged; without a POSIX shell (Git for Windows' `bash.exe`, or
-  the setting `anew.shell`) it reads and writes nothing and says so.
-- **Common mistake:** expecting it to drive the agent — it opens a session with your command and
-  shows the next step on every row that waits for the agent; the agent's segments and their stops are unchanged.
-
-## G — The ANEW CLI: `@anewdev/create-anew` and `install.sh`
+## F — The ANEW CLI: `@anewdev/create-anew` and `install.sh`
 
 The CLI fetches, asks and calls the release's own scripts — `scripts/adopt`, `scripts/upgrade`,
 `scripts/init`; it holds no gate, status or doctor logic of its own. Needs Node ≥ 20, git and a
@@ -756,7 +698,7 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 | `scripts/doctor` | Workspace health; `--strict` in CI | Exit 0 / 1 | Same | Same |
 | `scripts/check` | The verification contract; `--fast` to iterate (reuses green steps); `--reuse`, `--clean` | `CHECK GREEN` / `CHECK FAILED` | Same | Same |
 | `scripts/residue` | Check leaves nothing running | `RESIDUE CLEAN` / `RESIDUE FOUND` / `RESIDUE NOT MEASURED` | Same | Same |
-| `scripts/selftest` | ANEW's scripts behave as documented (through `ci`: when its input changed; outside CI, not again once green) | Pass / fail count | Same | Same |
+| `scripts/selftest` | ANEW's scripts behave as documented; on request only — `ci` starts it in ANEW's own repository, never in a project | Pass / fail count | Same | Same |
 | `/bootstrap` | Adapt ANEW to the project | Language · interview · report | Sets the mode | Sets the mode |
 | `/new-feature` | Chain the segments | Each of the four gates | Chains | Refuses |
 | `/analyze` | Intent → approved spec | Spec approval | Clarify folded into draft | Clarify first |

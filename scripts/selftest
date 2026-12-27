@@ -3,12 +3,11 @@
 # behave as documented.
 # Every scenario runs in a throwaway copy of this workspace in a temp dir OUTSIDE the repo
 # (docs/testing.md, Evidence policy), asserts on the real output and exit code, and is deleted.
-# Exit 0 = all scenarios pass, exit 1 = at least one failed. Through scripts/ci it runs when its
-# input (INPUT below) changed against the comparison base (spec 0024); run directly, always.
-# In an adopted project the project's own files (OWNED) do not start it, and an input that already ran
-# green in this clone does not run again (spec 0032).
+# Exit 0 = all scenarios pass, exit 1 = at least one failed. It tests ANEW, not a project: scripts/ci starts
+# it in ANEW's own repository only (own_repo; spec 0034), when its input (INPUT below) changed against the
+# comparison base (spec 0024) and has not run green in this clone (spec 0032). Run directly, it always runs.
 # --input: prints INPUT (a marker line, then one pathspec per line), then OWNED (a second marker line,
-# then one entry per line), and exits — scripts/ci reads it.
+# then one entry per line), and exits — scripts/ci reads INPUT.
 set -u
 # INPUT (spec 0024): every workspace file the selftest copies or reads — the one definition. The
 # fixtures below are built from it; scripts/ci compares it with the comparison base. A new read of
@@ -20,13 +19,13 @@ specs/active/README.md specs/done/README.md specs/plans/README.md specs/plans/TE
 # (spec 0027). The project's scripts/check.conf is left out: its steps need the project's code, which no
 # fixture holds, and the template has none — so every fixture is what it is in the template.
 input_files() { ( cd "$1" && git ls-files --cached --others --exclude-standard -- $INPUT ) | grep -v -x 'scripts/check\.conf'; }
-# OWNED (spec 0032): the input files an adopted project owns — scripts/ci leaves them out of its trigger
-# there, and every fixture holds a stand-in for them (standins), so their content changes no result.
+# OWNED (spec 0032): the input files an adopted project owns — every fixture holds a stand-in for them
+# (standins), so their content changes no result.
 # An entry is a file, a folder ending in /, or ! before either: kept as ANEW's (a keep entry wins).
 OWNED='README.md CHANGELOG.md specs/backlog.md scripts/check.conf docs/architecture.md docs/domain.md
 docs/conventions.md docs/testing.md docs/security.md docs/git.md docs/decisions/ !docs/decisions/anew/
 !docs/decisions/README.md !docs/decisions/TEMPLATE.md'
-# owned_path <path> <entry>…: exit 0 when the path is owned (the same text in scripts/ci; selftest checks)
+# owned_path <path> <entry>…: exit 0 when the path is owned
 owned_path() {
   op_p=$1; shift; op_r=1
   for op_e in "$@"; do
@@ -61,6 +60,16 @@ if [ -n "${ANEW_SELFTEST_ACTIVE:-}" ]; then echo "selftest: selftest inside self
 ANEW_SELFTEST_ACTIVE=1; export ANEW_SELFTEST_ACTIVE
 case $0 in */*) _d=${0%/*} ;; *) _d=. ;; esac
 ROOT=$(CDPATH= cd -- "$_d/.." && pwd)
+# own_repo: exit 0 in ANEW's own repository (spec 0034) — .anew-dev/, an unconfigured AGENTS.md, and an origin
+# (else any remote) named as ANEW's. Everything else, a template copy or a bootstrapped clone too, is a project,
+# where the selftest never starts by itself (the same text in scripts/ci and scripts/selftest; selftest checks)
+own_repo() {
+  [ -f "$ROOT/.anew-dev/README.md" ] && grep -q '^> \*\*STATUS: NOT CONFIGURED' "$ROOT/AGENTS.md" 2>/dev/null || return 1
+  or_u=$(git -C "$ROOT" config --get-all remote.origin.url 2>/dev/null) \
+    || or_u=$(git -C "$ROOT" config --get-regexp '^remote\..*\.url$' 2>/dev/null) || return 1
+  printf '%s\n' "$or_u" | tr 'A-Z' 'a-z' | sed -e 's|/*$||' -e 's|\.git$||' | grep -q '[/:]ai-native-engineering-workspace$'
+}
+own_repo || echo "selftest: this tests ANEW's own scripts, not your project — it takes minutes"
 passed=0
 failed=0
 tmpl_ver=0; tmpl_scan=0   # the template-only checks that ran (AC-8 of spec 0024); never from the caller
@@ -1040,7 +1049,7 @@ GREEN="- CHECK GREEN (full, 1 steps, 1 s) @$BASE"
 # the shared remote; $H is a full clone of it. No host variable is set unless a case sets one. ---
 echo "== host-neutral (spec 0021) =="
 reset
-HB="$TMP/hn.git"; H="$TMP/hn"
+HB="$TMP/ai-native-engineering-workspace.git"; H="$TMP/hn"   # named as ANEW's: own_repo (spec 0034)
 git init -q --bare "$HB"
 git -C "$W" push -q "$HB" HEAD:refs/heads/main
 git -C "$HB" symbolic-ref HEAD refs/heads/main
@@ -1214,10 +1223,10 @@ git -C "$CI" init -q; git -C "$CI" add -A; git -C "$CI" -c user.name=selftest -c
 git -C "$CI" -c user.name=selftest -c user.email=selftest@example.invalid commit -q --allow-empty -m two
 run sh "$CI/scripts/ci"
 exits 0 "ci: every step green"; has "ci: doctor ok" "… doctor ran"; has "doctor-args: --strict" "… with --strict"
-has "ci: selftest ok" "… selftest ran"; has "ci: check skipped (no scripts/check.conf — pre-bootstrap)" "… check skipped before bootstrap"
-has "ci: green (3 steps)" "… and the result line"
+hasnt "selftest" "… the selftest neither runs nor is mentioned: no remote, a project (spec 0034)"; has "ci: check skipped (no scripts/check.conf — pre-bootstrap)" "… check skipped before bootstrap"
+has "ci: green (2 steps)" "… and the result line"
 run env STUB_doctor=1 sh "$CI/scripts/ci"
-exits 1 "ci: a failing doctor"; has "ci: FAIL — doctor" "… named in the result"; has "ci: selftest ok" "… and the later steps still ran"
+exits 1 "ci: a failing doctor"; has "ci: FAIL — doctor" "… named in the result"; has "ci: check skipped" "… and the later steps still ran"
 printf '%s\n' 'step: x' > "$CI/scripts/check.conf"
 run env STUB_check=1 sh "$CI/scripts/ci" check
 exits 1 "ci check: a failing check"; has "ci: FAIL — check" "… named"; hasnt "doctor-args" "step arguments run only those steps"
@@ -1234,7 +1243,7 @@ has "desc=$TMP/d.txt" "ci --description: the file is handed to doctor"
 # missing guard at once instead of recursing
 cp "$ROOT/scripts/selftest" "$CI/scripts/selftest"; mkdir -p "$TMP/nomk"
 printf '%s\n' '#!/bin/sh' 'exit 1' > "$TMP/nomk/mktemp"; chmod +x "$TMP/nomk/mktemp"
-run env PATH="$TMP/nomk:$PATH" sh "$CI/scripts/ci" selftest
+run env ANEW_SELFTEST=always PATH="$TMP/nomk:$PATH" sh "$CI/scripts/ci" selftest
 has "selftest inside selftest — refused" "a selftest inside a selftest refuses"; hasnt "mktemp failed" "… before it starts"
 m=$(git -C "$ROOT" ls-files -s scripts/ci | cut -c1-6); [ "$m" = 100755 ]; report $? "scripts/ci is committed executable (100755, got '$m')"
 # AC-2 through ci: a shipped spec edited on a branch, no host variable
@@ -1246,12 +1255,15 @@ exits 1 "ci doctor: a shipped spec edited on a branch, no host"; has "ci: FAIL �
 
 # --- the selftest rule (spec 0024, AC-1, AC-2, AC-4, AC-5): the real ci and doctor in the clone
 # with a remote; its selftest is a stub that answers --input with the real script and otherwise
-# only says it ran. The stub is committed on main, so it is part of every base below. ---
+# only says it ran. The stub is committed on main, so it is part of every base below; so is what makes
+# the clone ANEW's own repository (own_repo, spec 0034): .anew-dev/ and an unconfigured AGENTS.md. ---
 echo "== ci: the selftest rule (spec 0024) =="
 git -C "$H" checkout -q -f main
 cp "$H/scripts/selftest" "$H/scripts/selftest.real"
 printf '%s\n' '#!/bin/sh' '[ "${1:-}" = --input ] && exec sh "$(dirname "$0")/selftest.real" --input' \
   'echo selftest-ran; exit ${STUB_st:-0}' > "$H/scripts/selftest"
+own34() { mkdir -p "$1/.anew-dev"; echo '# ANEW development' > "$1/.anew-dev/README.md"; printf '%s\n' '# AGENTS.md' '> **STATUS: NOT CONFIGURED.** fixture' > "$1/AGENTS.md"; }
+own34 "$H"
 hcommit "selftest stub"; git -C "$H" push -q origin main
 git -C "$H" checkout -q -b st main
 hput src/app.txt 'application code'; hcommit "app change"
@@ -1287,12 +1299,6 @@ run env ANEW_TARGET_REF=nosuch sh "$H/scripts/ci" selftest
 has "selftest-ran" "ci selftest: a target that is not a commit runs it"; has "ran: no comparison base — target 'nosuch' cannot be resolved" "… said"
 run env ANEW_BASE_REF=nosuch sh "$H/scripts/ci" selftest
 has "selftest-ran" "ci selftest: an ANEW_BASE_REF that is not a commit runs it"; has "ran: no comparison base — base ref 'nosuch' cannot be resolved" "… said"
-rm -rf "$TMP/st-nr"; cp -R "$H" "$TMP/st-nr"; git -C "$TMP/st-nr" remote remove origin
-run sh "$TMP/st-nr/scripts/ci" selftest
-has "selftest-ran" "ci selftest: no remote runs it"; has "ran: no comparison base — no comparison branch: no shared remote" "… said"
-rm -rf "$TMP/st-ng"; cp -R "$H" "$TMP/st-ng"; rm -rf "$TMP/st-ng/.git"
-run sh "$TMP/st-ng/scripts/ci" selftest
-has "selftest-ran" "ci selftest: no git runs it"; has "ran: no comparison base — not a git work tree" "… said"
 git clone -q -c core.autocrlf=false --depth 1 "file://$HB" "$TMP/st-sh" 2>/dev/null
 run sh "$TMP/st-sh/scripts/ci" selftest
 has "selftest-ran" "ci selftest: a depth-1 clone runs it"; has "ran: no comparison base — shallow clone" "… said"
@@ -1311,10 +1317,11 @@ run env PATH="$TMP/gitfail:$PATH" sh "$H/scripts/ci" selftest
 has "selftest-ran" "ci selftest: a failing git diff runs it"; has "ran: cannot diff against" "… said"
 run sh "$H/scripts/ci" doctor
 hasnt "ci: selftest" "ci doctor: no selftest line when the selftest is not chosen"
-# --- spec 0032: in an adopted project the project's own files (OWNED) do not start the selftest, and an
-# input that already ran green through ci in this clone does not run again. $H is an adopted project
-# (no .anew-dev/). A stub on main forwards --input to the real script and counts its real runs. ---
-echo "== ci: owned files and the green record (spec 0032) =="
+run sh "$H/scripts/ci"
+has "ci: doctor" "ci: in ANEW's own repository the default steps are doctor"; has "ci: selftest" "… selftest"; has "ci: check skipped" "… and check"
+# --- spec 0032: an input that already ran green through ci in this clone does not run again. $H is ANEW's
+# own repository here (spec 0034). A stub on main forwards --input to the real script and counts its real runs. ---
+echo "== ci: the green record (spec 0032) =="
 git -C "$H" checkout -q -f main; git -C "$H" clean -qfd
 printf '%s\n' '#!/bin/sh' '[ "${1:-}" = --input ] && exec sh "$(dirname "$0")/selftest.real" --input' \
   'echo run >> "$ST32N"; [ -z "${ST32W:-}" ] || echo during > "$(dirname "$0")/../$ST32W"' \
@@ -1326,41 +1333,22 @@ git -C "$H" commit -q --allow-empty -m "start: on the target itself the base is 
 ST32N=$TMP/st32.n; export ST32N; : > "$ST32N"
 rec32=$(git -C "$H" rev-parse --git-path anew-selftest-green); case $rec32 in /*|[A-Za-z]:*) ;; *) rec32=$H/$rec32 ;; esac
 rm -f "$rec32"
-runs32() { n32=0; while IFS= read -r _l; do n32=$((n32 + 1)); done < "$ST32N"; printf %s "$n32"; }
 ci32() { run sh "$H/scripts/ci" "$@" selftest; }
-# the owned entries are the same text in ci and in the selftest
 fnof() { sed -n -e "/^$1() {\$/,/^}/p" -e "/^$1() { .*}\$/p" "$ROOT/scripts/$2"; }
-fnof owned_path ci > "$TMP/op-ci"; fnof owned_path selftest > "$TMP/op-st"
-out=$(diff "$TMP/op-ci" "$TMP/op-st"); [ -s "$TMP/op-ci" ] && [ -z "$out" ]; report $? "owned: ci's and the selftest's owned_path are the same text"
-# AC-1: each owned kind alone is skipped against the base; ANEW's part of docs/decisions/ is not owned
-for p in README.md CHANGELOG.md specs/backlog.md docs/testing.md docs/decisions/0009-ours.md scripts/check.conf; do
-  hput "$p" 'the project changed this'
-  ci32; has "ci: selftest skipped (ANEW files unchanged since" "owned: $p alone leaves the selftest skipped"
-  git -C "$H" checkout -q -- . 2>/dev/null; git -C "$H" clean -qfd
-done
-for p in docs/decisions/anew/ANEW-0099-x.md docs/decisions/README.md docs/decisions/TEMPLATE.md docs/x.md; do
-  hput "$p" 'x'
-  ci32; has "changed: $p" "owned: $p is ANEW's — it runs the selftest"
-  git -C "$H" checkout -q -- . 2>/dev/null; git -C "$H" clean -qfd
-done
-[ "$(runs32)" -eq 4 ]; report $? "owned: … the stub ran only for ANEW's files ($(runs32) of 4)"
-# a committed rename of an ANEW file to an owned path: the ANEW file is gone — it runs (no rename detection)
-git -C "$H" mv docs/decisions/README.md docs/decisions/0010-index.md; hcommit "rename"
-ci32; has "selftest-ran" "owned: an ANEW file renamed to an owned path runs it"; has "changed: docs/decisions/README.md" "… naming the ANEW file"
+# in ANEW's own repository a file a project would own counts
+hput README.md 'changed in the template'
+ci32; has "changed: README.md" "input: in ANEW's own repository README.md runs the selftest"
+git -C "$H" checkout -q -- README.md
+# a committed rename out of the input: the ANEW file is gone — it runs (no rename detection)
+git -C "$H" mv docs/decisions/README.md notes-index.md; hcommit "rename"
+ci32; has "selftest-ran" "input: an ANEW file renamed out of the input runs it"; has "changed: docs/decisions/README.md" "… naming the ANEW file"
 git -C "$H" reset -q --hard HEAD~1
-# AC-1: in the template (.anew-dev/README.md in the base) an owned file still counts
-git -C "$H" checkout -q -b tmain main; hput .anew-dev/README.md '# ANEW development'; hcommit "template"; git -C "$H" push -q origin tmain
-git -C "$H" checkout -q -b t32 tmain; git -C "$H" commit -q --allow-empty -m start; hput README.md 'changed in the template'
-ci32 --base origin/tmain; has "changed: README.md" "owned: in the template README.md runs the selftest"
 git -C "$H" checkout -q -f s32; git -C "$H" clean -qfd; rm -f "$rec32"; : > "$ST32N"
 # AC-3: the green record
 hput scripts/y.sh 'echo y'; hcommit "a script"
 ci32; has "selftest-ran" "record: a changed input runs the selftest"; has "ci: selftest ok" "… green"
 [ -f "$rec32" ]; report $? "… and the green run is recorded under the git directory"
 ci32; hasnt "selftest-ran" "record: the same input again is not run"; has "ci: selftest skipped (green for this input @$(git -C "$H" rev-parse --short HEAD))" "… said, with the commit"
-hput README.md 'the project changed this'
-ci32; has "green for this input" "record: an owned file changed after the green run — still skipped"
-git -C "$H" checkout -q -- README.md
 hput scripts/y.sh 'echo y2'
 ci32; has "selftest-ran" "record: a modified input file runs it"
 git -C "$H" add scripts/y.sh
@@ -1410,6 +1398,7 @@ S32="$TMP/sub32"; rm -rf "$S32"; mkdir -p "$S32/ws"; ( cd "$H" && git archive HE
 cp "$H/scripts/selftest.real" "$S32/ws/scripts/selftest.real"
 mkdir -p "$S32/scripts"; printf 'decoy\n' > "$S32/scripts/y.sh"
 git -C "$S32" init -q; git -C "$S32" config core.autocrlf false
+git -C "$S32" remote add origin https://example.invalid/x/ai-native-engineering-workspace.git
 git -C "$S32" add -A; git -C "$S32" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm sub
 b32=$(git -C "$S32" rev-parse HEAD)
 printf 'echo a\n' > "$S32/ws/scripts/y.sh"
@@ -1432,19 +1421,99 @@ r=""; for f in README.md docs/testing.md docs/domain.md; do
 # the shared remote's main as it was before this section
 unset ST32N
 git -C "$H" checkout -q -f main; git -C "$H" reset -q --hard HEAD~1; git -C "$H" push -q -f origin main
-git -C "$H" push -q origin --delete tmain 2>/dev/null; git -C "$H" branch -q -D s32 t32 tmain; rm -f "$rec32"
+git -C "$H" branch -q -D s32; rm -f "$rec32"
 # the shared remote's main as it was: later cases count from main~1
 git -C "$H" checkout -q -f main; git -C "$H" reset -q --hard HEAD~1; git -C "$H" push -q -f origin main
+# --- spec 0034: in a project the selftest never starts by itself. A project with its own remote; doctor
+# and the selftest are stubs, the selftest's counts its runs. ---
+echo "== ci: a project never starts the selftest (spec 0034) =="
+fnof own_repo ci > "$TMP/or-ci"; fnof own_repo selftest > "$TMP/or-st"
+out=$(diff "$TMP/or-ci" "$TMP/or-st"); [ -s "$TMP/or-ci" ] && [ -z "$out" ]; report $? "own_repo: ci's and the selftest's are the same text"
+PJB="$TMP/shop.git"; PJ="$TMP/pj"; git init -q --bare "$PJB"; git -C "$PJB" symbolic-ref HEAD refs/heads/main
+git clone -q -c core.autocrlf=false "$HB" "$PJ" 2>/dev/null
+git -C "$PJ" config core.autocrlf false; git -C "$PJ" config user.name selftest; git -C "$PJ" config user.email selftest@example.invalid
+git -C "$PJ" remote set-url origin "$PJB"
+cp "$ROOT/scripts/selftest" "$PJ/scripts/selftest.real"; cp "$PJ/scripts/doctor" "$PJ/scripts/doctor.real"
+printf '%s\n' '#!/bin/sh' '[ "${1:-}" = --input ] && exec sh "$(dirname "$0")/selftest.real" --input' \
+  'echo run >> "$ST34N"; echo selftest-ran; exit ${STUB_st:-0}' > "$PJ/scripts/selftest"
+printf '%s\n' '#!/bin/sh' 'echo doctor-ran' > "$PJ/scripts/doctor"
+git -C "$PJ" add -A; git -C "$PJ" commit -qm stubs; git -C "$PJ" push -q origin main; git -C "$PJ" remote set-head origin main
+ST34N=$TMP/st34.n; export ST34N
+# quiet34 <dir> <case>: ci, and what every check.yml calls: green, the selftest neither run nor mentioned
+quiet34() {
+  for a34 in "" "doctor selftest"; do
+    : > "$ST34N"; run sh "$1/scripts/ci" $a34
+    q34=1; case $out in *selftest*) ;; *doctor-ran*) [ ! -s "$ST34N" ] && [ "$rc" -eq 0 ] && q34=0 ;; esac
+    report $q34 "project: $2 — ci${a34:+ $a34} neither runs nor names the selftest"
+  done
+}
+quiet34 "$PJ" "nothing changed, on main"
+git -C "$PJ" checkout -q -b w34
+for p in src/app.txt .gitignore .github/workflows/deploy.yml AGENTS.md docs/my-api.md docs/domain.md scripts/status; do
+  case $p in */*) mkdir -p "$PJ/${p%/*}" ;; esac
+  echo 'the project changed this' >> "$PJ/$p"; git -C "$PJ" add -A; git -C "$PJ" commit -qm "$p"
+  quiet34 "$PJ" "$p changed on the branch"
+done
+rm "$PJ/scripts/number"; quiet34 "$PJ" "an ANEW script deleted"; git -C "$PJ" checkout -q -- scripts/number
+CI=true; export CI; quiet34 "$PJ" "a CI host"; unset CI
+git clone -q -c core.autocrlf=false --depth 1 "file://$PJB" "$TMP/pj-sh" 2>/dev/null; quiet34 "$TMP/pj-sh" "a depth-1 clone"
+cp -R "$PJ" "$TMP/pj-nr"; git -C "$TMP/pj-nr" remote remove origin; quiet34 "$TMP/pj-nr" "no remote"
+cp -R "$TMP/pj-nr" "$TMP/pj-ng"; rm -rf "$TMP/pj-ng/.git"; quiet34 "$TMP/pj-ng" "no git"
+# the real doctor's words too
+cp "$PJ/scripts/doctor.real" "$PJ/scripts/doctor"; : > "$ST34N"; run sh "$PJ/scripts/ci" doctor selftest
+has "== ANEW doctor ==" "project: with the real doctor"; hasnt "selftest" "… no word of the selftest"; [ ! -s "$ST34N" ]; report $? "… nor a run"
+git -C "$PJ" checkout -q -- scripts/doctor
+# asked for alone: one line; always: runs, green and red
+: > "$ST34N"; run sh "$PJ/scripts/ci" selftest
+exits 0 "project: ci selftest alone"; has "ci: the selftest tests ANEW itself, not this project — not run" "… says why in one line"; [ ! -s "$ST34N" ]; report $? "… and runs nothing"
+run env ANEW_SELFTEST=always sh "$PJ/scripts/ci"
+exits 0 "project: ANEW_SELFTEST=always"; has "selftest-ran" "… runs it"; has "ci: selftest ok" "… and says so"
+run env ANEW_SELFTEST=always STUB_st=1 sh "$PJ/scripts/ci" doctor selftest
+exits 1 "project: ANEW_SELFTEST=always, a red selftest"; has "ci: FAIL — selftest" "… makes ci red"
+run env ANEW_SELFTEST=yes sh "$PJ/scripts/ci"; exits 2 "project: ANEW_SELFTEST=yes is refused"
+# AC-2: a template copy (.anew-dev/, an unconfigured AGENTS.md) is told by its remote
+TC="$TMP/tc34"; cp -R "$PJ" "$TC"; own34 "$TC"
+quiet34 "$TC" "a template copy under its own remote"
+git -C "$TC" remote add upstream https://github.com/engindemirog/ai-native-engineering-workspace.git
+quiet34 "$TC" "… with ANEW as upstream"
+git -C "$TC" remote remove upstream
+cp -R "$TC" "$TMP/tc-nr"; git -C "$TMP/tc-nr" remote remove origin; quiet34 "$TMP/tc-nr" "a template copy without a remote"
+rm -rf "$TMP/tc-nr/.git"; quiet34 "$TMP/tc-nr" "a template copy without git (a downloaded archive)"
+for u in https://github.com/engindemirog/ai-native-engineering-workspace https://github.com/someone/ai-native-engineering-workspace.git \
+  git@github.com:engindemirog/AI-Native-Engineering-Workspace.git ssh://git@github.com/engindemirog/ai-native-engineering-workspace/; do
+  git -C "$TC" remote set-url origin "$u"; run sh "$TC/scripts/ci" selftest
+  has "selftest-ran" "own_repo: $u is ANEW's own"
+done
+for u in https://github.com/someone/my-ai-native-engineering-workspace.git https://github.com/ai-native-engineering-workspace/shop.git; do
+  git -C "$TC" remote set-url origin "$u"; run sh "$TC/scripts/ci" selftest
+  has "not this project" "own_repo: $u is a project"
+done
+git -C "$TC" remote set-url origin https://github.com/engindemirog/ai-native-engineering-workspace.git
+git -C "$TC" remote rename origin anew 2>/dev/null; run sh "$TC/scripts/ci" selftest; has "selftest-ran" "own_repo: without an origin, any remote named so counts"
+git -C "$TC" remote rename anew origin 2>/dev/null
+echo '# AGENTS.md — configured' > "$TC/AGENTS.md"; quiet34 "$TC" "a bootstrapped clone of ANEW"
+# run directly: the first line says what it tests, in a project only (a failing mktemp ends it there)
+n34() { run env ANEW_SELFTEST_ACTIVE= PATH="$TMP/nomk:$PATH" sh "$TC/scripts/selftest.real"; }
+n34; has "selftest: this tests ANEW's own scripts, not your project" "selftest run directly in a project says what it tests"; has "mktemp failed" "… and starts"
+own34 "$TC"; n34; hasnt "not your project" "… not in ANEW's own repository"; has "mktemp failed" "… which starts too"
+git -C "$TC" remote set-url origin "$PJB"; n34; has "not your project" "… and in a template copy it does"
+unset ST34N
 # AC-7: the rule is written where ci and the selftest are described; no "runs on every CI run" left
 for fl in "docs/commands.md|ci: selftest skipped (ANEW files unchanged since <base>)" "docs/commands.md|ANEW_SELFTEST=always" \
           "docs/ci/README.md|ci: selftest skipped (ANEW files unchanged since <base>)" "docs/ci/README.md|ANEW_SELFTEST=always" \
           "docs/commands.md|ci: selftest skipped (green for this input @<commit>)" "docs/ci/README.md|ci: selftest skipped (green for this input @<commit>)" \
-          "docs/ci/README.md|Your own files do not start it" \
-          "workflows/upgrade.md|the selftest run directly always runs" "CHANGELOG.md|ANEW_SELFTEST=always"; do
+          "docs/ci/README.md|In your project the selftest never starts by itself" "docs/commands.md|In a project the selftest never starts by itself" \
+          "workflows/upgrade.md|run only on a yes" "prompts/upgrade.md|run only on my yes" "CHANGELOG.md|ANEW_SELFTEST=always"; do
   f=${fl%%|*}; t=${fl#*|}; out=$f
   # CHANGELOG.md is the template's own (never adopted): checked in the template only (.anew-dev/)
   [ "$f" = CHANGELOG.md ] && [ ! -f "$ROOT/.anew-dev/README.md" ] && continue; grep -qF -- "$t" "$ROOT/$f"; report $? "selftest rule: $f says '$t'"
 done
+# spec 0034: no upgrade text asks a project's agent for a green selftest (CHANGELOG: its own rules section, template only)
+out=$(grep -rnE 'scripts/selftest`? green' "$ROOT/workflows" "$ROOT/prompts" "$ROOT/adapters")
+[ -z "$out" ]; report $? "upgrade: no text asks for a green selftest"
+if [ -f "$ROOT/.anew-dev/README.md" ]; then
+  out=$(sed -n '/^## How to upgrade$/,/^## v/p' "$ROOT/CHANGELOG.md"); has "takes minutes" "upgrade: CHANGELOG's How to upgrade says what the selftest costs"; hasnt "then tells you" "… and does not send you to it"
+fi
 # README.md is the project's in an adopted project (spec 0032, OWNED): read in the template only
 if [ -f "$ROOT/.anew-dev/README.md" ]; then rd=$ROOT/README.md; else rd=$ROOT/docs/commands.md; fi
 out=$(grep -nE 'CI runs it after doctor|Runs in CI\.|Runs in CI next to doctor' "$ROOT/docs/commands.md" "$ROOT/scripts/selftest" "$rd" 2>/dev/null | grep -v 'grep -nE')
@@ -1457,7 +1526,7 @@ pat="'STATUS: NOT CONFIGURED' \"\$""ROOT/AGENTS.md\""; n=$(grep -cF -- "$pat" "$
 # --- the wiring (spec 0021): GitHub's workflow calls scripts/ci; the other hosts' files exist ---
 echo "== CI wiring (spec 0021) =="
 Y="$ROOT/.github/workflows/check.yml"
-for l in '  doctor:' '  check:' '  extension:' 'fetch-depth: 0' "tags-ignore: ['spec/**', 'adr/**']" \
+for l in '  doctor:' '  check:' 'fetch-depth: 0' "tags-ignore: ['spec/**', 'adr/**']" \
   'run: ./scripts/ci doctor selftest' 'run: ./scripts/ci check' \
   "ANEW_TARGET_REF: \${{ github.event_name == 'push' && format('origin/{0}', github.event.repository.default_branch) || '' }}"; do
   grep -qF -- "$l" "$Y"; report $? "check.yml holds: $l"
@@ -1491,7 +1560,7 @@ git -C "$HB" rev-parse -q --verify refs/heads/good >/dev/null; report $? "… an
 # in a linked worktree git hands the hook GIT_DIR: cleared before ci, the branch untouched
 git -C "$PP" worktree add -q -b wtb "$TMP/ppwt" main~1 2>/dev/null; stub_selftest "$TMP/ppwt"
 tip=$(git -C "$TMP/ppwt" rev-parse HEAD)
-run git -C "$TMP/ppwt" push origin wtb
+run env ANEW_SELFTEST=always git -C "$TMP/ppwt" push origin wtb
 has "selftest-gitdir: unset" "pre-push from a linked worktree: GIT_DIR cleared before ci"
 [ "$(git -C "$TMP/ppwt" rev-parse HEAD)" = "$tip" ]; report $? "… and the worktree's branch is untouched"
 # a workspace in a subfolder of its repository: the hook finds it
@@ -2593,11 +2662,10 @@ sed 's/STATUS: NOT CONFIGURED/STATUS: configured/' "$A/AGENTS.md" > "$TMP/agents
 mkdir -p "$TMP/adopt-other"; run sh "$A/scripts/adopt" "$TMP/adopt-other"
 exits 1 "adopt: refused from a configured project";  has "is not an unconfigured ANEW template" "… says so"
 [ -z "$(ls -A "$TMP/adopt-other")" ]; report $? "adopt: … and writes nothing"
-# CI in an adopted project: every step of the extension's job after the checkout runs only where
-# the extension is (hashFiles is not available in a job-level if)
-if grep -q '^  extension:' "$ROOT/.github/workflows/check.yml" 2>/dev/null; then
-  out=$(awk '/^  [a-z]+:$/ { job = $1 } job == "extension:" && /^      - / && !/actions\/checkout/ { steps++ } job == "extension:" && /^        if: hashFiles\('"'"'extensions\/vscode\/package\.json'"'"'\) != '"''"'$/ { guards++ } END { print steps + 0, guards + 0 }' "$ROOT/.github/workflows/check.yml")
-  [ "${out% *}" -gt 0 ] && [ "${out% *}" = "${out#* }" ]; report $? "check.yml: each step of the extension job after the checkout is guarded by extensions/vscode/"
+# the template's workflow has these jobs and no other (spec 0035); a project may have its own
+if [ -f "$ROOT/.anew-dev/README.md" ]; then
+  out=$(sed -n '/^jobs:/,$p' "$ROOT/.github/workflows/check.yml" | sed -n 's/^  \([A-Za-z0-9_-]*\):$/\1/p' | tr '\n' ' ')
+  [ "$out" = "doctor check cli " ]; report $? "check.yml: its jobs are doctor, check and cli (got $out)"
 fi
 # the CLI's job (spec 0022): every step after the checkout runs only in the template — cli/ and
 # .anew-dev/ both there — never on a project's own cli/
