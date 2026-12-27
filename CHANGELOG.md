@@ -53,12 +53,13 @@ is turned around: the selftest is ANEW's product test and runs by itself in ANEW
   `ai-native-engineering-workspace` — a "Use this template" copy and a bootstrapped clone are projects. The
   rules of v2.3.0 and v2.5.0 (changed input, green record) hold there; the owned files no longer matter to ci.
 - `scripts/selftest`: run directly in a project, its first line says what it tests and that it takes minutes.
-- `/upgrade`: `doctor` only. The selftest is offered only
-  when the project itself changed one of ANEW's scripts, and run only on a yes.
+- `/upgrade`: `doctor` only. The selftest is offered only when the project itself changed one of ANEW's
+  scripts, and run only on a yes.
 
 The VS Code extension is removed (`extensions/`): every decision made on its screens can be made with the
-scripts and the agent's commands, and every change had to be made twice. The screens themselves have no successor. If you installed it, uninstall it: it gets no updates, and its last version (0.7.0) still
-runs the selftest in **Run checks**. Approve, triage and ship are `scripts/gate` (`docs/commands.md`); the published
+scripts and the agent's commands, and every change had to be made twice. The screens themselves
+have no successor. If you installed it, uninstall it: it gets no updates, and its last version (0.7.0) still runs
+the selftest in **Run checks**. Approve, triage and ship are `scripts/gate` (`docs/commands.md`); the published
 `.vsix` files stay on their releases.
 
 - `.github/workflows/check.yml`: − the `extension` job. `.gitignore`: − its three lines.
