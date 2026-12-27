@@ -2736,6 +2736,13 @@ mkdir -p "$IP/adapters/cursor/commands"; printf 'ours\n' > "$IP/adapters/cursor/
 initin "$IP" --from "$IR" cursor
 exits 0 "init: a partial adapters/"; has "adapters/cursor/ here is not a whole adapter: not used" "… is named as not used"
 cmp -s "$IP/.cursor/commands/bootstrap.md" "$IR/adapters/cursor/commands/bootstrap.md" && [ -f "$IP/.cursor/commands/plan.md" ]; report $? "… and the release's is installed, whole"
+# every part there, but not a release's: without scripts/adopt, or without adapters/README.md (review round 1, L-3)
+rm -rf "$IP/adapters"; cp -R "$IR/adapters" "$IP/adapters"
+initin "$IP" --force --from "$IR" cursor; has "Fetching the cursor adapter" "init: a whole adapters/<tool>/ without scripts/adopt beside it is no source"
+rm "$IP/adapters/README.md"; cp "$IR/scripts/adopt" "$IP/scripts/adopt"
+initin "$IP" --force --from "$IR" cursor; has "Fetching the cursor adapter" "init: … nor without adapters/README.md"
+cp "$IR/adapters/README.md" "$IP/adapters/README.md"
+initin "$IP" --force --from "$TMP/no-such-source" cursor; exits 0 "init: a copy that kept all of it installs without a fetch"; hasnt "Fetching" "… says no fetch"
 
 # --- scripts/upgrade: a base and a new release built from the core (spec 0015), a project adopted
 # from the base with every adapter installed, bootstrapped, its own changes committed ---
@@ -2752,6 +2759,8 @@ for f in .github/workflows/check.yml .github/pull_request_template.md specs/back
 done
 printf 'v9.0\n' > "$UB/.anew-version"; printf 'gone\n' > "$UB/prompts/gone.md"
 cp -R "$UB" "$UN"
+# the base is a release from before spec 0036: no template_only by that name in its adopt (what it copies: as_v27)
+sed 's/template_only/not_copied/g' "$UN/scripts/adopt" > "$UB/scripts/adopt"
 printf 'v9.1\n' > "$UN/.anew-version"; rm "$UN/prompts/gone.md"
 printf '\n# v9.1\n' >> "$UN/scripts/doctor"
 for f in docs/domain.md docs/testing.md; do printf '\nv9.1 text\n' >> "$UN/$f"; done
@@ -2815,7 +2824,7 @@ has "removed  scripts/selftest" "upgrade: the template's own files are removed"
 has "removed  docs/decisions/anew/ANEW-0001-thin-adapters.md" "upgrade: … ANEW's decisions too"
 r=""; for f in docs/decisions/anew scripts/adopt scripts/upgrade scripts/selftest adapters/README.md adapters/codex adapters/generic adapters/github-copilot adapters/cursor; do [ ! -e "$UP/$f" ] || r="$r $f"; done
 [ -z "$r" ]; report $? "upgrade: … no file and no empty folder of them is left${r:+ — left: $r}"
-has "kept     adapters/claude-code/.claude/commands/plan.md (stays in the template from now on; this one is changed" "upgrade: … a changed one is kept and named"
+has "kept     adapters/claude-code/.claude/commands/plan.md (stays in the template from now on; yours or a changed copy" "upgrade: … a changed one is kept and named"
 grep -q '^our step$' "$UP/adapters/claude-code/.claude/commands/plan.md"; report $? "upgrade: … as the project wrote it"
 [ "$(cd "$UP/adapters" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = "./claude-code/.claude/commands/plan.md ./http/server.txt " ]; report $? "upgrade: … the project's own file under adapters/ is untouched, nothing else is left there"
 hasnt "merge    adapters/" "upgrade: … none is listed to merge"; hasnt "added    adapters/" "upgrade: … none is added"
@@ -2859,6 +2868,10 @@ run sh "$UN/scripts/upgrade" "$UB" "$UP"
 exits 0 "upgrade: a rerun after the commit"
 hasnt "replaced " "upgrade: … replaces nothing again"
 hasnt "removed  " "upgrade: … removes nothing again"; hasnt "added    " "upgrade: … puts nothing back"
+U8="$TMP/up-base-28"; cp -R "$UB" "$U8"; cp "$UN/scripts/adopt" "$U8/scripts/adopt"
+run sh "$UN/scripts/upgrade" "$U8" "$UP"
+exits 0 "upgrade: from a base that already kept its files in the template"
+hasnt "adapters/" "upgrade: … the project's own files under adapters/ are not named (review round 1, L-1)"; grep -q '^our step$' "$UP/adapters/claude-code/.claude/commands/plan.md"; report $? "upgrade: … nor touched"
 has "merge    docs/domain.md" "upgrade: … and the merge list is unchanged"
 run sh "$UN/scripts/upgrade" "$UB"
 exits 1 "upgrade: no project"

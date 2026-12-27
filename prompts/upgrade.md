@@ -20,8 +20,8 @@ TASK, oldest first, for every entry of <new>/CHANGELOG.md above the base:
    <base>/<path> with <new>/<path> to see exactly what changed upstream.
 3. The project's own ADRs are never renumbered.
 4. A "kept" path needs nothing unless an entry names it; files the script replaced, added or
-   removed are done. One that says it "stays in the template from now on" is not used any more: show me what the
-   project changed in it and recommend keeping or deleting it.
+   removed are done. One that says it "stays in the template from now on" is not read by ANEW any more: if it is a
+   changed copy of ANEW's file, show me the change and recommend keeping or deleting it; the project's own file stays.
 
 BOUNDARIES: AGENTS.md's invariant rules stay verbatim (take the new release's wording of them);
 the project's own content in docs/ stays its own; no application code; nothing outside the

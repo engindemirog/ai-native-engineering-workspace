@@ -31,7 +31,7 @@ Always available, outside the loop:
 
 | Group | Commands |
 |---|---|
-| Terminal scripts | `scripts/adopt` · `scripts/upgrade` · `scripts/init` · `scripts/doctor` · `scripts/status` · `scripts/gate` · `scripts/number` · `scripts/check` · `scripts/residue` · `scripts/selftest` |
+| Terminal scripts | `scripts/init` · `scripts/doctor` · `scripts/status` · `scripts/gate` · `scripts/number` · `scripts/check` · `scripts/residue`; in the template only, not in your project: `scripts/adopt` · `scripts/upgrade` · `scripts/selftest` |
 | Request lanes | `/change` (existing behavior) · `/fix-bug` (broken behavior) · `/refactor` (structure only) |
 | Setup · record · recover | `/bootstrap` · `/upgrade` · `/adr` · `/recover` |
 | CLI (optional, Node) | `npx @anewdev/create-anew init` · `npx @anewdev/create-anew upgrade` · `anew <script>` — fetch a release by git tag and run its `scripts/adopt`, `scripts/upgrade`, `scripts/init`; `install.sh` without Node |
@@ -101,7 +101,7 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Refusal (exit 1):** a project not bootstrapped, without `.anew-version`, on another version than
   the base, already on the new one, not a git repository, or with uncommitted changes; a base or
   a script that is not an unconfigured ANEW release.
-- **Common mistake:** running the project's own (older) copy — run the new release's.
+- **Common mistake:** running the base release's copy — run the new release's.
 
 ### `scripts/init`
 - **What it does:** installs one AI tool adapter into the project: `claude-code`,

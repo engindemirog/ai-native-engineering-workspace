@@ -71,7 +71,7 @@ export async function upgrade(args: string[], c: Ctx): Promise<number> {
   const exists = git(['rev-parse', '--verify', '-q', `refs/heads/${branch}`], root).code === 0;
   c.io.out(`Upgrade ANEW ${version} → ${to} (commit ${n.commit}) from ${o.from}`);
   c.io.out(`on the branch ${branch} (${exists ? 'it exists: switched to' : 'created from the current one'}); the releases go to .git/${DIR}/ (never committed).`);
-  c.io.out('Files this project never changed are replaced; files it changed are kept or listed to merge. Nothing is committed.');
+  c.io.out('Files this project never changed are replaced, or removed when the release no longer puts them in a project; files it changed are kept or listed to merge. Nothing is committed.');
   if (!o.yes && !(await (c.ask ?? confirm)('Continue? [y/N] '))) { c.io.out('Nothing changed (the releases stay in .git/anew-upgrade/).'); return 1; }
 
   const sw = git(exists ? ['switch', '--quiet', branch] : ['switch', '--quiet', '-c', branch], root);

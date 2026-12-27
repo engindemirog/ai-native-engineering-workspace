@@ -127,6 +127,9 @@ tmp=$(mktemp "${TMPDIR:-/tmp}/anew-upgrade.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 trap 'exit 130' INT TERM # stop on Ctrl-C: a killed cmp must never read as "different" (N-6)
 
+# a base that already kept its own files in the template (v2.8.0 on): a differing file at such a path is the
+# project's own — its adapters/ of ports and adapters, say — and not worth a line (review round 1, L-1)
+own_paths=0; grep -q '^template_only()' "$B/scripts/adopt" 2>/dev/null && own_paths=1
 replaced=0; added=0; removed=0; kept=0; merges=0; exe=0
 {
 # a folder of an adapter's with none of ANEW's files in it: named, not upgraded (N-1)
@@ -145,8 +148,8 @@ while IFS="$TAB" read -r src dst; do
       echo "removed  $dst"; removed=$((removed + 1))
       d=$(dirname "$p")
       while [ "$d" != "$T" ] && rmdir "$d" 2>/dev/null; do d=$(dirname "$d"); done
-    else
-      echo "kept     $dst (stays in the template from now on; this one is changed: delete it if you do not need it)"; kept=$((kept + 1))
+    elif [ "$own_paths" -eq 0 ]; then
+      echo "kept     $dst (stays in the template from now on; yours or a changed copy, left as it is)"; kept=$((kept + 1))
     fi
     continue
   fi
