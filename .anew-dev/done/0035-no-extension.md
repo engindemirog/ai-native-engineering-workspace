@@ -1,6 +1,6 @@
 # Spec 0035 — The VS Code extension leaves the project
 
-- Status: Approved
+- Status: Shipped
 - Approved by / on: Engin Demirog, 2026-12-27 ("onaylıyorum, ikisi v2.7.0'da birlikte çıksın" — the scope below, items 1–6, as put in chat)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0035-plan.md`
@@ -26,15 +26,15 @@ carried into it and tested there. It goes; the CLI, which uses the code in `exte
    still runs the selftest in **Run checks**. It ships in v2.7.0, together with spec 0034.
 
 ## Acceptance criteria
-- [ ] AC-1 — No tracked file under `extensions/`; outside `.anew-dev/` and the CHANGELOG no tracked file names the
+- [x] AC-1 — No tracked file under `extensions/`; outside `.anew-dev/` and the CHANGELOG no tracked file names the
   extension, `extensions/` or `.vsix`, except where a test asserts their absence.
-- [ ] AC-2 — The CLI's tests are green; `npm pack` lists the same files as before; the bundle answers `--version`.
-- [ ] AC-3 — The selftest is green in node:24 and Git Bash; its names against spec 0034's run differ only by the
+- [x] AC-2 — The CLI's tests are green; `npm pack` lists the same files as before; the bundle answers `--version`.
+- [x] AC-3 — The selftest is green in node:24 and Git Bash; its names against spec 0034's run differ only by the
   extension's checks. `check.yml` is valid YAML with the jobs doctor, check and cli.
-- [ ] AC-4 — `docs/commands.md` covers every command and script (doctor), and no link or section reference points to a
+- [x] AC-4 — `docs/commands.md` covers every command and script (doctor), and no link or section reference points to a
   removed section.
-- [ ] AC-5 — An upgrade from v2.6.0 of an adopted project replaces `check.yml` with the one without the job.
-- [ ] AC-6 — No open backlog entry is about the extension.
+- [x] AC-5 — An upgrade from v2.6.0 of an adopted project replaces `check.yml` with the one without the job.
+- [x] AC-6 — No open backlog entry is about the extension.
 
 ## Self-critique
 - G-1 **What is lost:** the approve, triage and ship screens. The same decisions are `scripts/gate` calls and the agent's
@@ -48,8 +48,8 @@ carried into it and tested there. It goes; the CLI, which uses the code in `exte
 Unpublishing old releases; a replacement screen.
 
 ## Definition of done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green (the template has none: the full selftest)
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `.anew-dev/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green (the template has none: the full selftest)
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `.anew-dev/done/` (it becomes immutable there)

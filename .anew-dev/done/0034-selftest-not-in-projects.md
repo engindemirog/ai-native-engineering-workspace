@@ -1,6 +1,6 @@
 # Spec 0034 — The selftest never starts by itself in a project
 
-- Status: Approved
+- Status: Shipped
 - Approved by / on: Engin Demirog, 2026-12-27 ("onaylıyorum" — the proposal below, items 1–5, as put in chat)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0034-plan.md`
@@ -49,19 +49,19 @@ around: in a project the selftest never starts by itself.
    selftest on its own.
 
 ## Acceptance criteria
-- [ ] AC-1 — In a project none of the cases in the table above, nor a changed or deleted ANEW script,
+- [x] AC-1 — In a project none of the cases in the table above, nor a changed or deleted ANEW script,
   a shallow clone, no git or a CI host starts the selftest, and ci's output does not hold the word
   `selftest` (default steps and `doctor selftest`).
-- [ ] AC-2 — A template copy (with `.anew-dev/`) under another remote, without a remote, without git,
+- [x] AC-2 — A template copy (with `.anew-dev/`) under another remote, without a remote, without git,
   or bootstrapped is a project; ANEW's repository and a fork of the same name are not (https and
   ssh URLs, with and without `.git`).
-- [ ] AC-3 — `ci selftest` alone in a project: one line, exit 0, nothing run. `ANEW_SELFTEST=always` runs
+- [x] AC-3 — `ci selftest` alone in a project: one line, exit 0, nothing run. `ANEW_SELFTEST=always` runs
   it there, green and red; another value is still refused.
-- [ ] AC-4 — In ANEW's repository the cases of specs 0024 and 0032 answer as before (changed input,
+- [x] AC-4 — In ANEW's repository the cases of specs 0024 and 0032 answer as before (changed input,
   unreadable base, the green record, CI hosts).
-- [ ] AC-5 — `/upgrade`'s texts and the extension need doctor only; the extension's checks call no
+- [x] AC-5 — `/upgrade`'s texts and the extension need doctor only; the extension's checks call no
   selftest; its tests are green.
-- [ ] AC-6 — The full selftest is green in node:24 and Git Bash; the extension's and the CLI's tests
+- [x] AC-6 — The full selftest is green in node:24 and Git Bash; the extension's and the CLI's tests
   are green.
 
 ## Self-critique
@@ -82,8 +82,8 @@ around: in a project the selftest never starts by itself.
 A faster selftest; an integrity check of ANEW's files in a project.
 
 ## Definition of done
-- [ ] Every acceptance criterion mapped to proof (test or reproducible observation)
-- [ ] `scripts/check` green (the template has none: the full selftest)
-- [ ] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
-- [ ] Docs / ADRs updated if behavior or architecture changed
-- [ ] Spec moved to `.anew-dev/done/` (it becomes immutable there)
+- [x] Every acceptance criterion mapped to proof (test or reproducible observation)
+- [x] `scripts/check` green (the template has none: the full selftest)
+- [x] Independent review done; real findings fixed, noise rejected with written rationale, deferred ones in `.anew-dev/backlog.md`
+- [x] Docs / ADRs updated if behavior or architecture changed
+- [x] Spec moved to `.anew-dev/done/` (it becomes immutable there)
