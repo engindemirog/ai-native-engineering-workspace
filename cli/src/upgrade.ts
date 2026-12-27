@@ -1,10 +1,10 @@
 // anew upgrade (spec 0022, Requirement 2): the project's base release and the target fetched into
-// <git-dir>/anew-upgrade/ (the extension's place, never committed), shown and confirmed once, the
+// <git-dir>/anew-upgrade/ (never committed), shown and confirmed once, the
 // target's own scripts/upgrade run on chore/anew-<tag>. Nothing is committed; /upgrade merges.
 import { existsSync, readFileSync, rmSync, mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
-import { DEFAULT_SOURCE, DIR, branchFor, isTag, cmpTag, offer, headings, readScript } from '../../extensions/shared/release.ts';
+import { DEFAULT_SOURCE, DIR, branchFor, isTag, cmpTag, offer, headings, readScript } from './shared/release.ts';
 import type { Ctx } from './ctx.ts';
 import { git, listTags, pick, clone } from './fetch.ts';
 import { anewRoot } from './root.ts';

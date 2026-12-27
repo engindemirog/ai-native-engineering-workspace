@@ -12,5 +12,5 @@
     "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["src", "test", "../extensions/shared"]
+  "include": ["src", "test"]
 }

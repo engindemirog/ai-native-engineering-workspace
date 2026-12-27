@@ -1526,7 +1526,7 @@ pat="'STATUS: NOT CONFIGURED' \"\$""ROOT/AGENTS.md\""; n=$(grep -cF -- "$pat" "$
 # --- the wiring (spec 0021): GitHub's workflow calls scripts/ci; the other hosts' files exist ---
 echo "== CI wiring (spec 0021) =="
 Y="$ROOT/.github/workflows/check.yml"
-for l in '  doctor:' '  check:' '  extension:' 'fetch-depth: 0' "tags-ignore: ['spec/**', 'adr/**']" \
+for l in '  doctor:' '  check:' 'fetch-depth: 0' "tags-ignore: ['spec/**', 'adr/**']" \
   'run: ./scripts/ci doctor selftest' 'run: ./scripts/ci check' \
   "ANEW_TARGET_REF: \${{ github.event_name == 'push' && format('origin/{0}', github.event.repository.default_branch) || '' }}"; do
   grep -qF -- "$l" "$Y"; report $? "check.yml holds: $l"
@@ -2662,11 +2662,10 @@ sed 's/STATUS: NOT CONFIGURED/STATUS: configured/' "$A/AGENTS.md" > "$TMP/agents
 mkdir -p "$TMP/adopt-other"; run sh "$A/scripts/adopt" "$TMP/adopt-other"
 exits 1 "adopt: refused from a configured project";  has "is not an unconfigured ANEW template" "… says so"
 [ -z "$(ls -A "$TMP/adopt-other")" ]; report $? "adopt: … and writes nothing"
-# CI in an adopted project: every step of the extension's job after the checkout runs only where
-# the extension is (hashFiles is not available in a job-level if)
-if grep -q '^  extension:' "$ROOT/.github/workflows/check.yml" 2>/dev/null; then
-  out=$(awk '/^  [a-z]+:$/ { job = $1 } job == "extension:" && /^      - / && !/actions\/checkout/ { steps++ } job == "extension:" && /^        if: hashFiles\('"'"'extensions\/vscode\/package\.json'"'"'\) != '"''"'$/ { guards++ } END { print steps + 0, guards + 0 }' "$ROOT/.github/workflows/check.yml")
-  [ "${out% *}" -gt 0 ] && [ "${out% *}" = "${out#* }" ]; report $? "check.yml: each step of the extension job after the checkout is guarded by extensions/vscode/"
+# the template's workflow has these jobs and no other (spec 0035); a project may have its own
+if [ -f "$ROOT/.anew-dev/README.md" ]; then
+  out=$(sed -n '/^jobs:/,$p' "$ROOT/.github/workflows/check.yml" | sed -n 's/^  \([a-z]*\):$/\1/p' | tr '\n' ' ')
+  [ "$out" = "doctor check cli " ]; report $? "check.yml: its jobs are doctor, check and cli (got $out)"
 fi
 # the CLI's job (spec 0022): every step after the checkout runs only in the template — cli/ and
 # .anew-dev/ both there — never on a project's own cli/

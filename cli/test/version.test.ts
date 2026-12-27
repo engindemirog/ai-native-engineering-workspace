@@ -24,7 +24,7 @@ test('AC-10: README leads with npx @anewdev/create-anew init, then install.sh, t
   const at = (s: string) => q.indexOf(s);
   assert.ok(at('npx @anewdev/create-anew init') > 0 && at('npx @anewdev/create-anew init') < at('install.sh') && at('install.sh') < at('git clone --branch'));
   const cmds = readFileSync(path.join(REPO, 'docs', 'commands.md'), 'utf8');
-  assert.match(cmds, /## G — The ANEW CLI/);
+  assert.match(cmds, /## F — The ANEW CLI/);
   for (const f of ['README.md', 'docs/commands.md', 'cli/README.md', 'CHANGELOG.md', 'install.sh']) {
     assert.doesNotMatch(readFileSync(path.join(REPO, f), 'utf8'), FOREIGN, f);
   }
@@ -69,7 +69,7 @@ test('CB-3: no user-facing file tells anyone to type the refused package name', 
 
 test('CB-4: docs/commands.md says why the name is scoped; CHANGELOG v2.2.1 sits above v2.2.0', () => {
   const g = readFileSync(path.join(REPO, 'docs', 'commands.md'), 'utf8');
-  const sec = g.slice(g.indexOf('## G — The ANEW CLI'));
+  const sec = g.slice(g.indexOf('## F — The ANEW CLI'));
   assert.match(sec.slice(0, 800), /`@anewdev\/create-anew`[\s\S]*refused[\s\S]*`create-a-new`/);
   const log = readFileSync(path.join(REPO, 'CHANGELOG.md'), 'utf8');
   const a = log.indexOf('## v2.2.1 — '), b = log.indexOf('## v2.2.0 — ');

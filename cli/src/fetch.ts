@@ -1,7 +1,7 @@
 // Releases by git only (spec 0022, G-4): the tags of any git source, the one to fetch, a shallow
 // clone of it. No host API.
 import { spawnSync } from 'node:child_process';
-import { tagsFrom, tagFor, nearest, cloneArgs, isTag } from '../../extensions/shared/release.ts';
+import { tagsFrom, tagFor, nearest, cloneArgs, isTag } from './shared/release.ts';
 
 const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' };
 
