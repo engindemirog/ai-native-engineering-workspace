@@ -1477,6 +1477,8 @@ quiet34 "$TC" "a template copy under its own remote"
 git -C "$TC" remote add upstream https://github.com/engindemirog/ai-native-engineering-workspace.git
 quiet34 "$TC" "… with ANEW as upstream"
 git -C "$TC" remote remove upstream
+cp -R "$TC" "$TMP/tc-nr"; git -C "$TMP/tc-nr" remote remove origin; quiet34 "$TMP/tc-nr" "a template copy without a remote"
+rm -rf "$TMP/tc-nr/.git"; quiet34 "$TMP/tc-nr" "a template copy without git (a downloaded archive)"
 for u in https://github.com/engindemirog/ai-native-engineering-workspace https://github.com/someone/ai-native-engineering-workspace.git \
   git@github.com:engindemirog/AI-Native-Engineering-Workspace.git ssh://git@github.com/engindemirog/ai-native-engineering-workspace/; do
   git -C "$TC" remote set-url origin "$u"; run sh "$TC/scripts/ci" selftest
