@@ -46,7 +46,8 @@ stay in the template now (ANEW-0014); a new project gets 92 files.
 - `scripts/adopt`: no longer copies `adapters/`, `docs/decisions/anew/`, `scripts/adopt`, `scripts/upgrade`, `scripts/selftest`.
 - `scripts/init`: in a project it fetches the tool's files from the project's own release (`.anew-version`) by its git tag;
   `--from <git url>` names another source. A release's copy installs into a project given as the second argument.
-- `scripts/upgrade`: removes those files from a project that never changed them; a changed one is kept and named.
+- `scripts/upgrade`: removes those files from a project that never changed them; a changed one is kept and named
+  (from a v2.8.0 or later base without a line: it is taken for the project's own).
 - `scripts/ci`: without `scripts/selftest` a project's ci is green, with `ANEW_SELFTEST=always` too; ANEW's own is red.
 - `npx @anewdev/create-anew init`, `install.sh`: connect the tool from the release they fetched; older releases still work.
 

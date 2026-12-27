@@ -16,7 +16,7 @@ usage() {
   echo "are replaced, added or removed; files the project changed are kept, or listed 'merge' when"
   echo "this release changed them too — /upgrade merges those and writes .anew-version."
   echo "What only the template needs (adapters/, docs/decisions/anew/, scripts/adopt, upgrade, selftest) is"
-  echo "removed when the project never changed it, and kept when it did."
+  echo "removed when the project never changed it, and kept when it did (named only from a base before v2.8.0)."
   echo "Installed adapters (as scripts/init places them) are included. Nothing is committed."
 }
 

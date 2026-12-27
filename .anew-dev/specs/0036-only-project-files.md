@@ -1,6 +1,6 @@
 # Spec 0036 — A project gets only the files it uses
 
-- Status: Approved
+- Status: In progress
 - Approved by / on: Engin Demirog, 2026-12-27 ("evet, spec 0036'yı taslak olarak yaz. uygula. bana sormadan bitir" — the scope below as put in chat, before this text was written)
 - Mode: lite (ANEW's own development)
 - Plan: `.anew-dev/plans/0036-plan.md`

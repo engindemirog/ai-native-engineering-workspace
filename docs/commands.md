@@ -84,7 +84,8 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   `scripts/init` put them — is compared with the base release's copy and the new release's:
   unchanged by the project → `replaced`, `added` or `removed`; changed by the project, left by
   the new release → `kept`; changed by both → `merge`. What only the template needs (see `scripts/adopt`) is
-  removed from a project that never changed it, `kept` and named otherwise, never added.
+  removed from a project that never changed it, `kept` and named otherwise, never added; from a v2.8.0 or later base
+  a differing file there is taken for the project's own: kept without a line.
   **It is in the template only, not in your project.**
 - **When to use it:** on a branch `chore/anew-<tag>`, with clones of the project's base tag and
   the new tag: `<new>/scripts/upgrade <base> <project>` — the new release's own copy. Then
