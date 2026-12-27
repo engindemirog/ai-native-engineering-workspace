@@ -18,9 +18,9 @@ FETCH → SCRIPT → MERGE (agent) → CHECK → PR
    lists and intents to the `merge` files, takes new `ANEW-*` decisions, writes `.anew-version`
    last and commits. Every question with a recommendation. **[GATE: human]** on any change it
    cannot apply without guessing.
-4. **CHECK.** `./scripts/doctor` and `./scripts/selftest` green — the selftest run directly always runs
-   (it takes minutes; through `./scripts/ci` it runs here too, as the upgrade changed its files — your
-   own files, such as `README.md` or `docs/domain.md`, do not start it).
+4. **CHECK.** `./scripts/doctor` green. When the project itself changed one of ANEW's scripts (a `merge`
+   line under `scripts/`), the agent offers `./scripts/selftest` — ANEW's test of its own scripts, which
+   takes minutes, half an hour or more in Git Bash — and it is run only on a yes.
    From v2.6.0 `scripts/check.conf` may hold `inputs` lines: only a v2.6.0 or later `scripts/check` reads
    them (an older one runs `inputs <step>` as a step and goes red) — take `scripts/check` with them.
 5. **PR.** Push `chore/anew-<new tag>` and open its PR; the team reviews and merges. Then delete

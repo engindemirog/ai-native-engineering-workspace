@@ -26,8 +26,8 @@ the core is Markdown plus a few POSIX scripts, so upgrades are file edits, not m
    gives a **behavior list** for every changed script and a **one-line intent** for every
    changed document, plus the full diff link (`/compare/vX...vY`).
 3. **Scripts:** an unmodified copy may simply be copied. A copy you extended gets the behavior
-   list applied — never a plain copy, which would delete your extensions. `./scripts/selftest`
-   then tells you where your copy no longer behaves as documented.
+   list applied — never a plain copy, which would delete your extensions. If you did extend one,
+   `./scripts/selftest` can check it against its documentation: optional, it takes minutes.
 4. **Documents** you translated or extended: apply each intent in your own words; a patch will not
    apply to them, and doesn't need to.
 5. **Decisions:** take new `docs/decisions/anew/ANEW-*.md` files as they are (ANEW-0010); your own
@@ -37,6 +37,36 @@ the core is Markdown plus a few POSIX scripts, so upgrades are file edits, not m
 From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>` replaces every
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); the VS Code extension runs both from its Start screen.
+
+## v2.7.0 — The selftest never starts by itself in a project
+
+A current release (not in `1.24.x`). Reported from the field: people who had just added ANEW, or had just
+started a piece of work, found the selftest running — half an hour in Git Bash, about ANEW and not about their
+code — and lost trust in ANEW. v2.6.0 still ran it in a project without a remote at every ci, and after a
+change to `.gitignore`, `AGENTS.md` (every bootstrap), the project's own workflow files or its own docs. The rule
+is turned around: the selftest is ANEW's product test and runs by itself in ANEW's own repository only.
+
+- `scripts/ci`: in a project the steps are `doctor` and `check`; the selftest is neither run nor mentioned.
+  `ci doctor selftest` (what `check.yml` calls) is `doctor` there; `ci selftest` alone says in one line that it
+  tests ANEW and is green. `ANEW_SELFTEST=always` still runs it.
+- `scripts/ci`: ANEW's own repository is told by `.anew-dev/`, the unconfigured `AGENTS.md` and an `origin` named
+  `ai-native-engineering-workspace` — a "Use this template" copy and a bootstrapped clone are projects. The
+  rules of v2.3.0 and v2.5.0 (changed input, green record) hold there; the owned files no longer matter to ci.
+- `scripts/selftest`: run directly in a project, its first line says what it tests and that it takes minutes.
+- `/upgrade` and the VS Code extension's **Run checks** (0.7.1): `doctor` only. The selftest is offered only
+  when the project itself changed one of ANEW's scripts, and run only on a yes.
+
+### Upgrading
+
+- `scripts/ci`: behavior: + `own_repo`; in a project `selftest` is taken out of the steps; − `owned_path`,
+  `drop_owned`. The file `.git/anew-selftest-green` in a project is no longer read: delete it if you like.
+- `scripts/selftest`: behavior: + `own_repo` and the first line; cases for the above.
+- `scripts/doctor`: a comment only.
+- `.github/workflows/check.yml`: intent: the step's name; its `run` line is unchanged.
+- `workflows/upgrade.md`, `prompts/upgrade.md`, the adapters' `upgrade` command: intent: the evidence is a green
+  doctor; the selftest is an offer.
+- `docs/ci/README.md`, `docs/commands.md`, `docs/git.md`: intent: ci is doctor and check in a project.
+- An installed VS Code extension before 0.7.1 still runs the selftest in **Run checks**: install the new `.vsix`.
 
 ## v2.6.0 — check reuses a step that already went green on the same inputs
 

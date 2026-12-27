@@ -15,7 +15,8 @@ jobs:
       # scripts/ci is the same verification on every host or none (docs/ci/README.md). A pull request
       # compares with origin/<its base> (GITHUB_BASE_REF); a push with the default branch, whatever
       # its name (actions/checkout leaves no origin/HEAD). Empty on pull_request = unset.
-      - name: Workspace health and self-test (doctor --strict, then selftest)
+      # In a project this is doctor alone: the selftest tests ANEW itself and runs in ANEW's own repository only.
+      - name: Workspace health (doctor --strict)
         env:
           ANEW_TARGET_REF: ${{ github.event_name == 'push' && format('origin/{0}', github.event.repository.default_branch) || '' }}
         run: ./scripts/ci doctor selftest

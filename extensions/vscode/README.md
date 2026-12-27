@@ -24,7 +24,7 @@ The human's part of the ANEW process on a screen, inside VS Code — over the te
   without `scripts/upgrade` — gets the latest only as an explicit choice). **Fetch and prepare**, after a confirmation, clones both releases into
   `.git/anew-upgrade/` (never committed), creates `chore/anew-<tag>` and runs the new release's
   `scripts/upgrade`: the ANEW files the project never changed are replaced; the ones it changed are
-  listed for `/upgrade`, offered with Copy and Continue. **Run checks** runs doctor and selftest;
+  listed for `/upgrade`, offered with Copy and Continue. **Run checks** runs doctor;
   **Push and open PR** as for bootstrap. The merge stays with the team; once it is pulled, the
   folders go.
 - **The sidebar** (the ANEW view in the activity bar): **+ New work**, then every spec as a card,

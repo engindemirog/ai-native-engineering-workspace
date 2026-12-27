@@ -519,10 +519,9 @@ test('upgrade: the offer, the fetch, the script, the phases through a squash mer
   const done = await facts('v9.1');
   assert.equal(up.phase(done, null), 'upgraded');
   assert.deepEqual(up.mergeStep(done).commands, ['git switch main', 'git merge --no-ff chore/anew-v9.1']); // no remote: the local merge, to copy
-  // the checks: the real doctor; selftest's own scenarios are scripts/selftest's (minutes), its
-  // result line stands in here
+  // the checks: the real doctor
   const d = await runScript(shell as string, p, 'doctor', []);
-  const c = up.readChecks({ code: d.code, out: `${d.stdout}${d.stderr}` }, { code: 0, out: '== selftest: 1 passed, 0 failed ==' }, done.state);
+  const c = up.readChecks({ code: d.code, out: `${d.stdout}${d.stderr}` }, done.state);
   assert.deepEqual(c.doctor.fails, [], c.doctor.fails.join('\n'));
   assert.equal(up.phase(done, c), 'verified');
   fs.appendFileSync(path.join(p, 'docs', 'testing.md'), '\nafter the checks\n');

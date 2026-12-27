@@ -640,7 +640,7 @@ class Start {
     this.render();
   }
 
-  // Run checks: doctor, then selftest, read-only; their answer kept with the state they ran on (G-7).
+  // Run checks: doctor, read-only; its answer kept with the state it ran on (G-7).
   private async upRunChecks(): Promise<void> {
     const shell = this.shell();
     if (shell === null || this.upBusy) return this.render();
@@ -650,8 +650,7 @@ class Start {
       await this.gather();
       const state = this.upFacts?.state ?? '';
       const d = await runScript(shell, this.root, 'doctor', []);
-      const s = await runScript(shell, this.root, 'selftest', []);
-      this.upChecks = up.readChecks({ code: d.code, out: `${d.stdout}${d.stderr}` }, { code: s.code, out: `${s.stdout}${s.stderr}` }, state);
+      this.upChecks = up.readChecks({ code: d.code, out: `${d.stdout}${d.stderr}` }, state);
     } finally {
       this.upBusy = '';
     }

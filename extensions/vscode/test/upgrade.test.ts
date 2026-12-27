@@ -58,17 +58,18 @@ test("the script's answer and the checks read as they are", () => {
   const sk = readScript(0, 'skipped  .cursor/ (no ANEW cursor adapter found there: if it is installed, upgrade it by hand)\nUpgrade v1.31 → v1.32 in /p: 0 replaced, 0 added, 0 removed, 0 kept, 0 to merge.\n');
   assert.deepEqual(sk.skipped, ['.cursor/ (no ANEW cursor adapter found there: if it is installed, upgrade it by hand)']);
   assert.match(s.summary, /^Upgrade v1.31 → v1.32/);
-  const c = readChecks({ code: 0, out: '== result: 0 fail, 2 warn ==\n' }, { code: 0, out: 'ok    x\n== selftest: 558 passed, 0 failed ==\n' }, 's');
+  const c = readChecks({ code: 0, out: '== result: 0 fail, 2 warn ==\n' }, 's');
   assert.ok(green(c));
-  assert.ok(!green(readChecks({ code: 0, out: '== result: 0 fail, 2 warn ==\n' }, { code: 1, out: 'FAIL  y\n== selftest: 557 passed, 1 failed ==\n' }, 's')));
-  assert.ok(!green(readChecks({ code: 0, out: '== result: 0 fail, 2 warn ==\n' }, { code: 0, out: 'killed\n' }, 's')), 'no result line is not green');
+  assert.ok(!green(readChecks({ code: 1, out: 'FAIL  y\n== result: 1 fail, 2 warn ==\n' }, 's')));
+  assert.ok(!green(readChecks({ code: 0, out: 'killed\n' }, 's')), 'no result line is not green');
+  assert.ok(!/'selftest'/.test(read('extensions/vscode/src/extension.ts')), 'the extension never runs the selftest (spec 0034)');
   assert.equal(command('v1.32', 'codex'), '$upgrade v1.32');
   const k = confirm({ base: 'v1.31', to: 'v1.32', current: 'main', from: '' });
   assert.ok(k.message.includes('v1.31 → v1.32') && k.detail.includes('.git/anew-upgrade/') && k.detail.includes('chore/anew-v1.32') && k.detail.includes('Nothing is committed'));
 });
 
 const facts = (over: Partial<Facts> = {}): Facts => ({ version: 'v1.31', to: 'v1.32', branch: null, base: 'v1.31', defaultBranch: 'main', current: 'main', remote: 'origin', gh: true, fetched: false, state: 'h t', ...over });
-const ok = readChecks({ code: 0, out: '== result: 0 fail, 0 warn ==' }, { code: 0, out: '== selftest: 1 passed, 0 failed ==' }, 'h t');
+const ok = readChecks({ code: 0, out: '== result: 0 fail, 0 warn ==' }, 'h t');
 
 test('AC-4: the phases — available, in the agent, upgraded, verified, merged (a squash merge too)', () => {
   assert.equal(phase(facts({ to: '' }), null), 'available');

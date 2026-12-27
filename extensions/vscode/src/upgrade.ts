@@ -25,17 +25,11 @@ export function confirm(o: { base: string; to: string; current: string; from: st
   };
 }
 
-// The checks an upgrade needs green (G-7): doctor and selftest, kept with the state they ran on.
-export interface Checks { doctor: Doctor; selftest: { code: number; result: string; fails: string[] }; state: string }
-export function readChecks(d: { code: number; out: string }, s: { code: number; out: string }, state: string): Checks {
-  const lines = s.out.replace(/\r/g, '').split('\n');
-  return {
-    doctor: readDoctor(d.code, d.out, state),
-    selftest: { code: s.code, result: lines.find((l) => l.startsWith('== selftest:')) ?? '', fails: lines.filter((l) => l.startsWith('FAIL ')) },
-    state,
-  };
-}
-export const green = (c: Checks) => doctorGreen(c.doctor) && c.selftest.code === 0 && / 0 failed ==$/.test(c.selftest.result);
+// The check an upgrade needs green (G-7): doctor, kept with the state it ran on. Never the selftest: it
+// tests ANEW itself and takes minutes (spec 0034).
+export interface Checks { doctor: Doctor; state: string }
+export const readChecks = (d: { code: number; out: string }, state: string): Checks => ({ doctor: readDoctor(d.code, d.out, state), state });
+export const green = (c: Checks) => doctorGreen(c.doctor);
 
 // What the screen knows, read again on each draw.
 export interface Facts {
@@ -110,7 +104,7 @@ const LINE: Record<Phase, string> = {
   available: 'Fetch prepares the upgrade: both releases cloned, a branch, the unchanged ANEW files replaced. Nothing is committed.',
   'in the agent': 'The files this project changed are the agent\'s: run /upgrade. It merges them, writes .anew-version last and commits.',
   upgraded: '.anew-version says the new release. Run the checks on these files, then open the PR.',
-  verified: 'doctor and selftest are green on these files. Open the PR; the team merges it.',
+  verified: 'doctor is green on these files. Open the PR; the team merges it.',
   merged: 'The upgrade is merged.',
 };
 
@@ -145,9 +139,9 @@ export function section(v: View): string {
   const c = v.checks;
   const stale = c && c.state !== f.state;
   const onBranch = f.current === branchFor(to);
-  const checksBox = p !== 'upgraded' && p !== 'verified' ? '' : `<div class="row"><button id="up-checks" class="secondary"${v.shell && !v.busy && onBranch ? '' : ' disabled'}>${v.busy === 'checking' ? 'Running doctor and selftest…' : 'Run checks'}</button>
-  <span class="muted small">${esc(!onBranch ? `the checks read the working tree: git switch ${branchFor(to)} first` : !v.shell ? 'No POSIX shell found: set anew.shell.' : f.state.startsWith(UNREAD) ? 'The working tree could not be read: no check can be matched to these files.' : stale ? 'The files changed since the checks ran: run them again.' : './scripts/doctor, then ./scripts/selftest — read-only; selftest takes minutes.')}</span></div>
-${c && !stale ? `<div class="result ${green(c) ? 'ok' : 'refused'}" role="${green(c) ? 'status' : 'alert'}"><strong>${esc(c.doctor.result || `doctor exited ${c.doctor.code}`)} · ${esc(c.selftest.result || `selftest exited ${c.selftest.code}`)}</strong>${c.doctor.fails.length || c.selftest.fails.length ? `<pre class="out">${esc([...c.doctor.fails, ...c.selftest.fails].join('\n'))}</pre>` : ''}</div>` : ''}`;
+  const checksBox = p !== 'upgraded' && p !== 'verified' ? '' : `<div class="row"><button id="up-checks" class="secondary"${v.shell && !v.busy && onBranch ? '' : ' disabled'}>${v.busy === 'checking' ? 'Running doctor…' : 'Run checks'}</button>
+  <span class="muted small">${esc(!onBranch ? `the checks read the working tree: git switch ${branchFor(to)} first` : !v.shell ? 'No POSIX shell found: set anew.shell.' : f.state.startsWith(UNREAD) ? 'The working tree could not be read: no check can be matched to these files.' : stale ? 'The files changed since the checks ran: run them again.' : './scripts/doctor — read-only.')}</span></div>
+${c && !stale ? `<div class="result ${green(c) ? 'ok' : 'refused'}" role="${green(c) ? 'status' : 'alert'}"><strong>${esc(c.doctor.result || `doctor exited ${c.doctor.code}`)}</strong>${c.doctor.fails.length ? `<pre class="out">${esc(c.doctor.fails.join('\n'))}</pre>` : ''}</div>` : ''}`;
   const m = (p === 'upgraded' || p === 'verified') ? mergeStep(f) : null;
   const merge = m === null ? '' : `<div><span class="label">The merge of ${esc(branchFor(to))}</span>
   ${m.offered ? `<div class="row"><button id="up-pr" class="primary"${v.busy ? ' disabled' : ''}>${v.busy === 'pushing' ? 'Pushing…' : 'Push and open PR'}</button><span class="muted small">git push -u ${esc(f.remote)} ${esc(branchFor(to))}, then gh pr create --fill — after a confirmation. The merge stays with the team.</span></div>`

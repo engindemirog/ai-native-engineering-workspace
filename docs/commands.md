@@ -119,7 +119,7 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
   adapter presence and parity, this page's coverage, spec/plan gate consistency, twin and shipped specs, twin ADR numbers, `specs/done/` immutability,
   evidence hygiene, fast-only evidence, criterion-map names no file holds (WARN). `--strict` turns gate warnings into failures; CI runs it that way.
   `--print-base` prints only the comparison base, `base <sha>` or `none <reason>` (exit 0), for
-  `scripts/ci`'s selftest rule (spec 0024).
+  `scripts/ci`'s selftest rule in ANEW's own repository (spec 0024).
   Step prerequisites (`requires` lines in `check.conf`): runs each distinct command once and
   prints, per profile, `runnable on this machine` or `not runnable on this machine (steps: …)`
   — a WARN in every mode, also under `--strict`: it describes the machine (R-13). A malformed
@@ -360,14 +360,14 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 
 ### `scripts/ci`
 - **What it does:** the verification every CI runs, on any git host or none (spec 0021): `doctor`
-  (`scripts/doctor --strict`), `selftest`, `check` (`scripts/check` full; skipped while there is no
-  `scripts/check.conf`). The selftest runs only when a file it tests (`scripts/selftest --input`)
-  changed against doctor's comparison base (`scripts/doctor --print-base`), committed or not;
-  otherwise `ci: selftest skipped (ANEW files unchanged since <base>)`, green. A base it cannot read
-  runs it, the reason on its line (spec 0024). In an adopted project its own files (the owned section
-  of `--input`) do not count, and an input that already ran green through ci in this clone, on this
-  machine and git, is skipped: `ci: selftest skipped (green for this input @<commit>)` — not under
-  `CI`, `JENKINS_URL` or `TF_BUILD` (spec 0032). Every chosen step runs and shows its output; then
+  (`scripts/doctor --strict`) and `check` (`scripts/check` full; skipped while there is no
+  `scripts/check.conf`). In a project the selftest never starts by itself: ci neither runs nor mentions it
+  (spec 0034). In ANEW's own repository it is a third step, run only when a file it tests
+  (`scripts/selftest --input`) changed against doctor's comparison base
+  (`scripts/doctor --print-base`) or that base cannot be read (spec 0024); otherwise
+  `ci: selftest skipped (ANEW files unchanged since <base>)`, or, once green in this clone,
+  `ci: selftest skipped (green for this input @<commit>)` — not on a CI host (spec 0032). Every step that
+  applies runs and shows its output; then
   one line per step and `ci: green (<n> steps)` or `ci: FAIL — <steps>`. Wiring for any CI or a
   hook: `docs/ci/`.
 - **When to use it:** as the one command of a CI job (GitHub's `check.yml` calls it, GitLab and
@@ -376,8 +376,9 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **Reads / writes:** `--base <ref>` names the comparison branch (`ANEW_TARGET_REF`; doctor takes
   the merge-base, and sets an exported `ANEW_BASE_REF` aside); `--description <file>` is the pull
   or merge request description as plain text (`ANEW_DESCRIPTION_FILE`, read for fast evidence).
-  Step names (`doctor`, `selftest`, `check`) run only those. `ANEW_SELFTEST=always` runs the
-  selftest whatever changed. Writes what its steps write, and the selftest's green record
+  Step names (`doctor`, `selftest`, `check`) run only those; in a project `selftest` is left out, and
+  asked for alone it says so and is green. `ANEW_SELFTEST=always` runs the
+  selftest anywhere, whatever changed. Writes what its steps write, and, in ANEW's own repository, the selftest's green record
   (`.git/anew-selftest-green`, spec 0032).
 - **Stops at:** `ci: green (<n> steps)` (exit 0) or `ci: FAIL — <steps>` (exit 1).
 - **Lite / Strict:** no difference.
@@ -409,11 +410,12 @@ Mode is the `Mode:` line in `AGENTS.md`, set at bootstrap (`workflows/README.md`
 - **What it does:** proves that `scripts/check`, `scripts/doctor`, `scripts/residue`, `scripts/status`,
   `scripts/gate`, `scripts/adopt`, `scripts/upgrade` and `scripts/number` behave as documented,
   scenario by scenario.
-- **When to use it:** after changing any ANEW script, and in an upgrade. `scripts/ci` runs it when
-  its input changed (spec 0024) — in an adopted project not for its own files, and not again for an
-  input already green in this clone (spec 0032); run directly, it always runs and records nothing.
-  `--input` prints that input (a marker line, then one pathspec per line), then the owned entries
-  (a second marker, one per line).
+- **When to use it:** after changing one of ANEW's scripts yourself, when you want to know whether it still
+  behaves as documented. It tests ANEW, not your project, and takes minutes (half an hour or more in Git
+  Bash): an agent runs it only when the human asks for it or says yes. `scripts/ci` starts it in ANEW's own
+  repository only (specs 0024, 0032, 0034); run directly, it always runs and records nothing.
+  `--input` prints what it reads (a marker line, then one pathspec per line), then the files an
+  adopted project owns (a second marker, one per line), for which its fixtures hold stand-ins.
 - **Reads / writes:** copies the ANEW core into a temp dir outside the repo; writes nothing in the repo.
 - **Stops at:** `== selftest: <n> passed, <m> failed ==` (exit 1 on any failure).
 - **Lite / Strict:** no difference.
@@ -647,7 +649,7 @@ gate, handoff ending in `Next: <segment> — <who runs it>`, stop.
     upgraded · verified · merged — read from `.anew-version` and git; on `v1.24.x` (no
     `scripts/upgrade` on that line) the latest only as an explicit choice; **Fetch and prepare** after a confirmation (both
     releases into `.git/anew-upgrade/`, `chore/anew-<tag>`, the new release's `scripts/upgrade`);
-    `/upgrade <tag>` with Copy and Continue; **Run checks** (doctor, then selftest); **Push and open
+    `/upgrade <tag>` with Copy and Continue; **Run checks** (doctor); **Push and open
     PR**, never the merge;
   - **approve spec / plan** (ANALYZE, PLAN human): the file as cards; Approve after the full file
     was opened → `scripts/gate approve-spec|approve-plan NNNN`;
@@ -756,7 +758,7 @@ lives in [`prompts/recovery/README.md`](../prompts/recovery/README.md).
 | `scripts/doctor` | Workspace health; `--strict` in CI | Exit 0 / 1 | Same | Same |
 | `scripts/check` | The verification contract; `--fast` to iterate (reuses green steps); `--reuse`, `--clean` | `CHECK GREEN` / `CHECK FAILED` | Same | Same |
 | `scripts/residue` | Check leaves nothing running | `RESIDUE CLEAN` / `RESIDUE FOUND` / `RESIDUE NOT MEASURED` | Same | Same |
-| `scripts/selftest` | ANEW's scripts behave as documented (through `ci`: when its input changed; outside CI, not again once green) | Pass / fail count | Same | Same |
+| `scripts/selftest` | ANEW's scripts behave as documented; on request only — `ci` starts it in ANEW's own repository, never in a project | Pass / fail count | Same | Same |
 | `/bootstrap` | Adapt ANEW to the project | Language · interview · report | Sets the mode | Sets the mode |
 | `/new-feature` | Chain the segments | Each of the four gates | Chains | Refuses |
 | `/analyze` | Intent → approved spec | Spec approval | Clarify folded into draft | Clarify first |

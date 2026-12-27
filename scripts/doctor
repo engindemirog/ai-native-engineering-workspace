@@ -127,7 +127,7 @@ compare_base() {
 # --print-base (spec 0024): the comparison base alone, for scripts/ci's selftest rule — the same
 # compare_base as the checks below, so ci and doctor never disagree. One line, exit 0:
 #   base <sha>      a merge-base with the target, HEAD^ on the target itself, or ANEW_BASE_REF
-#   none <reason>   anything else (the selftest then runs: fail-safe)
+#   none <reason>   anything else (in ANEW's own repository the selftest then runs: fail-safe)
 if [ "${1:-}" = "--print-base" ]; then
   gate() { :; }; warn() { :; }
   compare_base

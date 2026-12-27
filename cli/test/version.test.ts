@@ -76,3 +76,15 @@ test('CB-4: docs/commands.md says why the name is scoped; CHANGELOG v2.2.1 sits 
   assert.ok(a > 0 && a < b);
   assert.match(log.slice(a, b), /never reached npm/);
 });
+
+// Spec 0034: scripts/ci knows ANEW's own repository by its name, and only there starts the selftest. A
+// rename, or an edited AGENTS.md marker, would stop it without a word: this job does not depend on it.
+test("own_repo still recognises ANEW's own repository (this is ANEW's check: a copy made from the template deletes .anew-dev/ and cli/)", () => {
+  const url = (JSON.parse(readFileSync(path.join(REPO, 'cli', 'package.json'), 'utf8')) as { repository: { url: string } }).repository.url;
+  const [, owner, name] = /github\.com\/([^/]+)\/([^/]+?)(?:\.git)?$/.exec(url) ?? [];
+  assert.ok(name, url);
+  assert.ok(readFileSync(path.join(REPO, 'scripts', 'ci'), 'utf8').includes(`[/:]${name}$'`), `scripts/ci's own_repo does not name ${name}`);
+  assert.match(readFileSync(path.join(REPO, 'AGENTS.md'), 'utf8'), /^> \*\*STATUS: NOT CONFIGURED/m, 'the marker own_repo reads');
+  const [o, n] = (process.env.GITHUB_REPOSITORY ?? '').split('/');
+  if (o === owner) assert.equal(n, name, 'the repository was renamed: update own_repo and cli/package.json');
+});

@@ -27,7 +27,8 @@ BOUNDARIES: AGENTS.md's invariant rules stay verbatim (take the new release's wo
 the project's own content in docs/ stays its own; no application code; nothing outside the
 ANEW files the script listed and the entries name.
 
-EVIDENCE: ./scripts/doctor and ./scripts/selftest green; a table: path · what changed upstream ·
+EVIDENCE: ./scripts/doctor green (./scripts/selftest tests ANEW itself and takes minutes: offer it only when a
+"merge" path was under scripts/, run only on my yes); a table: path · what changed upstream ·
 what you did. Then write <new tag> into .anew-version and make one commit on chore/anew-<new tag>:
 "chore: ANEW <base> → <new tag>".
 
