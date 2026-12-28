@@ -1,11 +1,12 @@
 #!/bin/sh
 # ANEW without Node (spec 0022, Requirement 6): what `npx @anewdev/create-anew init` does, with sh and git.
 #   curl -fsSL https://raw.githubusercontent.com/engindemirog/ai-native-engineering-workspace/<tag>/install.sh | sh -s -- <tag> [<folder>] [--yes] [--tool <name>] [--from <git url>]
-# The release's own scripts/adopt copies the core (existing files kept); scripts/init connects the
-# AI tool. Nothing is committed. The temp folder always goes. Git Bash, macOS, Linux.
+# The release's own scripts/adopt copies the core (existing files kept); the release's scripts/init
+# connects the AI tool (a project has no adapters/: spec 0036). Nothing is committed. The temp folder always goes. Git Bash, macOS, Linux.
 # ANEW_TTY (tests only): the terminal device questions use, instead of /dev/tty.
 set -eu
 SRC=https://github.com/engindemirog/ai-native-engineering-workspace.git
+GENERIC=https://github.com/engindemirog/ai-native-engineering-workspace/blob/main/adapters/generic/README.md
 TOOLS="claude-code github-copilot cursor codex generic"
 tag='' folder='' yes=0 tool=''
 
@@ -88,11 +89,16 @@ if [ -z "$tool" ]; then
   esac
 fi
 if [ -n "$tool" ]; then
-  run sh -c 'cd "$1" && sh scripts/init "$2"' sh "$target" "$tool" || die "scripts/init $tool failed"
+  # since v2.8.0 the release's scripts/init takes the project; an older one runs in the project (as cli/src/init.ts)
+  if grep -q -e '--from' "$tmp/release/scripts/init"; then
+    run sh "$tmp/release/scripts/init" "$tool" "$target" || die "scripts/init $tool failed"
+  else
+    run sh -c 'cd "$1" && sh scripts/init "$2"' sh "$target" "$tool" || die "scripts/init $tool failed"
+  fi
 fi
 case "$tool" in
   '') echo "Next: ./scripts/init <$(echo $TOOLS | tr ' ' '|')>, then /bootstrap in it" ;;
-  generic) echo 'Next: run the bootstrap prompt (prompts/bootstrap.md) in your tool — adapters/generic/README.md' ;;
+  generic) echo "Next: run the bootstrap prompt (prompts/bootstrap.md) in your tool — $GENERIC" ;;
   codex) echo 'Next: $bootstrap in Codex' ;;
   claude-code) echo 'Next: /bootstrap in Claude Code' ;;
   github-copilot) echo 'Next: /bootstrap in GitHub Copilot' ;;

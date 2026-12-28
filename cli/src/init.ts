@@ -1,6 +1,6 @@
 // anew init (spec 0022, Requirement 1): the chosen release cloned into a temp folder, shown and
 // confirmed once, its own scripts/adopt run into the project, the AI tool connected with the
-// project's scripts/init. Nothing is committed; the temp folder always goes.
+// release's scripts/init (a project has no adapters/: spec 0036). Nothing is committed; the temp folder always goes.
 import { existsSync, mkdirSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import * as os from 'node:os';
@@ -13,6 +13,8 @@ import { confirm, choose as chooseTty } from './ask.ts';
 export const TOOLS = ['claude-code', 'github-copilot', 'cursor', 'codex', 'generic'] as const;
 export type Tool = typeof TOOLS[number];
 const NAMES: Record<Tool, string> = { 'claude-code': 'Claude Code', 'github-copilot': 'GitHub Copilot', cursor: 'Cursor', codex: 'Codex', generic: 'your tool' };
+// how to wire any other tool: the same link in scripts/init and install.sh
+export const GENERIC = 'https://github.com/engindemirog/ai-native-engineering-workspace/blob/main/adapters/generic/README.md';
 const isTool = (s: string): s is Tool => (TOOLS as readonly string[]).includes(s);
 
 // The AI tools a project already uses, from their marker files (plan A-1, L-1). AGENTS.md alone is
@@ -29,13 +31,13 @@ export function detect(dir: string, exists: (f: string) => boolean = existsSync)
 
 export function nextLine(tool: Tool | null): string {
   if (tool === null) return `Next: npx @anewdev/create-anew init <tool> (${TOOLS.join('|')}), then /bootstrap in it`;
-  if (tool === 'generic') return 'Next: run the bootstrap prompt (prompts/bootstrap.md) in your tool — adapters/generic/README.md';
+  if (tool === 'generic') return `Next: run the bootstrap prompt (prompts/bootstrap.md) in your tool — ${GENERIC}`;
   return `Next: ${tool === 'codex' ? '$bootstrap' : '/bootstrap'} in ${NAMES[tool]}`;
 }
 
-interface Opts { folder: string; tool: Tool | null; to: string; from: string; yes: boolean; force: boolean }
+interface Opts { folder: string; tool: Tool | null; to: string; from: string; fromGiven: boolean; yes: boolean; force: boolean }
 function parse(args: string[]): Opts | string {
-  const o: Opts = { folder: '', tool: null, to: '', from: DEFAULT_SOURCE, yes: false, force: false };
+  const o: Opts = { folder: '', tool: null, to: '', from: DEFAULT_SOURCE, fromGiven: false, yes: false, force: false };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     const val = () => { const v = args[++i]; if (!v) throw new Error(`${a} needs a value`); return v; };
@@ -43,7 +45,7 @@ function parse(args: string[]): Opts | string {
       if (a === '--yes' || a === '-y') o.yes = true;
       else if (a === '--force') o.force = true;
       else if (a === '--to') o.to = val();
-      else if (a === '--from') o.from = val();
+      else if (a === '--from') { o.from = val(); o.fromGiven = true; }
       else if (a === '--tool') { const t = val(); if (!isTool(t)) return `unknown tool: ${t} (${TOOLS.join(', ')})`; o.tool = t; }
       else if (a.startsWith('-')) return `unknown option: ${a}`;
       else if (o.folder || o.tool) return `one folder or tool, not ${a} too`;
@@ -56,6 +58,8 @@ function parse(args: string[]): Opts | string {
 }
 
 const posix = (p: string) => p.replace(/\\/g, '/');
+// a source that is a folder here, seen from the project's folder: scripts/init runs there
+const sourceFrom = (from: string, cwd: string) => { const p = path.resolve(cwd, from); return existsSync(p) ? posix(p) : from; };
 function topOf(dir: string): string | null {
   const r = git(['rev-parse', '--show-toplevel'], dir);
   return r.code === 0 && r.out ? path.resolve(r.out) : null;
@@ -67,8 +71,13 @@ function sh(c: Ctx, cwd: string, script: string, args: string[]): { code: number
   return { code: r.status ?? 127, out: `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? r.error.message : ''}` };
 }
 
-function connect(c: Ctx, target: string, tool: Tool, force: boolean): number {
-  const r = sh(c, target, 'init', [...(force ? ['--force'] : []), tool]);
+// Since v2.8.0 (spec 0036) scripts/init takes --from and a project; an older one takes a tool alone and reads
+// the adapters/ its adopt copied into the project.
+const newInit = (dir: string) => readFileSync(path.join(dir, 'scripts', 'init'), 'utf8').includes('--from');
+
+// <dir>'s scripts/init connects the tool: into <project>, or into <dir> itself.
+function connect(c: Ctx, dir: string, tool: Tool, force: boolean, more: { from?: string; project?: string } = {}): number {
+  const r = sh(c, dir, 'init', [...(force ? ['--force'] : []), ...(more.from ? ['--from', more.from] : []), tool, ...(more.project ? [posix(more.project)] : [])]);
   for (const l of r.out.split(/\r?\n/)) if (l && !l.startsWith('Next:')) c.io.out(l);
   return r.code;
 }
@@ -92,7 +101,7 @@ export async function init(args: string[], c: Ctx): Promise<number> {
       c.io.err(`anew init: ANEW ${v} is already in ${target}; connect a tool: npx @anewdev/create-anew init <${TOOLS.join('|')}>${top && top !== given ? ` (from ${given})` : ''}`);
       return 1;
     }
-    const code = connect(c, target, o.tool, o.force);
+    const code = connect(c, target, o.tool, o.force, o.fromGiven && newInit(target) ? { from: sourceFrom(o.from, c.cwd) } : {});
     if (code === 0) c.io.out(nextLine(o.tool));
     return code;
   }
@@ -149,7 +158,7 @@ export async function init(args: string[], c: Ctx): Promise<number> {
       c.io.out(detected.length ? `Several tools found (${detected.join(', ')}): none connected — choose one with --tool.` : 'No AI tool found: none connected.');
     }
     if (tool !== null) {
-      const code = connect(c, target, tool, o.force);
+      const code = newInit(rel) ? connect(c, rel, tool, o.force, { project: target }) : connect(c, target, tool, o.force);
       if (code !== 0) { c.io.err(`anew init: scripts/init ${tool} failed (exit ${code})`); return 1; }
     }
     c.io.out(nextLine(tool));

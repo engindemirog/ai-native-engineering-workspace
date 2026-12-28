@@ -1,6 +1,6 @@
 # ANEW-0010 — The template's decisions live in their own namespace
 
-- Status: Accepted
+- Status: Accepted — superseded in part by ANEW-0014 (a derived project no longer holds these records; the numbering stands)
 - Date: 2026-10-19
 
 ## Context

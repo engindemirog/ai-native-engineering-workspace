@@ -15,12 +15,9 @@ FETCH → SCRIPT → MERGE (agent) → CHECK → PR
    replaced, added or removed; the rest are `kept` or listed `merge` — the answer is kept in
    `.git/anew-upgrade/upgrade-<new tag>.out` for the agent.
 3. **MERGE.** `/upgrade <new tag>` (`$upgrade` in Codex): the agent applies each entry's behavior
-   lists and intents to the `merge` files, takes new `ANEW-*` decisions, writes `.anew-version`
-   last and commits. Every question with a recommendation. **[GATE: human]** on any change it
+   lists and intents to the `merge` files, writes `.anew-version` last and commits. Every question with a recommendation. **[GATE: human]** on any change it
    cannot apply without guessing.
-4. **CHECK.** `./scripts/doctor` green. When the project itself changed one of ANEW's scripts (a `merge`
-   line under `scripts/`), the agent offers `./scripts/selftest` — ANEW's test of its own scripts, which
-   takes minutes, half an hour or more in Git Bash — and it is run only on a yes.
+4. **CHECK.** `./scripts/doctor` green.
    From v2.6.0 `scripts/check.conf` may hold `inputs` lines: only a v2.6.0 or later `scripts/check` reads
    them (an older one runs `inputs <step>` as a step and goes red) — take `scripts/check` with them.
 5. **PR.** Push `chore/anew-<new tag>` and open its PR yourself: the agent does neither, and never the merge.

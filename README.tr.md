@@ -50,7 +50,7 @@ scriptlerini CLI üzerinden çalıştırın: `./scripts/doctor` yerine `npx @ane
    eklediklerini gösterir. Sonra bir dal açın: `git switch -c chore/anew`.
 2. **ANEW'i ekleyin:** reponun herhangi bir yerinden `npx @anewdev/create-anew init` çalıştırın.
    Hedef her zaman reponun en üst klasörüdür. CLI hedefi gösterir ve bir kez onay ister. Şunları
-   ekler: `AGENTS.md`, `.anew-version`, `docs/`, `workflows/`, `prompts/`, `scripts/`, `adapters/`,
+   ekler: `AGENTS.md`, `.anew-version`, `docs/`, `workflows/`, `prompts/`, `scripts/`,
    `specs/` şablonları, `.gitattributes`, `.gitignore`, `.github/workflows/check.yml` ve bir PR
    şablonu. Projede `README.md` yoksa kısa bir tane de yazar. **Sizin hiçbir dosyanızın üzerine
    yazılmaz** ve hiçbir şey commit edilmez.

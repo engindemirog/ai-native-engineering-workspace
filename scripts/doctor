@@ -796,14 +796,15 @@ elif [ "$in_git" -eq 0 ]; then
 fi
 
 # --- adapter parity: every Claude Code command has a Cursor, a Copilot and a Codex counterpart ---
-# Runs only where adapters/ exists (the template, and repos that kept it). Missing = FAIL: README
+# Runs only where the whole of adapters/ is: the template, and repos that kept it — told by scripts/adopt and
+# adapters/README.md, which a project does not have (spec 0036); a changed adapter file it kept is no set. Missing = FAIL: README
 # promises the same commands in every tool. A Codex skill must also stay explicit-only, or Codex
 # could start a gated stage on its own.
 # holds <file> <text>: a line of <file> holds <text>, as grep -qsF finds it — with the shell's own
 # read and matching, no process per call (spec 0025). A missing or unreadable file holds nothing.
 holds() { [ -f "$1" ] && [ -r "$1" ] || return 1
   while IFS= read -r _l || [ -n "$_l" ]; do case $_l in *"$2"*) return 0 ;; esac; done < "$1"; return 1; }
-if [ -d "$ROOT/adapters/claude-code/.claude/commands" ]; then
+if [ -f "$ROOT/scripts/adopt" ] && [ -f "$ROOT/adapters/README.md" ] && [ -d "$ROOT/adapters/claude-code/.claude/commands" ]; then
   parity_fails=0
   for c in "$ROOT/adapters/claude-code/.claude/commands/"*.md; do
     [ -f "$c" ] || continue

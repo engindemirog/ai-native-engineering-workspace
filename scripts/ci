@@ -4,7 +4,7 @@
 #   doctor   = scripts/doctor --strict (a check that cannot compare is a FAIL)
 #   selftest = scripts/selftest, ANEW's test of its own scripts — in ANEW's own repository only (own_repo):
 #              in a project it never starts by itself and is not mentioned (spec 0034); ANEW_SELFTEST=always
-#              runs it anywhere. In ANEW's repository: only when its input (scripts/selftest --input) changed
+#              runs it wherever the file is (a project does not get it: spec 0036). In ANEW's repository: only when its input (scripts/selftest --input) changed
 #              against the comparison base (scripts/doctor --print-base), or the base cannot be read (spec
 #              0024), and not again once green for this input in this clone — not under CI (spec 0032).
 #   check    = scripts/check (full) — skipped before bootstrap (no scripts/check.conf)
@@ -58,7 +58,9 @@ own_repo() {
 if [ "${ANEW_SELFTEST:-}" != always ] && ! own_repo; then
   left=""; for s in $steps; do [ "$s" = selftest ] || left="$left $s"; done
   if [ -z "$left" ]; then
-    echo "ci: the selftest tests ANEW itself, not this project — not run (./scripts/selftest runs it; it takes minutes)"
+    if [ -f "$ROOT/scripts/selftest" ]; then
+      echo "ci: the selftest tests ANEW itself, not this project — not run (./scripts/selftest runs it; it takes minutes)"
+    else echo "ci: the selftest tests ANEW itself and stays in ANEW's repository — not run"; fi
     exit 0
   fi
   steps=$left
@@ -148,7 +150,10 @@ for s in $steps; do
   t0=$(date +%s); note=""
   case "$s" in
     doctor)   sh "$ROOT/scripts/doctor" --strict; rc=$? ;;
-    selftest) selftest_rule; note=$st_note
+    # a project does not have the file (spec 0036); in ANEW's own repository its absence is a failure
+    selftest) if [ ! -f "$ROOT/scripts/selftest" ] && ! own_repo; then
+                st_run=0; note="it stays in ANEW's repository"
+              else selftest_rule; note=$st_note; fi
               if [ "$st_run" -eq 1 ]; then
                 [ -n "$st_k" ] || [ -n "${CI:-}${JENKINS_URL:-}${TF_BUILD:-}" ] || st_k=$(st_key) || st_k=""
                 sh "$ROOT/scripts/selftest"; rc=$?; st_remember "$rc" "$st_k"

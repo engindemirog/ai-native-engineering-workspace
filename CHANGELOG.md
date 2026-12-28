@@ -26,17 +26,44 @@ the core is Markdown plus a few POSIX scripts, so upgrades are file edits, not m
    gives a **behavior list** for every changed script and a **one-line intent** for every
    changed document, plus the full diff link (`/compare/vX...vY`).
 3. **Scripts:** an unmodified copy may simply be copied. A copy you extended gets the behavior
-   list applied — never a plain copy, which would delete your extensions. If you did extend one,
-   `./scripts/selftest` can check it against its documentation: optional, it takes minutes.
+   list applied — never a plain copy, which would delete your extensions.
 4. **Documents** you translated or extended: apply each intent in your own words; a patch will not
    apply to them, and doesn't need to.
-5. **Decisions:** take new `docs/decisions/anew/ANEW-*.md` files as they are (ANEW-0010); your own
-   ADRs are never renumbered.
+5. **Decisions:** your own ADRs are never renumbered. ANEW's own stay in the template from v2.8.0 on.
 6. Write the new version into `.anew-version`.
 
 From v1.32 on, steps 3 and 6 have help: `<new>/scripts/upgrade <base> <project>` replaces every
 file you never changed and lists the rest, and `/upgrade <tag>` applies steps 2–6 to those
 (`workflows/upgrade.md`); `npx @anewdev/create-anew upgrade` fetches both releases and runs the first.
+
+## v2.8.0 — A project gets only the files it uses
+
+A current release (not in `1.24.x`). Reported from the field: people who had just added ANEW opened files that were not
+for them, ANEW's own design decisions first. Of the 188 files of a project with Claude Code connected, 96 were the
+template's: every tool's adapter, ANEW's decisions, ANEW's test, and two scripts that run from a release's copy. They
+stay in the template now (ANEW-0014); a new project gets 92 files.
+
+- `scripts/adopt`: no longer copies `adapters/`, `docs/decisions/anew/`, `scripts/adopt`, `scripts/upgrade`, `scripts/selftest`.
+- `scripts/init`: in a project it fetches the tool's files from the project's own release (`.anew-version`) by its git tag;
+  `--from <git url>` names another source. A release's copy installs into a project given as the second argument.
+- `scripts/upgrade`: removes those files from a project that never changed them; a changed one is kept and named
+  (from a v2.8.0 or later base without a line: it is taken for the project's own).
+- `scripts/ci`: without `scripts/selftest` a project's ci is green, with `ANEW_SELFTEST=always` too; ANEW's own is red.
+- `npx @anewdev/create-anew init`, `install.sh`: connect the tool from the release they fetched; older releases still work.
+
+### Upgrading
+
+- Deleted, when you never changed them: `adapters/`, `docs/decisions/anew/`, `scripts/adopt`, `scripts/upgrade`,
+  `scripts/selftest`. The tool you connected stays as it is (`.claude/`, `.cursor/`, …). A kept one is not used any more: delete
+  it if you do not need it. Links of yours to `docs/decisions/anew/` now point to ANEW's repository.
+- A CI job of yours that calls `./scripts/selftest` itself: replace the line with `./scripts/ci doctor`.
+- `scripts/init`: behavior: + `--from`, + `<project>`, the fetch, the check that an adapter is whole. If you changed the file, merge it
+  before you connect another tool: the old one reads `adapters/`, which is gone.
+- `scripts/ci`: behavior: in a project without `scripts/selftest` the step is skipped with a line.
+- `scripts/doctor`: behavior: adapter parity and the command reference run only where `scripts/adopt` and `adapters/README.md` are.
+- `docs/decisions/README.md`, `prompts/adr.md`: intent: the folder is the project's; ANEW's decisions are a link.
+- `docs/commands.md`, `docs/ci/README.md`, `workflows/upgrade.md`, `prompts/upgrade.md`: intent: which scripts are the template's;
+  an upgrade offers no selftest.
 
 ## v2.7.0 — The selftest never starts by itself in a project; the VS Code extension is removed
 

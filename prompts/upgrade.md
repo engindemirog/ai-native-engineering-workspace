@@ -18,17 +18,16 @@ TASK, oldest first, for every entry of <new>/CHANGELOG.md above the base:
    plain copy, which would delete the extension) or intent (a document — in the project's own
    words and in the docs language of AGENTS.md; protocol fields stay English). Compare
    <base>/<path> with <new>/<path> to see exactly what changed upstream.
-3. New docs/decisions/anew/ANEW-*.md files are taken as they are; the project's own ADRs are
-   never renumbered.
+3. The project's own ADRs are never renumbered.
 4. A "kept" path needs nothing unless an entry names it; files the script replaced, added or
-   removed are done.
+   removed are done. One that says it "stays in the template from now on" is not read by ANEW any more: if it is a
+   changed copy of ANEW's file, show me the change and recommend keeping or deleting it; the project's own file stays.
 
 BOUNDARIES: AGENTS.md's invariant rules stay verbatim (take the new release's wording of them);
 the project's own content in docs/ stays its own; no application code; nothing outside the
 ANEW files the script listed and the entries name.
 
-EVIDENCE: ./scripts/doctor green (./scripts/selftest tests ANEW itself and takes minutes: offer it only when a
-"merge" path was under scripts/, run only on my yes); a table: path · what changed upstream ·
+EVIDENCE: ./scripts/doctor green; a table: path · what changed upstream ·
 what you did. Then write <new tag> into .anew-version and make one commit on chore/anew-<new tag>:
 "chore: ANEW <base> → <new tag>".
 

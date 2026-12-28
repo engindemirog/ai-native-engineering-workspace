@@ -18,7 +18,7 @@ release's own `scripts/adopt`, `scripts/upgrade` and `scripts/init`: nothing is 
 
 | | |
 |---|---|
-| `init [<folder>]` / `init <tool>` | target folder (default: here, or the git work tree's top); a tool name connects it where ANEW already is |
+| `init [<folder>]` / `init <tool>` | target folder (default: here, or the git work tree's top); a tool name connects it where ANEW already is (its files are fetched from the project's own release) |
 | `--tool <name>` | `claude-code`, `github-copilot`, `cursor`, `codex`, `generic` — default: the one the project already uses |
 | `--to <tag>` / `--to latest` | the release (default: the CLI's own version; `latest` = the newest release tag) |
 | `--from <git url>` | another source: a mirror, a GitLab copy, a local path |

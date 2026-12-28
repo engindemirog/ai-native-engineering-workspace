@@ -3,8 +3,8 @@
 # Usage: ./scripts/adopt <target>
 # Files that exist in the target are kept (never overwritten); a kept AGENTS.md, .gitattributes or
 # .gitignore gets the template's beside it as <name>.anew, to merge by hand. Nothing is committed.
-# The template's own files (.anew-dev/, cli/, install.sh, its README, CHANGELOG.md, LICENSE, .claude/)
-# are never copied.
+# The template's own files (.anew-dev/, cli/, install.sh, its README, CHANGELOG.md, LICENSE, .claude/, and
+# template_only below) are never copied.
 set -e
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
@@ -12,10 +12,12 @@ usage() {
   echo "Usage: ./scripts/adopt <target>"
   echo ""
   echo "Copies the ANEW core into <target> (an existing folder): AGENTS.md, .anew-version, docs/,"
-  echo "workflows/, prompts/, scripts/, adapters/, specs/ (templates and READMEs), .gitattributes,"
+  echo "workflows/, prompts/, scripts/, specs/ (templates and READMEs), .gitattributes,"
   echo ".gitignore, .github/workflows/check.yml, .github/pull_request_template.md, and a short"
   echo "README.md when the target has none. Existing files are kept; a kept AGENTS.md, .gitattributes or"
   echo ".gitignore gets the template's beside it as <name>.anew, to merge. Nothing is committed."
+  echo "What only the template needs stays there: adapters/, docs/decisions/anew/, scripts/adopt, scripts/upgrade,"
+  echo "scripts/selftest. Connect a tool with this copy's scripts/init <tool> <target>."
   echo "Run it from a clean clone of a release tag: it copies the files it finds in the folders."
 }
 
@@ -23,7 +25,14 @@ usage() {
 FILES="AGENTS.md .anew-version .gitattributes .gitignore .github/workflows/check.yml .github/pull_request_template.md
 specs/TEMPLATE.md specs/TEMPLATE-mini.md specs/backlog.md specs/active/README.md specs/done/README.md
 specs/plans/README.md specs/plans/TEMPLATE.md specs/plans/TEMPLATE-fix.md"
-DIRS="docs workflows prompts scripts adapters"
+DIRS="docs workflows prompts scripts"
+# template_only <path>: exit 0 for what stays in the template and never goes into a project (spec 0036, ANEW-0014):
+# every tool's adapter (scripts/init installs the chosen one), ANEW's own decisions, ANEW's own test, and the
+# two scripts that run from a release's copy (the same text in scripts/adopt and scripts/upgrade; selftest checks)
+template_only() {
+  case "$1" in adapters/*|docs/decisions/anew/*|scripts/adopt|scripts/upgrade|scripts/selftest) return 0 ;; esac
+  return 1
+}
 
 case "${1:-}" in -h|--help) usage; exit 0 ;; esac
 [ $# -eq 1 ] || { usage; exit 1; }
@@ -66,7 +75,8 @@ for f in $FILES; do put "$f"; done
 for d in $DIRS; do
   # a here-document, not a pipe: put's counters stay in this shell
   while IFS= read -r f; do
-    [ -n "$f" ] && put "${f#"$ROOT"/}"
+    [ -n "$f" ] || continue
+    template_only "${f#"$ROOT"/}" || put "${f#"$ROOT"/}"
   done <<EOF
 $(find "$ROOT/$d" -type f | LC_ALL=C sort)
 EOF
@@ -89,4 +99,4 @@ for f in "$T"/scripts/*; do
 done
 [ -f "$T/docs/ci/pre-push" ] && printf ' docs/ci/pre-push'
 echo ""
-echo "Next: ./scripts/init <tool>, then /bootstrap (\$bootstrap in Codex)."
+echo "Next: sh \"$ROOT/scripts/init\" <tool> \"$T\", then /bootstrap (\$bootstrap in Codex)."

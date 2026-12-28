@@ -1,6 +1,7 @@
 # Adapters
 
-Per-tool wiring. Install one with `./scripts/init <tool>` (it copies the files to the right place).
+Per-tool wiring. Install one with `./scripts/init <tool>` (it copies the files to the right place). This folder
+stays in the template: a project gets only the files of the tool it connects (ANEW-0014).
 
 **The thin-adapter principle:** rules live ONCE, in `AGENTS.md` and `docs/`. An adapter never
 duplicates a rule — it only (a) points the tool at `AGENTS.md` and (b) adds capabilities that are

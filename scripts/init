@@ -1,15 +1,20 @@
 #!/bin/sh
-# ANEW init — installs an AI tool adapter into the repo root.
-# Usage: ./scripts/init [--force] <claude-code|github-copilot|cursor|codex|generic>
+# ANEW init — installs an AI tool adapter into a project.
+# Usage: ./scripts/init [--force] [--from <git url>] <claude-code|github-copilot|cursor|codex|generic> [<project>]
+# The project is the folder given, else the one this script is in. The adapter comes from this copy's own
+# adapters/ (a release); a project has none (spec 0036), so its own release (.anew-version) is fetched by
+# its git tag into a temp folder that is removed at the end.
 # Existing files are kept unless --force is given, so customized commands are never lost silently.
 set -e
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-ADAPTERS="$ROOT/adapters"
+SRC=https://github.com/engindemirog/ai-native-engineering-workspace.git
+GENERIC=https://github.com/engindemirog/ai-native-engineering-workspace/blob/main/adapters/generic/README.md
 force=0
 kept=0
+tmp=""
 
 usage() {
-  echo "Usage: ./scripts/init [--force] <adapter>"
+  echo "Usage: ./scripts/init [--force] [--from <git url>] <adapter> [<project>]"
   echo ""
   echo "Available adapters:"
   echo "  claude-code      CLAUDE.md + .claude/ (commands, reviewer subagent, permissions, hooks)"
@@ -19,12 +24,16 @@ usage() {
   echo "  generic          nothing to install — prints wiring instructions"
   echo ""
   echo "  --force          overwrite files that already exist (default: keep them)"
+  echo "  --from <git url> where the project's release is fetched from (default: ANEW on GitHub;"
+  echo "                   not used when this copy holds the adapters itself)"
+  echo "  <project>        the folder to install into (default: the one this script is in)"
 }
+die() { echo "init: $*" >&2; exit 1; }
 
 # put <src> <dst>: copy one file unless the destination exists (or --force).
 put() {
   if [ -f "$2" ] && [ "$force" -eq 0 ]; then
-    echo "kept   ${2#"$ROOT"/} (exists — use --force to overwrite)"
+    echo "kept   ${2#"$T"/} (exists — use --force to overwrite)"
     kept=$((kept + 1))
   else
     mkdir -p "$(dirname "$2")"
@@ -38,46 +47,87 @@ put_dir() {
   done
 }
 
-[ "${1:-}" = "--force" ] && { force=1; shift; }
-[ $# -eq 1 ] || { usage; exit 1; }
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --force) force=1; shift ;;
+    --from) [ -n "${2:-}" ] || { usage; exit 1; }; SRC=$2; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) break ;;
+  esac
+done
+[ $# -eq 1 ] || [ $# -eq 2 ] || { usage; exit 1; }
+tool=$1
+T=$ROOT
+if [ $# -eq 2 ]; then
+  [ -d "$2" ] || die "$2 is not a folder"
+  T=$(CDPATH= cd -- "$2" && pwd)
+fi
 
-case "$1" in
+# what each tool's adapter is made of, under adapters/<tool>/: checked before the first file is written
+case "$tool" in
+  claude-code)    parts="CLAUDE.md .claude/commands/bootstrap.md .claude/hooks .claude/agents" ;;
+  github-copilot) parts="copilot-instructions.md prompts/bootstrap.prompt.md agents instructions" ;;
+  cursor)         parts="rules commands/bootstrap.md" ;;
+  codex)          parts="skills/bootstrap/SKILL.md" ;;
+  generic)
+    echo "Nothing to install. How to wire any tool: $GENERIC"
+    echo "In short: paste AGENTS.md at session start, drive workflows/ manually, review in a fresh session."
+    exit 0 ;;
+  *)
+    echo "Unknown adapter: $tool" >&2
+    usage
+    exit 1 ;;
+esac
+# has_parts <adapters folder>: exit 0 when the tool's adapter is there with every part
+has_parts() { for x in $parts; do [ -e "$1/$tool/$x" ] || return 1; done; }
+
+ADAPTERS="$ROOT/adapters"
+# this copy's adapters/ counts only when it is a release's: scripts/adopt and adapters/README.md are beside it.
+# An upgraded project may have kept one adapter file it had changed; that is no adapter.
+if [ ! -f "$ROOT/scripts/adopt" ] || [ ! -f "$ADAPTERS/README.md" ] || ! has_parts "$ADAPTERS"; then
+  [ ! -d "$ADAPTERS/$tool" ] || echo "adapters/$tool/ here is not a whole adapter: not used"
+  tag=$(head -n 1 "$T/.anew-version" 2>/dev/null | tr -d '\r') || tag=""
+  [ -n "$tag" ] || die "no version in $T/.anew-version — write the ANEW release this project is based on (e.g. v2.8.0)"
+  case "$tag" in v[0-9]*) ;; *) die "not a release tag in .anew-version: $tag" ;; esac
+  case "${tag#v}" in *[!0-9.]*) die "not a release tag in .anew-version: $tag" ;; esac
+  command -v git >/dev/null 2>&1 || die "git not found — it fetches the adapter of $tag"
+  trap '[ -z "$tmp" ] || rm -rf "$tmp"' EXIT
+  trap 'exit 130' INT TERM HUP
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/anew-init.XXXXXX")
+  echo "Fetching the $tool adapter of ANEW $tag from $SRC"
+  GIT_TERMINAL_PROMPT=0 git -c core.autocrlf=false -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" -- "$SRC" "$tmp/release" 2>"$tmp/err" \
+    || die "cannot fetch $tag from $SRC: $(tail -n 1 "$tmp/err") — nothing written; another source: --from <git url>"
+  ADAPTERS="$tmp/release/adapters"
+  has_parts "$ADAPTERS" || die "ANEW $tag at $SRC has no whole $tool adapter — nothing written"
+fi
+
+case "$tool" in
   claude-code)
-    put "$ADAPTERS/claude-code/CLAUDE.md" "$ROOT/CLAUDE.md"
-    put_dir "$ADAPTERS/claude-code/.claude" "$ROOT/.claude"
-    chmod +x "$ROOT/.claude/hooks/"*.sh 2>/dev/null || true
+    put "$ADAPTERS/claude-code/CLAUDE.md" "$T/CLAUDE.md"
+    put_dir "$ADAPTERS/claude-code/.claude" "$T/.claude"
+    chmod +x "$T/.claude/hooks/"*.sh 2>/dev/null || true
     echo "Installed: CLAUDE.md, .claude/ (commands, agents, hooks, settings)."
     echo "Next: open Claude Code here and run /bootstrap"
     ;;
   github-copilot)
-    put "$ADAPTERS/github-copilot/copilot-instructions.md" "$ROOT/.github/copilot-instructions.md"
+    put "$ADAPTERS/github-copilot/copilot-instructions.md" "$T/.github/copilot-instructions.md"
     for d in prompts agents instructions; do
-      put_dir "$ADAPTERS/github-copilot/$d" "$ROOT/.github/$d"
+      put_dir "$ADAPTERS/github-copilot/$d" "$T/.github/$d"
     done
     echo "Installed: .github/copilot-instructions.md, .github/prompts/ (all commands),"
     echo "           .github/agents/reviewer.agent.md, .github/instructions/specs-done.instructions.md."
     echo "Next: open Copilot chat and run /bootstrap"
     ;;
   cursor)
-    put_dir "$ADAPTERS/cursor/rules" "$ROOT/.cursor/rules"
-    put_dir "$ADAPTERS/cursor/commands" "$ROOT/.cursor/commands"
+    put_dir "$ADAPTERS/cursor/rules" "$T/.cursor/rules"
+    put_dir "$ADAPTERS/cursor/commands" "$T/.cursor/commands"
     echo "Installed: .cursor/rules/ (pointer + specs/done rule), .cursor/commands/ (all commands)."
     echo "Next: open Cursor here and run /bootstrap"
     ;;
   codex)
-    put_dir "$ADAPTERS/codex/skills" "$ROOT/.agents/skills"
+    put_dir "$ADAPTERS/codex/skills" "$T/.agents/skills"
     echo "Installed: .agents/skills/ (every command as a project-level Codex skill, explicit only)."
     echo "AGENTS.md needs no wiring: Codex reads it natively."
     echo "Next: open Codex here and run \$bootstrap"
-    ;;
-  generic)
-    echo "Nothing to install. See adapters/generic/README.md for wiring any tool:"
-    echo "paste AGENTS.md at session start, drive workflows/ manually, review in a fresh session."
-    ;;
-  -h|--help) usage ;;
-  *)
-    echo "Unknown adapter: $1" >&2
-    usage
-    exit 1
     ;;
 esac

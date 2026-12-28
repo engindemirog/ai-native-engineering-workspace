@@ -1,5 +1,5 @@
 #!/bin/sh
-# ANEW selftest — proves that scripts/check, scripts/doctor, scripts/residue, scripts/status, scripts/gate, scripts/adopt, scripts/upgrade and scripts/number
+# ANEW selftest — proves that scripts/check, scripts/doctor, scripts/residue, scripts/status, scripts/gate, scripts/adopt, scripts/init, scripts/upgrade and scripts/number
 # behave as documented.
 # Every scenario runs in a throwaway copy of this workspace in a temp dir OUTSIDE the repo
 # (docs/testing.md, Evidence policy), asserts on the real output and exit code, and is deleted.
@@ -1471,6 +1471,13 @@ exits 0 "project: ANEW_SELFTEST=always"; has "selftest-ran" "… runs it"; has "
 run env ANEW_SELFTEST=always STUB_st=1 sh "$PJ/scripts/ci" doctor selftest
 exits 1 "project: ANEW_SELFTEST=always, a red selftest"; has "ci: FAIL — selftest" "… makes ci red"
 run env ANEW_SELFTEST=yes sh "$PJ/scripts/ci"; exits 2 "project: ANEW_SELFTEST=yes is refused"
+# spec 0036: a project does not have the file — ci is green, always included
+mv "$PJ/scripts/selftest" "$TMP/st36"; quiet34 "$PJ" "no scripts/selftest"
+run sh "$PJ/scripts/ci" selftest
+exits 0 "project without scripts/selftest: ci selftest alone"; has "stays in ANEW's repository — not run" "… says why"; hasnt "./scripts/selftest" "… and names no file that is not there"
+run env ANEW_SELFTEST=always sh "$PJ/scripts/ci"
+exits 0 "project without scripts/selftest: ANEW_SELFTEST=always"; has "ci: selftest skipped (it stays in ANEW's repository)" "… says it is skipped"
+mv "$TMP/st36" "$PJ/scripts/selftest"
 # AC-2: a template copy (.anew-dev/, an unconfigured AGENTS.md) is told by its remote
 TC="$TMP/tc34"; cp -R "$PJ" "$TC"; own34 "$TC"
 quiet34 "$TC" "a template copy under its own remote"
@@ -1491,6 +1498,9 @@ done
 git -C "$TC" remote set-url origin https://github.com/engindemirog/ai-native-engineering-workspace.git
 git -C "$TC" remote rename origin anew 2>/dev/null; run sh "$TC/scripts/ci" selftest; has "selftest-ran" "own_repo: without an origin, any remote named so counts"
 git -C "$TC" remote rename anew origin 2>/dev/null
+mv "$TC/scripts/selftest" "$TMP/st36"; run sh "$TC/scripts/ci" doctor selftest
+exits 1 "ANEW's own repository without scripts/selftest: ci is red (spec 0036)"; has "ci: FAIL — selftest" "… and names it"
+mv "$TMP/st36" "$TC/scripts/selftest"
 echo '# AGENTS.md — configured' > "$TC/AGENTS.md"; quiet34 "$TC" "a bootstrapped clone of ANEW"
 # run directly: the first line says what it tests, in a project only (a failing mktemp ends it there)
 n34() { run env ANEW_SELFTEST_ACTIVE= PATH="$TMP/nomk:$PATH" sh "$TC/scripts/selftest.real"; }
@@ -1503,7 +1513,7 @@ for fl in "docs/commands.md|ci: selftest skipped (ANEW files unchanged since <ba
           "docs/ci/README.md|ci: selftest skipped (ANEW files unchanged since <base>)" "docs/ci/README.md|ANEW_SELFTEST=always" \
           "docs/commands.md|ci: selftest skipped (green for this input @<commit>)" "docs/ci/README.md|ci: selftest skipped (green for this input @<commit>)" \
           "docs/ci/README.md|In your project the selftest never starts by itself" "docs/commands.md|In a project the selftest never starts by itself" \
-          "workflows/upgrade.md|run only on a yes" "prompts/upgrade.md|run only on my yes" "CHANGELOG.md|ANEW_SELFTEST=always"; do
+          "CHANGELOG.md|ANEW_SELFTEST=always"; do
   f=${fl%%|*}; t=${fl#*|}; out=$f
   # CHANGELOG.md is the template's own (never adopted): checked in the template only (.anew-dev/)
   [ "$f" = CHANGELOG.md ] && [ ! -f "$ROOT/.anew-dev/README.md" ] && continue; grep -qF -- "$t" "$ROOT/$f"; report $? "selftest rule: $f says '$t'"
@@ -1511,8 +1521,11 @@ done
 # spec 0034: no upgrade text asks a project's agent for a green selftest (CHANGELOG: its own rules section, template only)
 out=$(grep -rnE 'scripts/selftest`? green' "$ROOT/workflows" "$ROOT/prompts" "$ROOT/adapters")
 [ -z "$out" ]; report $? "upgrade: no text asks for a green selftest"
+# spec 0036: a project has no scripts/selftest — no upgrade text offers it
+out=$(grep -n 'selftest' "$ROOT/workflows/upgrade.md" "$ROOT/prompts/upgrade.md")
+[ -z "$out" ]; report $? "upgrade: its workflow and prompt offer no selftest"
 if [ -f "$ROOT/.anew-dev/README.md" ]; then
-  out=$(sed -n '/^## How to upgrade$/,/^## v/p' "$ROOT/CHANGELOG.md"); has "takes minutes" "upgrade: CHANGELOG's How to upgrade says what the selftest costs"; hasnt "then tells you" "… and does not send you to it"
+  out=$(sed -n '/^## How to upgrade$/,/^## v/p' "$ROOT/CHANGELOG.md"); has "never a plain copy" "upgrade: CHANGELOG's How to upgrade is read"; hasnt "selftest" "… and does not send you to the selftest, which a project does not have (spec 0036)"
 fi
 # README.md is the project's in an adopted project (spec 0032, OWNED): read in the template only
 if [ -f "$ROOT/.anew-dev/README.md" ]; then rd=$ROOT/README.md; else rd=$ROOT/docs/commands.md; fi
@@ -2603,7 +2616,8 @@ for f in .github/workflows/check.yml .github/pull_request_template.md specs/back
   [ -f "$A/$f" ] || { _pd=$A/$f; mkdir -p "${_pd%/*}"; printf 'x\n' > "$A/$f"; }   # a project may have dropped one
 done
 listed() { ( cd "$1" && find . -path ./.git -prune -o -type f -print | sed 's|^\./||' | LC_ALL=C sort ); }
-expected=$( { listed "$A"; echo README.md; } | LC_ALL=C sort)
+# what stays in the template (spec 0036), written out here on its own: not read from the script
+expected=$( { listed "$A" | grep -vE '^(adapters/|docs/decisions/anew/|scripts/(adopt|upgrade|selftest)$)'; echo README.md; } | LC_ALL=C sort)
 # the template's own files: never copied
 for f in .anew-dev/plans/0001-plan.md extensions/vscode/package.json cli/package.json install.sh CHANGELOG.md LICENSE .claude/settings.local.json README.md; do
   _pd=$A/$f; mkdir -p "${_pd%/*}"; printf 'own:%s\n' "$f" > "$A/$f"
@@ -2612,14 +2626,20 @@ E="$TMP/adopt-empty"; mkdir -p "$E"
 run sh "$A/scripts/adopt" "$E"
 exits 0 "adopt: into an empty folder"
 [ "$(listed "$E")" = "$expected" ]; report $? "adopt: exactly the core list, and a README.md"
+r=""; for f in adapters docs/decisions/anew scripts/adopt scripts/upgrade scripts/selftest; do { [ -e "$A/$f" ] && [ ! -e "$E/$f" ]; } || r="$r $f"; done
+[ -z "$r" ]; report $? "adopt: what only the template needs stays there (spec 0036)${r:+ — wrong: $r}"
+[ -f "$E/docs/decisions/README.md" ] && [ -f "$E/docs/decisions/TEMPLATE.md" ]; report $? "adopt: … the project's own decisions folder is there"
+has "scripts/init\" <tool> " "adopt: the next step names the release's own scripts/init"
 grep -q '^Built with ANEW ' "$E/README.md"; report $? "adopt: the README is the project's three lines, not the template's"
 ! grep -rqE '^own:' "$E"; report $? "adopt: the template's own files (.anew-dev, extensions, cli, install.sh, CHANGELOG, LICENSE, .claude, README) are never written"
 [ ! -e "$E/.git" ]; report $? "adopt: no git state is written"
 chmodline=$(printf '%s\n' "$out" | grep '^  git add --chmod=+x ')
-for s in adopt check doctor gate status; do case " $chmodline " in *" scripts/$s "*) ;; *) chmodline="" ;; esac; done
+for s in init check doctor gate status; do case " $chmodline " in *" scripts/$s "*) ;; *) chmodline="" ;; esac; done
 [ -n "$chmodline" ]; report $? "adopt: names the line that keeps the scripts executable in a commit"
 case " $chmodline " in *" scripts/ci "*" docs/ci/pre-push "*) r=0 ;; *) r=1 ;; esac; report $r "adopt: … scripts/ci and docs/ci/pre-push too (spec 0021)"
 [ -x "$E/scripts/doctor" ] && [ -x "$E/scripts/gate" ]; report $? "adopt: the scripts stay executable"
+fnof template_only adopt > "$TMP/to-a"; fnof template_only upgrade > "$TMP/to-u"
+out=$(diff "$TMP/to-a" "$TMP/to-u"); [ -s "$TMP/to-a" ] && [ -z "$out" ]; report $? "template_only: adopt's and upgrade's are the same text"
 git -C "$E" init -q
 run sh -c 'unset ANEW_TARGET_REF ANEW_BASE_REF GITHUB_BASE_REF GITHUB_EVENT_PATH; exec sh "$0"' "$E/scripts/doctor"
 has "ok    core structure complete" "adopt: doctor in the adopted folder has no structure failure"
@@ -2674,6 +2694,56 @@ if grep -q '^  cli:' "$ROOT/.github/workflows/check.yml" 2>/dev/null; then
   [ "${out% *}" -gt 0 ] && [ "${out% *}" = "${out#* }" ]; report $? "check.yml: each step of the cli job after the checkout is guarded by cli/ and .anew-dev/"
 fi
 
+# --- scripts/init (spec 0036): a project has no adapters/, so its release is fetched by its tag; the
+# source here is a local repository with the tag v9.0 ---
+echo "== scripts/init =="
+IR="$TMP/init-src"; cp -R "$A" "$IR"; printf 'v9.0\n' > "$IR/.anew-version"
+ig() { git -C "$IR" -c core.safecrlf=false -c core.autocrlf=false -c user.name=selftest -c user.email=selftest@example.invalid "$@"; }
+ig init -q; ig add -A; ig commit -qm v9.0; ig tag v9.0
+IT="$TMP/init-tmp"; mkdir -p "$IT"
+initin() { ip=$1; shift; run env TMPDIR="$IT" sh "$ip/scripts/init" "$@"; }
+for t in claude-code github-copilot cursor codex; do
+  IO="$TMP/init-own-$t"; mkdir -p "$IO"
+  run sh "$IR/scripts/init" --from "$TMP/no-such-source" "$t" "$IO"
+  exits 0 "init: a release installs $t into the folder named, without a fetch"; hasnt "Fetching" "… says no fetch"
+  IP="$TMP/init-p-$t"; cp -R "$E" "$IP"; printf 'v9.0\r\n' > "$IP/.anew-version"; listed "$IP" > "$TMP/init-before"
+  initin "$IP" --from "$IR" "$t"
+  exits 0 "init: $t in a project without adapters/"; has "Fetching the $t adapter of ANEW v9.0 from $IR" "… fetches the project's release"
+  out=$(listed "$IP" | grep -vxF -f "$TMP/init-before" | while IFS= read -r f; do cmp -s "$IP/$f" "$IO/$f" || echo "differs: $f"; done
+        [ "$(listed "$IP" | grep -cvxF -f "$TMP/init-before")" -eq "$(listed "$IO" | grep -c .)" ] || echo "another number of files")
+  [ -z "$out" ] && [ -n "$(listed "$IO")" ]; report $? "… the same files as the release's own init"
+  [ ! -e "$IP/adapters" ] && [ -z "$(ls -A "$IT")" ]; report $? "… no adapters/ written, the temp folder gone"
+done
+[ -x "$TMP/init-p-claude-code/.claude/hooks/protect-shipped.sh" ]; report $? "init: the hooks are executable"
+IP="$TMP/init-p-cursor"; printf 'ours\n' > "$IP/.cursor/commands/plan.md"
+initin "$IP" --from "$IR" cursor; has "kept   .cursor/commands/plan.md (exists" "init: an existing file is kept"
+[ "$(cat "$IP/.cursor/commands/plan.md")" = ours ]; report $? "… as it was"
+initin "$IP" --force --from "$IR" cursor; cmp -s "$IP/.cursor/commands/plan.md" "$IR/adapters/cursor/commands/plan.md"; report $? "init: --force overwrites it"
+# nothing to install from: a message, a red exit, nothing written, no temp folder
+IP="$TMP/init-bad"; cp -R "$E" "$IP"; listed "$IP" > "$TMP/init-before"
+refused() { exits 1 "init: $1"; has "$2" "… says so"; [ "$(listed "$IP")" = "$(cat "$TMP/init-before")" ] && [ -z "$(ls -A "$IT")" ]; report $? "… nothing written, the temp folder gone"; }
+printf 'v9.8\n' > "$IP/.anew-version"; initin "$IP" --from "$IR" cursor; refused "a tag the source does not have" "cannot fetch v9.8 from $IR"; has "--from <git url>" "… and names --from"
+for v in main 'v9.0;x' '--upload-pack=x' 'v9.0 x'; do printf '%s\n' "$v" > "$IP/.anew-version"; initin "$IP" --from "$IR" cursor; refused "a version that is no tag ($v)" "not a release tag"; done
+rm "$IP/.anew-version"; listed "$IP" > "$TMP/init-before"; initin "$IP" --from "$IR" cursor; refused "no .anew-version" "no version in"
+printf 'v9.0\n' > "$IP/.anew-version"; listed "$IP" > "$TMP/init-before"
+initin "$IP" --from "$TMP/no-such-source" generic
+exits 0 "init: generic fetches nothing"; has "https://github.com/" "… and links the instructions"; [ "$(listed "$IP")" = "$(cat "$TMP/init-before")" ]; report $? "… and writes nothing"
+initin "$IP" nonsense; exits 1 "init: an unknown adapter"; has "Unknown adapter: nonsense" "… says so"
+initin "$IP" --from; exits 1 "init: --from without a value"
+initin "$IP" cursor "$TMP/no-such-folder"; exits 1 "init: a project that is not a folder"; has "is not a folder" "… says so"
+# a partial adapters/ (one changed file an upgrade kept) is no source (H-2)
+mkdir -p "$IP/adapters/cursor/commands"; printf 'ours\n' > "$IP/adapters/cursor/commands/bootstrap.md"; printf 'ours\n' > "$IP/adapters/README.md"
+initin "$IP" --from "$IR" cursor
+exits 0 "init: a partial adapters/"; has "adapters/cursor/ here is not a whole adapter: not used" "… is named as not used"
+cmp -s "$IP/.cursor/commands/bootstrap.md" "$IR/adapters/cursor/commands/bootstrap.md" && [ -f "$IP/.cursor/commands/plan.md" ]; report $? "… and the release's is installed, whole"
+# every part there, but not a release's: without scripts/adopt, or without adapters/README.md (review round 1, L-3)
+rm -rf "$IP/adapters"; cp -R "$IR/adapters" "$IP/adapters"
+initin "$IP" --force --from "$IR" cursor; has "Fetching the cursor adapter" "init: a whole adapters/<tool>/ without scripts/adopt beside it is no source"
+rm "$IP/adapters/README.md"; cp "$IR/scripts/adopt" "$IP/scripts/adopt"
+initin "$IP" --force --from "$IR" cursor; has "Fetching the cursor adapter" "init: … nor without adapters/README.md"
+cp "$IR/adapters/README.md" "$IP/adapters/README.md"
+initin "$IP" --force --from "$TMP/no-such-source" cursor; exits 0 "init: a copy that kept all of it installs without a fetch"; hasnt "Fetching" "… says no fetch"
+
 # --- scripts/upgrade: a base and a new release built from the core (spec 0015), a project adopted
 # from the base with every adapter installed, bootstrapped, its own changes committed ---
 echo "== scripts/upgrade =="
@@ -2689,6 +2759,8 @@ for f in .github/workflows/check.yml .github/pull_request_template.md specs/back
 done
 printf 'v9.0\n' > "$UB/.anew-version"; printf 'gone\n' > "$UB/prompts/gone.md"
 cp -R "$UB" "$UN"
+# the base is a release from before spec 0036: no template_only by that name in its adopt (what it copies: as_v27)
+sed 's/template_only/not_copied/g' "$UN/scripts/adopt" > "$UB/scripts/adopt"
 printf 'v9.1\n' > "$UN/.anew-version"; rm "$UN/prompts/gone.md"
 printf '\n# v9.1\n' >> "$UN/scripts/doctor"
 for f in docs/domain.md docs/testing.md; do printf '\nv9.1 text\n' >> "$UN/$f"; done
@@ -2696,12 +2768,19 @@ printf 'new\n' > "$UN/workflows/new-thing.md"
 find "$UN/adapters" -type f ! -name README.md | while IFS= read -r f; do printf '\n# v9.1\n' >> "$f"; done
 printf '# v9.1\n' > "$UN/adapters/cursor/commands/new-cmd.md"; rm "$UN/adapters/cursor/commands/adr.md"
 printf '#!/bin/sh\n# v9.1\n' > "$UN/adapters/claude-code/.claude/hooks/new-hook.sh"
-printf 'upstream\n' > "$UN/docs/new-doc.md"
-sh "$UB/scripts/adopt" "$UP" >/dev/null
+printf 'upstream\n' > "$UN/docs/new-doc.md"; printf 'new\n' > "$UN/docs/roles/new-role.md"
+# as_v27 <project>: what an adopted project got until v2.7.0 — the files that now stay in the template (spec 0036)
+as_v27() {
+  cp -R "$UB/adapters" "$1/adapters"; cp -R "$UB/docs/decisions/anew" "$1/docs/decisions/anew"
+  for f in adopt upgrade selftest; do cp "$UB/scripts/$f" "$1/scripts/$f"; done
+}
+sh "$UB/scripts/adopt" "$UP" >/dev/null; as_v27 "$UP"
 for a in claude-code github-copilot cursor codex; do sh "$UP/scripts/init" "$a" >/dev/null; done
 grep -v 'STATUS: NOT CONFIGURED' "$UP/AGENTS.md" > "$TMP/agents" && cp "$TMP/agents" "$UP/AGENTS.md"
 printf '\nour domain\n' >> "$UP/docs/domain.md"; printf '\nour architecture\n' >> "$UP/docs/architecture.md"
-printf 'ours\n' > "$UP/docs/new-doc.md"; rm "$UP/docs/security.md"; rm -rf "$UP/adapters/cursor"
+printf 'ours\n' > "$UP/docs/new-doc.md"; rm "$UP/docs/security.md"; rm -rf "$UP/adapters/cursor" "$UP/docs/roles"
+printf '\nour step\n' >> "$UP/adapters/claude-code/.claude/commands/plan.md"   # a changed template-only file (spec 0036, H-1)
+mkdir -p "$UP/adapters/http"; printf 'our code\n' > "$UP/adapters/http/server.txt"   # the project's own adapters/ (G-3)
 printf '\nour step\n' >> "$UP/.claude/commands/new-feature.md"   # a customized adapter file (N-1)
 ug() { git -C "$UP" -c core.safecrlf=false -c user.name=selftest -c user.email=selftest@example.invalid "$@"; }
 ug init -q; ug config core.autocrlf false; ug add -A; ug commit -qm bootstrapped
@@ -2737,9 +2816,20 @@ has "merge    docs/new-doc.md" "upgrade: a file the project wrote where the new 
 [ "$(cat "$UP/docs/new-doc.md")" = "ours" ]; report $? "upgrade: … and left as the project wrote it"
 has "kept     docs/security.md" "upgrade: a file the project deleted, unchanged upstream, is kept"
 [ ! -e "$UP/docs/security.md" ]; report $? "upgrade: … deleted"
-has "kept     adapters/cursor/commands/new-cmd.md (its folder was removed in the project)" "upgrade: nothing is put back in a folder the project removed (L-3)"
-hasnt "merge    adapters/cursor/" "upgrade: … nor listed to merge"
-[ ! -d "$UP/adapters/cursor" ]; report $? "upgrade: … the folder stays removed"
+has "kept     docs/roles/new-role.md (its folder was removed in the project)" "upgrade: nothing is put back in a folder the project removed (L-3)"
+hasnt "merge    docs/roles/" "upgrade: … nor listed to merge"
+[ ! -d "$UP/docs/roles" ]; report $? "upgrade: … the folder stays removed"
+# spec 0036: what only the template needs goes from the project, unless the project changed it
+has "removed  scripts/selftest" "upgrade: the template's own files are removed"
+has "removed  docs/decisions/anew/ANEW-0001-thin-adapters.md" "upgrade: … ANEW's decisions too"
+r=""; for f in docs/decisions/anew scripts/adopt scripts/upgrade scripts/selftest adapters/README.md adapters/codex adapters/generic adapters/github-copilot adapters/cursor; do [ ! -e "$UP/$f" ] || r="$r $f"; done
+[ -z "$r" ]; report $? "upgrade: … no file and no empty folder of them is left${r:+ — left: $r}"
+has "kept     adapters/claude-code/.claude/commands/plan.md (stays in the template from now on; yours or a changed copy" "upgrade: … a changed one is kept and named"
+grep -q '^our step$' "$UP/adapters/claude-code/.claude/commands/plan.md"; report $? "upgrade: … as the project wrote it"
+[ "$(cd "$UP/adapters" && find . -type f | LC_ALL=C sort | tr '\n' ' ')" = "./claude-code/.claude/commands/plan.md ./http/server.txt " ]; report $? "upgrade: … the project's own file under adapters/ is untouched, nothing else is left there"
+hasnt "merge    adapters/" "upgrade: … none is listed to merge"; hasnt "added    adapters/" "upgrade: … none is added"
+[ -f "$UP/docs/decisions/README.md" ] && [ -f "$UP/scripts/init" ]; report $? "upgrade: … the project's decisions folder and scripts/init stay"
+run sh "$UP/scripts/doctor"; hasnt "FAIL  adapter parity" "upgrade: doctor does not ask a kept adapter file for its counterparts (H-1)"; hasnt "command reference" "upgrade: … nor for the command reference"
 O="$UP/.git/anew-upgrade/upgrade-v9.1.out"
 [ -f "$O" ] && grep -q '^merge    docs/domain.md' "$O" && grep -q '^Upgrade v9.0 → v9.1' "$O"
 report $? "upgrade: the answer is kept in the git directory for /upgrade (H-1)"
@@ -2748,7 +2838,7 @@ run sh "$UN/scripts/upgrade" "$UB" "$UP"
 exits 1 "upgrade: refused on uncommitted changes";   has "has uncommitted changes" "… says so"
 # a project with a file of its own named like an adapter's, never installed (L-2); a CRLF checkout (L-8)
 U2="$TMP/up-project-2"; mkdir -p "$U2"
-sh "$UB/scripts/adopt" "$U2" >/dev/null
+sh "$UB/scripts/adopt" "$U2" >/dev/null; as_v27 "$U2"
 grep -v 'STATUS: NOT CONFIGURED' "$U2/AGENTS.md" > "$TMP/agents" && cp "$TMP/agents" "$U2/AGENTS.md"
 printf 'our own notes\n' > "$U2/CLAUDE.md"; mkdir -p "$U2/.cursor/commands"; printf 'ours\n' > "$U2/.cursor/commands/own.md"
 sed 's/$/\r/' "$U2/docs/testing.md" > "$TMP/crlf" && cp "$TMP/crlf" "$U2/docs/testing.md"
@@ -2756,6 +2846,7 @@ git -C "$U2" init -q; git -C "$U2" config core.autocrlf false; git -C "$U2" -c c
 git -C "$U2" -c user.name=selftest -c user.email=selftest@example.invalid commit -qm own
 run sh "$UN/scripts/upgrade" "$UB" "$U2"
 exits 0 "upgrade: a project with no adapter installed"
+[ ! -e "$U2/adapters" ]; report $? "upgrade: an unchanged adapters/ goes whole, its folder too (spec 0036)"
 hasnt " CLAUDE.md" "upgrade: a file of the project's own is no adapter: not touched, not listed"
 hasnt " .claude/" "upgrade: … and no adapter is half-installed"
 [ "$(cat "$U2/CLAUDE.md")" = "our own notes" ]; report $? "upgrade: … CLAUDE.md as it was"
@@ -2776,6 +2867,11 @@ ug add -A; ug commit -qm "chore: upgrade"
 run sh "$UN/scripts/upgrade" "$UB" "$UP"
 exits 0 "upgrade: a rerun after the commit"
 hasnt "replaced " "upgrade: … replaces nothing again"
+hasnt "removed  " "upgrade: … removes nothing again"; hasnt "added    " "upgrade: … puts nothing back"
+U8="$TMP/up-base-28"; cp -R "$UB" "$U8"; cp "$UN/scripts/adopt" "$U8/scripts/adopt"
+run sh "$UN/scripts/upgrade" "$U8" "$UP"
+exits 0 "upgrade: from a base that already kept its files in the template"
+hasnt "adapters/" "upgrade: … the project's own files under adapters/ are not named (review round 1, L-1)"; grep -q '^our step$' "$UP/adapters/claude-code/.claude/commands/plan.md"; report $? "upgrade: … nor touched"
 has "merge    docs/domain.md" "upgrade: … and the merge list is unchanged"
 run sh "$UN/scripts/upgrade" "$UB"
 exits 1 "upgrade: no project"
